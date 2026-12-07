@@ -9,6 +9,41 @@ interface BirthProfileModalProps {
   onClose: () => void;
 }
 
+function getTimezoneOffsetMinutes(
+  ianaZone: string | undefined,
+  dateStr: string,
+  timeStr: string
+): number | null {
+  if (!ianaZone || ianaZone === 'UTC') return ianaZone === 'UTC' ? 0 : null;
+  try {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const [hh = 12, mm = 0, ss = 0] = timeStr.split(':').map(Number);
+    const approxUtc = new Date(Date.UTC(y || 2000, (m || 1) - 1, d || 1, hh, mm, ss));
+    const dtf = new Intl.DateTimeFormat('en-US', {
+      timeZone: ianaZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+    const parts = Object.fromEntries(dtf.formatToParts(approxUtc).map((p) => [p.type, p.value]));
+    const localAsUtc = Date.UTC(
+      Number(parts.year),
+      Number(parts.month) - 1,
+      Number(parts.day),
+      Number(parts.hour === '24' ? '0' : parts.hour),
+      Number(parts.minute),
+      Number(parts.second)
+    );
+    return Math.round((localAsUtc - approxUtc.getTime()) / 60000);
+  } catch {
+    return null;
+  }
+}
+
 export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
   initial,
   onSave,
@@ -25,6 +60,7 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
   const [cityQuery, setCityQuery] = useState('');
   const [onlineResults, setOnlineResults] = useState<CityLocation[]>([]);
   const [searchingOnline, setSearchingOnline] = useState(false);
+  const [lookupStatus, setLookupStatus] = useState<string | null>(null);
 
   const filteredCities = useMemo(() => {
     const q = cityQuery.trim().toLowerCase();
@@ -37,47 +73,120 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
     ).slice(0, 10);
   }, [cityQuery]);
 
-  const selectCity = (city: CityLocation) => {
-    setPlaceName(`${city.name}, ${city.country}`);
+  const applyCity = (city: CityLocation, clearSearch = true) => {
+    const labelParts = [city.name, city.region, city.country].filter(
+      (part, idx, arr) => part && arr.indexOf(part) === idx
+    );
+    const label =
+      labelParts.length >= 2 ? `${city.name}, ${city.country}` : labelParts.join(', ');
+    const exactTz = getTimezoneOffsetMinutes(city.timezoneName, date, time);
+    setPlaceName(label);
     setLatitude(city.latitude.toFixed(4));
     setLongitude(city.longitude.toFixed(4));
-    setTzMinutes(String(city.timezoneOffsetMinutes));
-    setCityQuery('');
-    setOnlineResults([]);
+    setTzMinutes(String(exactTz !== null ? exactTz : city.timezoneOffsetMinutes));
+    if (clearSearch) {
+      setCityQuery('');
+      setOnlineResults([]);
+      setLookupStatus(`Selected: ${labelParts.join(', ')}`);
+    }
   };
 
   const handleOnlineSearch = async () => {
     const q = cityQuery.trim();
     if (!q) return;
     setSearchingOnline(true);
+    setLookupStatus(null);
+    let mapped: CityLocation[] = [];
+
     try {
-      const resp = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q)}`
+      // 1. Primary: Open-Meteo Geocoding API (CORS-friendly, includes exact IANA timezone)
+      const omResp = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=en&format=json`
       );
-      if (resp.ok) {
-        const data = (await resp.json()) as Array<{
-          display_name: string;
-          lat: string;
-          lon: string;
-        }>;
-        const mapped: CityLocation[] = data.map((d) => {
-          const lon = Number(d.lon);
-          const estOffset = Math.round((lon / 15) * 2) * 30;
-          const isIndia = d.display_name.toLowerCase().includes('india');
-          return {
-            name: d.display_name.split(',')[0],
-            region: d.display_name.split(',').slice(1, 3).join(',').trim(),
-            country: isIndia ? 'India' : d.display_name.split(',').pop()?.trim() || '',
-            latitude: Number(d.lat),
-            longitude: lon,
-            timezoneOffsetMinutes: isIndia ? 330 : estOffset,
-            timezoneName: isIndia ? 'Asia/Kolkata' : 'UTC',
-          };
-        });
-        setOnlineResults(mapped);
+      if (omResp.ok) {
+        const omData = (await omResp.json()) as {
+          results?: Array<{
+            name: string;
+            admin1?: string;
+            country?: string;
+            latitude: number;
+            longitude: number;
+            timezone?: string;
+          }>;
+        };
+        if (omData.results && omData.results.length > 0) {
+          mapped = omData.results.map((r) => {
+            const estOffset = Math.round((r.longitude / 15) * 2) * 30;
+            const computedTz = getTimezoneOffsetMinutes(r.timezone, date, time);
+            return {
+              name: r.name,
+              region: r.admin1 || '',
+              country: r.country || '',
+              latitude: r.latitude,
+              longitude: r.longitude,
+              timezoneOffsetMinutes: computedTz !== null ? computedTz : estOffset,
+              timezoneName: r.timezone || 'UTC',
+            };
+          });
+        }
+      }
+
+      // 2. Fallback: OpenStreetMap Nominatim (if Open-Meteo returned empty for e.g. comma-separated query)
+      if (mapped.length === 0) {
+        const nomResp = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&q=${encodeURIComponent(q)}`
+        );
+        if (nomResp.ok) {
+          const data = (await nomResp.json()) as Array<{
+            display_name: string;
+            lat: string;
+            lon: string;
+            address?: {
+              city?: string;
+              town?: string;
+              village?: string;
+              state?: string;
+              country?: string;
+            };
+          }>;
+          mapped = data.map((d) => {
+            const lon = Number(d.lon);
+            const estOffset = Math.round((lon / 15) * 2) * 30;
+            const country = d.address?.country || d.display_name.split(',').pop()?.trim() || '';
+            const isIndia = country.toLowerCase() === 'india' || d.display_name.toLowerCase().includes('india');
+            const namePart =
+              d.address?.city ||
+              d.address?.town ||
+              d.address?.village ||
+              d.display_name.split(',')[0].trim();
+            const regionPart = d.address?.state || d.display_name.split(',')[1]?.trim() || '';
+            return {
+              name: namePart,
+              region: regionPart,
+              country,
+              latitude: Number(d.lat),
+              longitude: lon,
+              timezoneOffsetMinutes: isIndia ? 330 : estOffset,
+              timezoneName: isIndia ? 'Asia/Kolkata' : 'UTC',
+            };
+          });
+        }
+      }
+
+      setOnlineResults(mapped);
+      if (mapped.length > 0) {
+        // Automatically populate Place Label, Latitude, Longitude & UTC Offset with top match
+        applyCity(mapped[0], false);
+        setLookupStatus(
+          mapped.length === 1
+            ? `Updated coordinates for ${mapped[0].name}, ${mapped[0].country}.`
+            : `Updated with top match (${mapped[0].name}, ${mapped[0].country}). Click another result below if needed.`
+        );
+      } else {
+        setLookupStatus('No matching location found. Try just the city name or enter coordinates manually.');
       }
     } catch {
-      // Offline graceful ignore
+      setLookupStatus('Global Lookup is unavailable offline. Pick a built-in city or enter coordinates manually.');
     } finally {
       setSearchingOnline(false);
     }
@@ -196,7 +305,17 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
                   type="text"
                   placeholder="Search Indian or world city (e.g. Varanasi, Mumbai, London)..."
                   value={cityQuery}
-                  onChange={(e) => setCityQuery(e.target.value)}
+                  onChange={(e) => {
+                    setCityQuery(e.target.value);
+                    setOnlineResults([]);
+                    setLookupStatus(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleOnlineSearch();
+                    }
+                  }}
                   className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] pl-8 pr-3 py-1.5 text-sm text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-brass)]"
                 />
               </div>
@@ -210,16 +329,24 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
               </button>
             </div>
 
+            {lookupStatus && (
+              <div className="text-[11px] font-medium text-[var(--accent-peacock)]">
+                {lookupStatus}
+              </div>
+            )}
+
             <div className="flex flex-wrap gap-1.5 pt-1">
               {(onlineResults.length > 0 ? onlineResults : filteredCities).map((c, idx) => (
                 <button
-                  key={`${c.name}-${idx}`}
+                  key={`${c.name}-${c.latitude}-${c.longitude}-${idx}`}
                   type="button"
-                  onClick={() => selectCity(c)}
+                  onClick={() => applyCity(c)}
                   className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1 text-xs text-[var(--ink-secondary)] hover:border-[var(--accent-brass)] hover:text-[var(--ink-primary)] cursor-pointer"
                 >
                   <MapPin className="w-3 h-3 text-[var(--accent-sindoor)]" />
-                  {c.name}, {c.country}
+                  {c.name}
+                  {c.region ? `, ${c.region}` : ''}
+                  {c.country ? `, ${c.country}` : ''}
                 </button>
               ))}
             </div>
