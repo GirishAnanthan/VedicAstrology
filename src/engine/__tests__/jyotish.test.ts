@@ -1,0 +1,184 @@
+import { describe, expect, it } from 'vitest';
+import { buildKundaliChart } from '../chartBuilder';
+import { computeKundaliMilan } from '../compatibility';
+import { analyzeTransits, synthesizeChartReading } from '../predictions';
+import { computeKPAnalysis, getKPHorary249Longitude } from '../kp';
+import { computeJaiminiAnalysis, getJaiminiRashiAspects } from '../jaimini';
+import { computeNadiAnalysis } from '../nadi';
+import { computeAshtamangalaPrashna } from '../prashna';
+import { answerLiveEnquiry, classifyQuestionTopic, getUpcomingTimelineForecast } from '../enquiry';
+import { SAMPLE_PROFILES } from '../../data/sampleCharts';
+import { getVargaSign } from '../vargas';
+
+describe('Jyotish Astronomical & Vedic Engine', () => {
+  it('computes Swami Vivekananda chart with exact classical positions', () => {
+    const vivek = SAMPLE_PROFILES.find((p) => p.id === 'vivekananda')!;
+    const chart = buildKundaliChart(vivek);
+
+    // Dhanu (Sagittarius, index 8) Lagna
+    expect(chart.ascendant.signName).toBe('Sagittarius');
+    expect(chart.ascendant.degreeInSign).toBeGreaterThan(20);
+    expect(chart.ascendant.degreeInSign).toBeLessThan(29);
+
+    // Sun in Sagittarius, Moon in Virgo (Hasta), Mars in Aries (5th house)
+    expect(chart.planets.Sun.signName).toBe('Sagittarius');
+    expect(chart.planets.Moon.signName).toBe('Virgo');
+    expect(chart.planets.Moon.nakshatraName).toBe('Hasta');
+    expect(chart.planets.Mars.signName).toBe('Aries');
+    expect(chart.planets.Mars.dignity).toBe('Moolatrikona');
+    expect(chart.planets.Jupiter.signName).toBe('Libra');
+    expect(chart.planets.Saturn.signName).toBe('Virgo');
+    expect(chart.planets.Rahu.signName).toBe('Scorpio');
+    expect(chart.planets.Ketu.signName).toBe('Taurus');
+  });
+
+  it('computes Albert Einstein chart accurately (Gemini Lagna, Pisces Sun, Scorpio Moon)', () => {
+    const einstein = SAMPLE_PROFILES.find((p) => p.id === 'einstein')!;
+    const chart = buildKundaliChart(einstein);
+
+    expect(chart.ascendant.signName).toBe('Gemini');
+    expect(chart.planets.Sun.signName).toBe('Pisces');
+    expect(chart.planets.Moon.signName).toBe('Scorpio');
+    expect(chart.planets.Mercury.signName).toBe('Pisces');
+    expect(chart.planets.Venus.signName).toBe('Pisces');
+    expect(chart.planets.Venus.dignity).toBe('Exalted');
+    expect(chart.planets.Jupiter.signName).toBe('Aquarius');
+  });
+
+  it('satisfies exact Parashari Ashtakavarga 337 bindu invariants', () => {
+    const kalam = SAMPLE_PROFILES.find((p) => p.id === 'kalam')!;
+    const chart = buildKundaliChart(kalam);
+
+    const sum = (arr: number[]) => arr.reduce((a, b) => a + b, 0);
+    expect(sum(chart.ashtakavarga.bhinna.Sun)).toBe(48);
+    expect(sum(chart.ashtakavarga.bhinna.Moon)).toBe(49);
+    expect(sum(chart.ashtakavarga.bhinna.Mars)).toBe(39);
+    expect(sum(chart.ashtakavarga.bhinna.Mercury)).toBe(54);
+    expect(sum(chart.ashtakavarga.bhinna.Jupiter)).toBe(56);
+    expect(sum(chart.ashtakavarga.bhinna.Venus)).toBe(52);
+    expect(sum(chart.ashtakavarga.bhinna.Saturn)).toBe(39);
+    expect(sum(chart.ashtakavarga.sarva)).toBe(337);
+  });
+
+  it('computes Shodashvarga D1-D60 divisions accurately', () => {
+    // Aries 1° -> D1=0, D2=Leo(4), D3=0, D4=0, D9=0, D10=0
+    expect(getVargaSign(1, 'D1')).toBe(0);
+    expect(getVargaSign(1, 'D2')).toBe(4);
+    expect(getVargaSign(1, 'D9')).toBe(0);
+    // Aries 29° -> D9 = Sagittarius (8)
+    expect(getVargaSign(29, 'D9')).toBe(8);
+    // Taurus 1° -> D9 = Capricorn (9)
+    expect(getVargaSign(31, 'D9')).toBe(9);
+    // Pisces 29° -> D9 = Pisces (11, Vargottama!)
+    expect(getVargaSign(359, 'D9')).toBe(11);
+  });
+
+  it('computes Shadbala with all 6 components and positive totals', () => {
+    const gandhi = SAMPLE_PROFILES.find((p) => p.id === 'gandhi')!;
+    const chart = buildKundaliChart(gandhi);
+
+    expect(chart.ascendant.signName).toBe('Libra');
+    expect(chart.shadbala.Venus.totalRupas).toBeGreaterThan(5);
+    expect(chart.shadbala.Saturn.totalVirupas).toBeGreaterThan(200);
+    expect(chart.bhavabala).toHaveLength(12);
+  });
+
+  it('computes Vimshottari Dashas spanning 120 years seamlessly', () => {
+    const indira = SAMPLE_PROFILES.find((p) => p.id === 'indira')!;
+    const chart = buildKundaliChart(indira);
+
+    expect(chart.vimshottariDashas).toHaveLength(9);
+    const first = chart.vimshottariDashas[0];
+    const last = chart.vimshottariDashas[8];
+    const spanYears = (last.endDate.getTime() - first.startDate.getTime()) / (365.2425 * 86400 * 1000);
+    expect(spanYears).toBeGreaterThan(100);
+    expect(spanYears).toBeLessThanOrEqual(120.01);
+  });
+
+  it('computes Ashtakoota Kundali Milan within [0, 36]', () => {
+    const c1 = buildKundaliChart(SAMPLE_PROFILES[0]);
+    const c2 = buildKundaliChart(SAMPLE_PROFILES[4]);
+    const milan = computeKundaliMilan(c1, c2);
+    expect(milan.totalPoints).toBeGreaterThanOrEqual(0);
+    expect(milan.totalPoints).toBeLessThanOrEqual(36);
+    expect(milan.kootas).toHaveLength(8);
+  });
+
+  it('synthesizes predictions, 12-bhava readings, upayas, and gochar transits', () => {
+    const natal = buildKundaliChart(SAMPLE_PROFILES[0]);
+    const transit = buildKundaliChart(SAMPLE_PROFILES[1]);
+    const reading = synthesizeChartReading(natal);
+
+    expect(reading.coreIdentity).toContain('Sagittarius');
+    expect(reading.domains).toHaveLength(6);
+    expect(reading.bhavaReadings).toHaveLength(12);
+    expect(reading.upayas.length).toBeGreaterThanOrEqual(2);
+    expect(natal.yogas.length).toBeGreaterThan(0);
+
+    const transits = analyzeTransits(natal, transit);
+    expect(transits).toHaveLength(9);
+  });
+
+  it('computes KP Placidus cusps, 4-step ABCD significators, and 1-249 Horary longitudes', () => {
+    const chart = buildKundaliChart(SAMPLE_PROFILES[0]);
+    const kp = computeKPAnalysis(chart);
+    expect(kp.cusps).toHaveLength(12);
+    expect(kp.planetSignificators).toHaveLength(9);
+    expect(kp.houseSignificators).toHaveLength(12);
+    expect(kp.rulingPlanets.uniqueStrongRPs.length).toBeGreaterThanOrEqual(2);
+
+    const h1 = getKPHorary249Longitude(1);
+    const h249 = getKPHorary249Longitude(249);
+    expect(h1.signName).toBe('Aries');
+    expect(h249.signName).toBe('Pisces');
+  });
+
+  it('computes Jaimini Rashi Drishti, 12 Arudha Padas, Argala, and Karakamsha', () => {
+    const chart = buildKundaliChart(SAMPLE_PROFILES[0]);
+    const j = computeJaiminiAnalysis(chart);
+    expect(j.arudhaPadas).toHaveLength(12);
+    expect(j.argalas.length).toBeGreaterThanOrEqual(4);
+    expect(getJaiminiRashiAspects(0)).toEqual([4, 7, 10]); // Aries (Movable) aspects Leo, Scorpio, Aquarius (skips adjacent Taurus)
+    expect(getJaiminiRashiAspects(2)).toEqual([5, 8, 11]); // Gemini (Dual) aspects Virgo, Sagittarius, Pisces
+  });
+
+  it('computes Bhrigu Nandi Nadi chains, BCP age progression, 150 Nadi Amsa, and Keraleeya Ashtamangala Prashna', () => {
+    const chart = buildKundaliChart(SAMPLE_PROFILES[0]);
+    const nadi = computeNadiAnalysis(chart, 33);
+    expect(nadi.trineGroups).toHaveLength(4);
+    expect(nadi.currentBCP.age).toBe(33);
+    expect(nadi.currentBCP.house).toBe(9); // (33-1)%12 + 1 = 9
+    expect(nadi.nadiAmsas).toHaveLength(3);
+    expect(nadi.nadiAmsas[0].amsaNumber).toBeGreaterThanOrEqual(1);
+    expect(nadi.nadiAmsas[0].amsaNumber).toBeLessThanOrEqual(150);
+
+    const prashna = computeAshtamangalaPrashna(chart, { kavadiStacks: [3, 8, 4] });
+    expect(prashna.kavadiDigits).toEqual([3, 8, 4]);
+    expect(prashna.sphutas).toHaveLength(6); // Trisputa..Mrityu Sphuta
+    expect(prashna.karyaSiddhi.score).toBeGreaterThanOrEqual(10);
+    expect(prashna.karyaSiddhi.score).toBeLessThanOrEqual(98);
+  });
+
+  it('classifies live enquiries and generates 5-system responses and upcoming timeline forecasts', () => {
+    const chart = buildKundaliChart(SAMPLE_PROFILES[1]); // Dr. A.P.J. Abdul Kalam
+    expect(classifyQuestionTopic('When will I get a job promotion?').id).toBe('career');
+    expect(classifyQuestionTopic('What does my marriage outlook look like?').id).toBe('marriage');
+    expect(classifyQuestionTopic('Will I travel abroad for studies?').id).toBe('education');
+    expect(classifyQuestionTopic('Will I get a foreign visa soon?').id).toBe('foreign');
+
+    const resp = answerLiveEnquiry(
+      chart,
+      'How is my career growth and financial prosperity?',
+      { horaryNumber: 108, kavadiOverride: [4, 7, 2] }
+    );
+    expect(resp.topic).toBe('career');
+    expect(resp.evidence).toHaveLength(5);
+    expect(resp.directAnswer.length).toBeGreaterThan(80);
+    expect(resp.upayaTip.length).toBeGreaterThan(20);
+    expect(resp.horaryNumberUsed).toBe(108);
+
+    const timeline = getUpcomingTimelineForecast(chart, new Date('1960-01-01T00:00:00Z'));
+    expect(timeline.length).toBeGreaterThan(0);
+    expect(timeline[0].activatedHouses.length).toBeGreaterThan(0);
+  });
+});

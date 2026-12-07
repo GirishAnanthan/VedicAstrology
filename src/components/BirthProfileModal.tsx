@@ -1,0 +1,300 @@
+import React, { useMemo, useState } from 'react';
+import { MapPin, Search, X } from 'lucide-react';
+import type { BirthInput } from '../engine/types';
+import { CITIES, type CityLocation } from '../data/cities';
+
+interface BirthProfileModalProps {
+  initial?: BirthInput;
+  onSave: (input: BirthInput) => void;
+  onClose: () => void;
+}
+
+export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
+  initial,
+  onSave,
+  onClose,
+}) => {
+  const [name, setName] = useState(initial?.name || 'New Native');
+  const [date, setDate] = useState(initial?.date || '1995-08-15');
+  const [time, setTime] = useState(initial?.time || '08:30:00');
+  const [placeName, setPlaceName] = useState(initial?.placeName || 'New Delhi, India');
+  const [latitude, setLatitude] = useState(String(initial?.latitude ?? 28.6139));
+  const [longitude, setLongitude] = useState(String(initial?.longitude ?? 77.209));
+  const [tzMinutes, setTzMinutes] = useState(String(initial?.timezoneOffsetMinutes ?? 330));
+  const [gender, setGender] = useState<'male' | 'female' | 'other'>(initial?.gender || 'male');
+  const [cityQuery, setCityQuery] = useState('');
+  const [onlineResults, setOnlineResults] = useState<CityLocation[]>([]);
+  const [searchingOnline, setSearchingOnline] = useState(false);
+
+  const filteredCities = useMemo(() => {
+    const q = cityQuery.trim().toLowerCase();
+    if (!q) return CITIES.slice(0, 8);
+    return CITIES.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.region.toLowerCase().includes(q) ||
+        c.country.toLowerCase().includes(q)
+    ).slice(0, 10);
+  }, [cityQuery]);
+
+  const selectCity = (city: CityLocation) => {
+    setPlaceName(`${city.name}, ${city.country}`);
+    setLatitude(city.latitude.toFixed(4));
+    setLongitude(city.longitude.toFixed(4));
+    setTzMinutes(String(city.timezoneOffsetMinutes));
+    setCityQuery('');
+    setOnlineResults([]);
+  };
+
+  const handleOnlineSearch = async () => {
+    const q = cityQuery.trim();
+    if (!q) return;
+    setSearchingOnline(true);
+    try {
+      const resp = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q)}`
+      );
+      if (resp.ok) {
+        const data = (await resp.json()) as Array<{
+          display_name: string;
+          lat: string;
+          lon: string;
+        }>;
+        const mapped: CityLocation[] = data.map((d) => {
+          const lon = Number(d.lon);
+          const estOffset = Math.round((lon / 15) * 2) * 30;
+          const isIndia = d.display_name.toLowerCase().includes('india');
+          return {
+            name: d.display_name.split(',')[0],
+            region: d.display_name.split(',').slice(1, 3).join(',').trim(),
+            country: isIndia ? 'India' : d.display_name.split(',').pop()?.trim() || '',
+            latitude: Number(d.lat),
+            longitude: lon,
+            timezoneOffsetMinutes: isIndia ? 330 : estOffset,
+            timezoneName: isIndia ? 'Asia/Kolkata' : 'UTC',
+          };
+        });
+        setOnlineResults(mapped);
+      }
+    } catch {
+      // Offline graceful ignore
+    } finally {
+      setSearchingOnline(false);
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const lat = Number(latitude);
+    const lon = Number(longitude);
+    const tz = Number(tzMinutes);
+    if (!date || Number.isNaN(lat) || Number.isNaN(lon) || Number.isNaN(tz)) return;
+    onSave({
+      id: initial?.id && !initial.id.startsWith('prashna') ? initial.id : `custom-${Date.now()}`,
+      name: name.trim() || 'Native',
+      date,
+      time: time.length === 5 ? `${time}:00` : time,
+      latitude: lat,
+      longitude: lon,
+      timezoneOffsetMinutes: tz,
+      placeName: placeName.trim() || `${lat.toFixed(2)}, ${lon.toFixed(2)}`,
+      ayanamsha: initial?.ayanamsha || 'lahiri',
+      useTrueNode: initial?.useTrueNode ?? true,
+      gender,
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]">
+      <div className="jyotish-card w-full max-w-xl max-h-[92vh] overflow-y-auto p-6 shadow-2xl">
+        <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-3 mb-4">
+          <div>
+            <h2 className="font-serif-display text-2xl font-semibold text-[var(--ink-primary)]">
+              Janma Kundali Birth Details
+            </h2>
+            <p className="text-xs text-[var(--ink-muted)]">
+              Enter exact birth date, time, and coordinates for astronomical precision
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] text-[var(--ink-muted)] cursor-pointer"
+            aria-label="Close modal"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
+                Name
+              </label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-3 py-2 text-sm text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-brass)]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
+                Gender (for Milan / Pronouns)
+              </label>
+              <select
+                value={gender}
+                onChange={(e) => setGender(e.target.value as 'male' | 'female' | 'other')}
+                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-3 py-2 text-sm text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-brass)]"
+              >
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
+                Date of Birth
+              </label>
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                required
+                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-3 py-2 text-sm font-mono-tech text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-brass)]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
+                Birth Time (24h HH:MM:SS)
+              </label>
+              <input
+                type="time"
+                step="1"
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+                required
+                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-3 py-2 text-sm font-mono-tech text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-brass)]"
+              />
+            </div>
+          </div>
+
+          {/* City Picker */}
+          <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/50 p-3 space-y-2">
+            <label className="block text-xs font-medium text-[var(--ink-secondary)]">
+              Birth Location Lookup
+            </label>
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 absolute left-2.5 top-2.5 text-[var(--ink-muted)]" />
+                <input
+                  type="text"
+                  placeholder="Search Indian or world city (e.g. Varanasi, Mumbai, London)..."
+                  value={cityQuery}
+                  onChange={(e) => setCityQuery(e.target.value)}
+                  className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] pl-8 pr-3 py-1.5 text-sm text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-brass)]"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleOnlineSearch}
+                disabled={searchingOnline || !cityQuery.trim()}
+                className="px-3 py-1.5 rounded-lg border border-[var(--border-strong)] text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] disabled:opacity-50 cursor-pointer"
+              >
+                {searchingOnline ? 'Searching...' : 'Global Lookup'}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {(onlineResults.length > 0 ? onlineResults : filteredCities).map((c, idx) => (
+                <button
+                  key={`${c.name}-${idx}`}
+                  type="button"
+                  onClick={() => selectCity(c)}
+                  className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1 text-xs text-[var(--ink-secondary)] hover:border-[var(--accent-brass)] hover:text-[var(--ink-primary)] cursor-pointer"
+                >
+                  <MapPin className="w-3 h-3 text-[var(--accent-sindoor)]" />
+                  {c.name}, {c.country}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="col-span-2 sm:col-span-1">
+              <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
+                Place Label
+              </label>
+              <input
+                type="text"
+                value={placeName}
+                onChange={(e) => setPlaceName(e.target.value)}
+                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
+                Latitude (°N)
+              </label>
+              <input
+                type="number"
+                step="0.0001"
+                value={latitude}
+                onChange={(e) => setLatitude(e.target.value)}
+                required
+                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-2.5 py-1.5 text-xs font-mono-tech text-[var(--ink-primary)]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
+                Longitude (°E)
+              </label>
+              <input
+                type="number"
+                step="0.0001"
+                value={longitude}
+                onChange={(e) => setLongitude(e.target.value)}
+                required
+                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-2.5 py-1.5 text-xs font-mono-tech text-[var(--ink-primary)]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
+                UTC Offset (min)
+              </label>
+              <input
+                type="number"
+                value={tzMinutes}
+                onChange={(e) => setTzMinutes(e.target.value)}
+                title="330 = IST (+5:30), 0 = UTC, -300 = EST (-5:00)"
+                required
+                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-2.5 py-1.5 text-xs font-mono-tech text-[var(--ink-primary)]"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-hairline)]">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-[var(--border-hairline)] text-sm text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 rounded-lg bg-[var(--accent-sindoor)] text-white text-sm font-medium hover:opacity-90 cursor-pointer"
+            >
+              Cast Kundali
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
