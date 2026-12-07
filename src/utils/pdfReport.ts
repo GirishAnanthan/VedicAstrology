@@ -1,5 +1,6 @@
 import type { KundaliChart, PlanetId, VargaId } from '../engine/types';
-import { BRAND_TITLES, TAB_TRANSLATIONS, type LangCode, type TabKey } from '../i18n/translations';
+import { BRAND_TITLES, LANGUAGES, TAB_TRANSLATIONS, type LangCode, type TabKey } from '../i18n/translations';
+import { PdfDocumentBuilder } from './pdfBinaryBuilder';
 import {
   localizeDignity,
   localizeHouseTheme,
@@ -91,7 +92,7 @@ export interface PDFExportOptions {
   kavadiStacks?: [number, number, number];
   bcpAge?: number;
   enquiryHistory?: EnquiryHistorySnapshot[];
-  mode?: 'print' | 'download_html';
+  mode?: 'download_pdf' | 'print_html' | 'download_html' | 'print';
 }
 
 function escapeHtml(text: unknown): string {
@@ -1422,8 +1423,7 @@ export function generatePrintableKundaliHTML(
 </html>`;
 }
 
-function triggerHtmlFileDownload(html: string, fileName: string): void {
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+function triggerFileDownload(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -1431,14 +1431,631 @@ function triggerHtmlFileDownload(html: string, fileName: string): void {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function buildChartTokenMap(chart: KundaliChart, varga: VargaId = 'D1'): Map<number, string[]> {
+  const vChart = chart.vargas[varga];
+  const tokensBySign = new Map<number, string[]>();
+  for (let i = 0; i < 12; i++) tokensBySign.set(i, []);
+  for (const pid of ALL_PLANETS) {
+    const signIdx = vChart.planetSigns[pid];
+    const p = chart.planets[pid];
+    const degVal =
+      varga === 'D1'
+        ? Math.floor(p.degreeInSign)
+        : Math.floor((norm360(p.siderealLongitude) * Number(varga.slice(1))) % 30);
+    const marks = [
+      p.isRetrograde && pid !== 'Rahu' && pid !== 'Ketu' ? 'R' : '',
+      p.isCombust ? 'C' : '',
+      varga === 'D1' && p.dignity === 'Exalted' ? '^' : '',
+      varga === 'D1' && p.dignity === 'Debilitated' ? 'v' : '',
+    ].join('');
+    tokensBySign.get(signIdx)!.push(`${p.abbr}${marks} ${String(degVal).padStart(2, '0')}`);
+  }
+  return tokensBySign;
+}
+
+/**
+ * Generates a compact, spec-compliant PDF 1.4 binary document covering all selected options
+ * (or all 13 sections by default). Guarantees valid xref table, trailer, and %%EOF.
+ */
+export function generateKundaliPDFBytes(
+  chart: KundaliChart,
+  options: PDFExportOptions = {}
+): Uint8Array {
+  const allSectionIds = PDF_SECTIONS.map((s) => s.id);
+  const activeSet = new Set<PDFSectionId>(
+    options.sections === undefined || options.sections === 'all'
+      ? allSectionIds
+      : options.sections.length > 0
+      ? options.sections
+      : ['overview']
+  );
+
+  const chartStyle = options.chartStyle ?? 'north';
+  const lang = options.lang ?? 'en';
+  const activeMD = chart.vimshottariDashas.find((d) => d.isCurrent);
+  const doc = new PdfDocumentBuilder(
+    `Jyotish Siddhanta - ${chart.input.name} Horoscope Report`,
+    `Jyotish Siddhanta | ${chart.input.name} | ${chart.input.date}`
+  );
+
+  const scopeLabel =
+    activeSet.size === PDF_SECTIONS.length
+      ? 'Complete All-Options Vedic Astrology Master Report (13 Chapters)'
+      : PDF_SECTIONS.filter((s) => activeSet.has(s.id))
+          .map((s) => s.label)
+          .join(' | ');
+
+  doc.addDocumentHeader(chart.input.name, scopeLabel, [
+    ['Birth Date & Time', `${chart.input.date} at ${chart.input.time}`],
+    ['Birth Place', `${chart.input.placeName} (${chart.input.latitude.toFixed(3)}, ${chart.input.longitude.toFixed(3)})`],
+    ['Ascendant (Lagna)', `${chart.ascendant.signName} (${chart.ascendant.degreeInSign.toFixed(2)} deg)`],
+    ['Moon & Nakshatra', `${chart.planets.Moon.signName} | ${chart.planets.Moon.nakshatraName} P${chart.planets.Moon.nakshatraPada}`],
+    ['Ayanamsha', `${chart.ayanamshaName} (${chart.ayanamshaValue.toFixed(4)} deg)`],
+    ['Current Mahadasha', activeMD ? `${activeMD.planet} (${fmtDate(activeMD.startDate)} - ${fmtDate(activeMD.endDate)})` : '-'],
+  ]);
+
+  if (lang !== 'en') {
+    const lName = LANGUAGES.find((l) => l.code === lang)?.label || lang;
+    doc.addCallout(
+      `Language Note (${lName})`,
+      'Direct .pdf download uses standard PDF Type1 fonts in clear English & Sanskrit terms so all PDF parsers extract charts cleanly. Use "Print View (Native Script)" in the modal for Devanagari/Indic script printing.'
+    );
+  }
+
+  const avakhada = computeAvakhadaChakra(chart);
+  const report = buildCommercialHoroscopeReport(chart);
+  const fullReading = synthesizeChartReading(chart);
+
+  // 1. OVERVIEW
+  if (activeSet.has('overview')) {
+    doc.addChapterHeading('1. Janma Kundali & Birth Chart');
+    doc.addChartPair(
+      {
+        title: `D-1 Rashi (${chart.ascendant.signName} Lagna)`,
+        ascSignIndex: chart.vargas.D1.ascendantSignIndex,
+        tokensBySign: buildChartTokenMap(chart, 'D1'),
+      },
+      {
+        title: `D-9 Navamsha (${SIGNS[chart.vargas.D9.ascendantSignIndex].name})`,
+        ascSignIndex: chart.vargas.D9.ascendantSignIndex,
+        tokensBySign: buildChartTokenMap(chart, 'D9'),
+      },
+      chartStyle
+    );
+
+    doc.addSubheading('Natal Panchang & Special Lagnas');
+    doc.addTable(
+      ['Attribute', 'Value', 'Attribute', 'Value'],
+      [
+        ['Tithi', `${chart.panchang.tithi.paksha} ${chart.panchang.tithi.name}`, 'Vara (Weekday)', chart.panchang.vara.name],
+        ['Yoga / Karana', `${chart.panchang.yoga.name} / ${chart.panchang.karana.name}`, 'Sun / Moon Sign', `${chart.panchang.sunSign} / ${chart.panchang.moonSign}`],
+        ['Arudha Lagna (AL)', SIGNS[chart.specialLagnas.arudhaLagna].name, 'Upapada Lagna (UL)', SIGNS[chart.specialLagnas.upapadaLagna].name],
+        ['Sunrise / Sunset', `${chart.panchang.sunrise || '-'} / ${chart.panchang.sunset || '-'}`, 'Sidereal Time', `${chart.siderealTimeHours.toFixed(3)} hrs`],
+      ],
+      [22, 28, 22, 28]
+    );
+
+    doc.addSubheading('Graha Sphuta (9 Planetary Positions)');
+    doc.addTable(
+      ['Planet', 'Sign', 'Degree', 'H', 'Nakshatra', 'Dignity', 'Avastha', 'KP Sub'],
+      chart.planetList.map((p) => [
+        `${p.id}${p.isRetrograde && p.id !== 'Rahu' && p.id !== 'Ketu' ? ' (R)' : ''}${p.isCombust ? ' (C)' : ''}${p.isVargottama ? ' *' : ''}`,
+        p.signName,
+        formatDMS(p.degreeInSign),
+        `H${p.houseWholeSign}`,
+        `${p.nakshatraName} P${p.nakshatraPada}`,
+        p.dignity,
+        `${p.baladiAvastha}/${p.jagradadiAvastha}`,
+        p.subLord,
+      ]),
+      [14, 13, 13, 6, 17, 13, 15, 9]
+    );
+
+    doc.addSubheading('Upagrahas (Gulika, Mandi & Shadow Points)');
+    doc.addTable(
+      ['Upagraha', 'Sanskrit', 'Sign', 'Degree', 'House', 'Nakshatra'],
+      chart.upagrahas.map((u) => [
+        u.name,
+        u.sanskritName,
+        SIGNS[u.signIndex].name,
+        formatDMS(u.degreeInSign),
+        `H${u.house}`,
+        u.nakshatraName,
+      ]),
+      [20, 18, 16, 16, 10, 20]
+    );
+  }
+
+  // 2. PREDICTIONS & DAILY ALIGNMENT
+  if (activeSet.has('predictions')) {
+    const daily = computeDailyCosmicAlignment(chart);
+    doc.addChapterHeading('2. Daily Alignment, Avakhada & Life Predictions');
+
+    doc.addCallout(
+      `Today's Alignment (${daily.dateLabel} | ${daily.score}/100 - ${daily.dayRating})`,
+      `Moon in ${daily.todayMoonSign} (${daily.todayNakshatra}). Tara Bala: ${daily.taraBala.name} (${daily.taraBala.quality}). Chandrabala: H${daily.chandrabala.houseFromNatalMoon}. Power: ${daily.powerWindow}. Caution: ${daily.cautionWindow}.`
+    );
+    doc.addParagraph(daily.dos.join('; '), { boldPrefix: "Today's Do's" });
+    doc.addParagraph(daily.donts.join('; '), { boldPrefix: "Today's Don'ts" });
+    doc.addParagraph(daily.dailyRitual, { boldPrefix: 'Daily Ritual' });
+
+    doc.addSubheading('Avakhada Chakra');
+    doc.addTable(
+      ['Metric', 'Value', 'Metric', 'Value'],
+      [
+        ['Varna / Vashya', `${avakhada.varna} / ${avakhada.vashya}`, 'Yoni / Gana', `${avakhada.yoni} / ${avakhada.gana}`],
+        ['Nadi / Tatva', `${avakhada.nadi} / ${avakhada.tatva}`, 'Sign / Star Lord', `${avakhada.signLord} / ${avakhada.nakshatraLord}`],
+        ['Paya', avakhada.paya, 'Namakshar', `${avakhada.namakshar} (${avakhada.allPadaSyllables.join(', ')})`],
+        ['Lucky Numbers', avakhada.luckyNumbers.join(', '), 'Lucky Colors', avakhada.luckyColors.join(', ')],
+        ['Lucky Days', avakhada.luckyDays.join(', '), 'Paya Meaning', avakhada.payaMeaning],
+      ],
+      [20, 30, 20, 30]
+    );
+
+    doc.addSubheading(report.ascendantReport.headline);
+    doc.addParagraph(report.ascendantReport.personalityParagraph);
+    doc.addParagraph(report.ascendantReport.workAndAmbitionParagraph);
+    doc.addParagraph(report.ascendantReport.loveAndFamilyParagraph);
+    doc.addParagraph(report.ascendantReport.healthAndWellbeingParagraph);
+
+    doc.addSubheading(report.moonAndStarReport.headline);
+    doc.addParagraph(report.moonAndStarReport.emotionalNatureParagraph);
+    doc.addParagraph(report.moonAndStarReport.birthStarParagraph);
+    doc.addParagraph(report.moonAndStarReport.padaInsightParagraph);
+
+    doc.addSubheading('Planetary Considerations (All 9 Planets)');
+    for (const pc of report.planetaryConsiderations) {
+      doc.addParagraph(pc.narrative, { boldPrefix: `${pc.headline} [${pc.statusTag}]` });
+    }
+
+    doc.addSubheading('Life Domain Reports');
+    for (const d of report.domainReports) {
+      doc.addParagraph(d.paragraphs.join(' '), { boldPrefix: `${d.title} (${d.rating})` });
+    }
+
+    doc.addSubheading('12 Houses (Bhava-by-Bhava Reading)');
+    doc.addTable(
+      ['House', 'Sign & Lord', 'SAV / Rupas', 'Interpretation'],
+      fullReading.bhavaReadings.map((b) => [
+        `H${b.house}: ${b.title}`,
+        `${b.signName} (${b.lord} in H${b.lordHouse})`,
+        `SAV ${b.savBindus} | ${b.bhavaRupas.toFixed(1)}R`,
+        b.synthesis,
+      ]),
+      [18, 20, 14, 48]
+    );
+
+    if (fullReading.upayas.length > 0) {
+      doc.addSubheading('Personalized Remedies & Practical Upayas');
+      doc.addTable(
+        ['Planet', 'Reason & Gemstone', 'Mantra, Charity & Lifestyle'],
+        fullReading.upayas.map((u) => [
+          u.planet,
+          `${u.reason} | Gem: ${u.gemstoneAllowed ? u.remedy.gemstone : 'Caution'} (${u.gemstoneNote})`,
+          `${u.remedy.beejMantra} | ${u.remedy.daan} | ${u.remedy.lifestyle}`,
+        ]),
+        [14, 38, 48]
+      );
+    }
+  }
+
+  // 3. LIVE ENQUIRY & TIMELINE
+  if (activeSet.has('enquiry')) {
+    const timeline = getUpcomingTimelineForecast(chart);
+    const history = options.enquiryHistory ?? safeReadStoredEnquiryHistory(chart);
+    doc.addChapterHeading('3. Live Enquiry Q&A & 6-Year Breakthrough Roadmap');
+
+    doc.addTable(
+      ['Period', 'Dates', 'Planets & Outlook', 'Forecast'],
+      timeline.map((m) => [m.period, `${m.startDate} to ${m.endDate}`, `${m.planets} (${m.outlook})`, m.narrative]),
+      [18, 20, 22, 40]
+    );
+
+    if (history.length > 0) {
+      doc.addSubheading('Saved Personal Enquiries');
+      for (const h of history) {
+        doc.addParagraph(h.directAnswer, { boldPrefix: `Q: ${h.question}` });
+        if (h.actionableGuidance) doc.addParagraph(h.actionableGuidance, { boldPrefix: 'Guidance' });
+        if (h.aiNarrative) doc.addParagraph(h.aiNarrative, { boldPrefix: 'AI Copilot Summary' });
+      }
+    }
+  }
+
+  // 4. ALL DASHAS
+  if (activeSet.has('dashas')) {
+    const birthUtc = birthInputToUTCDate(chart.input);
+    const moonLon = chart.planets.Moon.siderealLongitude;
+    const ashtottari = computeAshtottariDashas(moonLon, birthUtc);
+    const kalachakra = computeKalachakraDashas(moonLon, birthUtc);
+    const planetSigns = ALL_PLANETS.reduce((acc, p) => {
+      acc[p] = chart.planets[p].signIndex;
+      return acc;
+    }, {} as Record<PlanetId, number>);
+    const narayana = computeNarayanaDashas(chart.ascendant.signIndex, planetSigns, birthUtc);
+
+    doc.addChapterHeading('4. Planetary Periods (Dashas) & Chara Karakas');
+    doc.addCallout(report.dashaReport.currentChapterHeadline, report.dashaReport.practicalTakeaway);
+    doc.addParagraph(report.dashaReport.mahadashaParagraph, { boldPrefix: 'Mahadasha' });
+    doc.addParagraph(report.dashaReport.antardashaParagraph, { boldPrefix: 'Antardasha' });
+
+    doc.addSubheading('Vimshottari Mahadasha (120-Year Cycle)');
+    doc.addTable(
+      ['Planet', 'Start Date', 'End Date', 'Duration'],
+      chart.vimshottariDashas.map((d) => [
+        `${d.planet}${d.isCurrent ? ' (Current)' : ''}`,
+        fmtDate(d.startDate),
+        fmtDate(d.endDate),
+        `${d.years.toFixed(1)} yrs`,
+      ]),
+      [30, 25, 25, 20]
+    );
+
+    doc.addSubheading('Yogini Dasha (36-Year Cycle) & Jaimini Chara Dasha');
+    doc.addTable(
+      ['Yogini (Planet)', 'Dates', 'Jaimini Chara Sign', 'Dates'],
+      Array.from({ length: 12 }, (_, i) => {
+        const y = chart.yoginiDashas[i];
+        const c = chart.charaDashas[i];
+        return [
+          y ? `${y.yogini} (${y.planet})${y.isCurrent ? '*' : ''}` : '-',
+          y ? `${fmtDate(y.startDate)} - ${fmtDate(y.endDate)}` : '-',
+          c ? `${c.signName}${c.isCurrent ? '*' : ''} (${c.years}y)` : '-',
+          c ? `${fmtDate(c.startDate)} - ${fmtDate(c.endDate)}` : '-',
+        ];
+      }),
+      [25, 25, 25, 25]
+    );
+
+    doc.addSubheading('Ashtottari, Kalachakra & Narayana Systems');
+    doc.addTable(
+      ['System', 'Active / Starting', 'Next Periods'],
+      [
+        ['Ashtottari (108y)', ashtottari.find((x) => x.isCurrent)?.planet || ashtottari[0]?.planet || '-', ashtottari.slice(0, 6).map((x) => `${x.planet} (${fmtDate(x.startDate).slice(0, 4)}-${fmtDate(x.endDate).slice(0, 4)})`).join(', ')],
+        ['Kalachakra', `${kalachakra.find((x) => x.isCurrent)?.signName || kalachakra[0]?.signName || '-'} (${kalachakra[0]?.group || ''})`, kalachakra.slice(0, 6).map((x) => `${x.signName} (${fmtDate(x.startDate).slice(0, 4)}-${fmtDate(x.endDate).slice(0, 4)})`).join(', ')],
+        ['Narayana Rashi', narayana.find((x) => x.isCurrent)?.signName || narayana[0]?.signName || '-', narayana.slice(0, 6).map((x) => `${x.signName} (${fmtDate(x.startDate).slice(0, 4)}-${fmtDate(x.endDate).slice(0, 4)})`).join(', ')],
+      ],
+      [22, 24, 54]
+    );
+
+    doc.addSubheading('7 Jaimini Chara Karakas');
+    doc.addTable(
+      ['Karaka', 'Planet', 'Degree', 'Significance'],
+      chart.jaiminiKarakas.map((k) => [k.karaka, k.planet, `${k.degreeInSign.toFixed(2)} deg`, k.meaning]),
+      [18, 16, 14, 52]
+    );
+  }
+
+  // 5. VARSHAPHALA
+  if (activeSet.has('varshaphala')) {
+    const birthYear = Number(chart.input.date.split('-')[0] || new Date().getFullYear());
+    const targetYear = options.varshaYear ?? Math.max(birthYear, new Date().getFullYear());
+    const varsha = computeVarshaphala(chart, targetYear);
+
+    doc.addChapterHeading(`5. Varshaphala (Solar Return ${varsha.targetYear}, Age ${varsha.ageAtReturn})`);
+    doc.addChartPair(
+      {
+        title: `Varsha Chart ${varsha.targetYear} (${varsha.varshaChart.ascendant.signName})`,
+        ascSignIndex: varsha.varshaChart.ascendant.signIndex,
+        tokensBySign: buildChartTokenMap(varsha.varshaChart, 'D1'),
+      },
+      null,
+      chartStyle
+    );
+    doc.addParagraph(`${varsha.solarReturnDate} at ${varsha.solarReturnTime}`, { boldPrefix: 'Solar Return Moment' });
+    doc.addParagraph(`${varsha.muntha.signName} in H${varsha.muntha.houseInVarsha} (Lord: ${varsha.muntha.lord}) - ${varsha.muntha.interpretation}`, { boldPrefix: 'Muntha' });
+    doc.addParagraph(`${varsha.varshesha.planet} (${varsha.varshesha.reason}) - ${varsha.varshesha.outlook}`, { boldPrefix: 'Varshesha (Year Lord)' });
+    doc.addParagraph(varsha.annualSummary, { boldPrefix: 'Annual Overview' });
+
+    doc.addSubheading('Mudda Dasha (365-Day Sub-Periods)');
+    doc.addTable(
+      ['Planet', 'Start', 'End', 'Days'],
+      varsha.muddaDashas.map((m) => [`${m.planet}${m.isCurrent ? ' *' : ''}`, m.startDate, m.endDate, `${m.days.toFixed(1)} d`]),
+      [25, 28, 28, 19]
+    );
+
+    doc.addSubheading('Tajika Sahams');
+    doc.addTable(
+      ['Saham', 'Position', 'House', 'Theme'],
+      varsha.sahams.map((s) => [`${s.name} (${s.sanskrit})`, `${s.signName} (${s.degreeInSign.toFixed(1)} deg)`, `H${s.houseInVarsha}`, s.meaning]),
+      [24, 22, 10, 44]
+    );
+  }
+
+  // 6. STRENGTHS, ASHTAKAVARGA & VARGAS
+  if (activeSet.has('strengths')) {
+    doc.addChapterHeading('6. Shadbala, Ashtakavarga (337) & Shodashvarga');
+    doc.addSubheading('Shadbala (Six-Fold Planetary Strength)');
+    doc.addTable(
+      ['Planet', 'Sthana', 'Dig', 'Kala', 'Cheshta', 'Naisargika', 'Drik', 'Total Rupas', 'Ratio'],
+      SEVEN_PLANETS.map((p) => {
+        const s = chart.shadbala[p];
+        return [
+          p,
+          s.sthanaBala.total.toFixed(1),
+          s.digBala.toFixed(1),
+          s.kalaBala.total.toFixed(1),
+          s.cheshtaBala.toFixed(1),
+          s.naisargikaBala.toFixed(1),
+          s.drikBala.toFixed(1),
+          `${s.totalRupas.toFixed(2)}R`,
+          `${(s.ratio * 100).toFixed(0)}% (${s.isStrong ? 'Strong' : 'Low'})`,
+        ];
+      }),
+      [13, 10, 9, 10, 10, 12, 9, 12, 15]
+    );
+
+    const signHdr = ['Chart', ...Array.from({ length: 12 }, (_, i) => SIGNS[i].name.slice(0, 3)), 'Sum'];
+    const signW = [16, ...new Array(12).fill(6.3), 8.4];
+    doc.addSubheading(`Ashtakavarga Points (Total SAV = ${chart.ashtakavarga.sarva.reduce((a, b) => a + b, 0)})`);
+    doc.addTable(
+      signHdr,
+      [
+        ['SAV', ...chart.ashtakavarga.sarva, chart.ashtakavarga.sarva.reduce((a, b) => a + b, 0)],
+        ...SEVEN_PLANETS.map((p) => [p, ...chart.ashtakavarga.bhinna[p], chart.ashtakavarga.bhinna[p].reduce((a, b) => a + b, 0)]),
+      ],
+      signW
+    );
+
+    doc.addSubheading('Shodashvarga (16 Divisional Charts Matrix)');
+    doc.addTable(
+      ['Varga', 'Asc', ...ALL_PLANETS.map((p) => PLANET_META[p].abbr)],
+      VARGA_META.map((vm) => {
+        const vc = chart.vargas[vm.id];
+        return [`${vm.id} ${vm.name}`, SIGNS[vc.ascendantSignIndex].name.slice(0, 3), ...ALL_PLANETS.map((p) => SIGNS[vc.planetSigns[p]].name.slice(0, 3))];
+      }),
+      [25, 9, ...new Array(9).fill(7.3)]
+    );
+  }
+
+  // 7. YOGAS & DOSHAS
+  if (activeSet.has('yogas')) {
+    doc.addChapterHeading(`7. Classical Yogas & Doshas (${chart.yogas.length} Detected)`);
+    if (chart.yogas.length > 0) {
+      doc.addTable(
+        ['Yoga & Category', 'Polarity', 'Strength', 'Rule & Interpretation'],
+        chart.yogas.map((y) => [
+          `${y.name} (${y.category})`,
+          y.polarity,
+          y.strength,
+          `${y.interpretation} [Rule: ${y.classicalRule}]${y.cancellationNote ? ` [Bhanga: ${y.cancellationNote}]` : ''}`,
+        ]),
+        [24, 12, 10, 54]
+      );
+    } else {
+      doc.addParagraph('No major classical Yoga signatures triggered in this chart.');
+    }
+  }
+
+  // 8. KP & JAIMINI
+  if (activeSet.has('kp_jaimini')) {
+    const kp = computeKPAnalysis(chart, options.kpHoraryNum);
+    const jaimini = computeJaiminiAnalysis(chart);
+    doc.addChapterHeading('8. KP System & Jaimini Sutras');
+    doc.addParagraph(
+      `${kp.rulingPlanets.uniqueStrongRPs.join(', ')} (Day Lord: ${kp.rulingPlanets.dayLord}, Lagna Sub: ${kp.rulingPlanets.lagnaSubLord}, Moon Sub: ${kp.rulingPlanets.moonSubLord})`,
+      { boldPrefix: 'KP Ruling Planets' }
+    );
+
+    doc.addSubheading('12 Placidus House Cusps');
+    doc.addTable(
+      ['Cusp', 'Sign & Degree', 'Nakshatra', 'Sign / Star / Sub Lord'],
+      kp.cusps.map((c) => [`Cusp ${c.house}`, `${c.signName} ${c.degreeInSign.toFixed(2)} deg`, c.nakshatraName, `${c.signLord} / ${c.starLord} / ${c.subLord}`]),
+      [14, 26, 25, 35]
+    );
+
+    doc.addSubheading('KP Event Assessments (Cuspal Sub-Lords)');
+    doc.addTable(
+      ['Topic', 'Cusp Sub', 'Verdict', 'Signifies & Explanation'],
+      kp.eventAssessments.map((e) => [e.topic, `Cusp ${e.primaryCusp}: ${e.cuspSubLord}`, e.verdict, `H${e.subLordSignifies.join(',')} - ${e.explanation}`]),
+      [20, 18, 18, 44]
+    );
+
+    doc.addSubheading('Jaimini Ishta Devata & 12 Arudha Padas');
+    doc.addParagraph(`Karakamsha: ${jaimini.ishtaDevata.karakamshaSign} | 12th from AK: ${jaimini.ishtaDevata.twelfthFromKarakamsha} -> ${jaimini.ishtaDevata.devataGuidance}`, { boldPrefix: 'Ishta Devata' });
+    doc.addTable(
+      ['Pada', 'Name', 'Sign (House)', 'Occupants'],
+      jaimini.arudhaPadas.map((a) => [a.code, a.name, `${a.signName} (H${a.houseFromLagna})`, a.occupants.join(', ') || 'Empty']),
+      [15, 35, 25, 25]
+    );
+  }
+
+  // 9. NADI & ASHTAMANGALA PRASHNA
+  if (activeSet.has('nadi_prashna')) {
+    const birthYear = Number(chart.input.date.split('-')[0] || new Date().getFullYear());
+    const age = options.bcpAge ?? Math.max(1, Math.min(120, new Date().getFullYear() - birthYear + 1));
+    const nadi = computeNadiAnalysis(chart, age);
+    const kavadi: [number, number, number] = options.kavadiStacks ?? [4, 6, 3];
+    const prashna = computeAshtamangalaPrashna(chart, { kavadiStacks: kavadi });
+
+    doc.addChapterHeading('9. Bhrigu Nandi Nadi, BCP & Ashtamangala Prashna');
+    doc.addParagraph(nadi.jeevaSequence, { boldPrefix: 'BNN Jeeva (Jupiter) Chain' });
+    doc.addParagraph(nadi.karmaSequence, { boldPrefix: 'BNN Karma (Saturn) Chain' });
+    doc.addParagraph(`Age ${nadi.currentBCP.age}: House ${nadi.currentBCP.house} (${nadi.currentBCP.signName}, Lord ${nadi.currentBCP.lord} in H${nadi.currentBCP.lordHouse}) - ${nadi.currentBCP.theme}`, { boldPrefix: 'Active BCP Age Activation' });
+
+    doc.addSubheading('BNN 4 Directional Trines');
+    doc.addTable(
+      ['Direction', 'Planetary Chain', 'Synthesis'],
+      nadi.trineGroups.map((tg) => [tg.direction, tg.planetsOrderedByDegree.map((p) => `${p.planet} (${p.signName} ${p.degreeInSign.toFixed(1)})`).join(' -> ') || 'Empty', tg.synthesis]),
+      [25, 35, 40]
+    );
+
+    doc.addSubheading(`Ashtamangala Prashna (Kavadi: ${kavadi.join(' - ')})`);
+    doc.addParagraph(`${prashna.karyaSiddhi.score}/100 - ${prashna.karyaSiddhi.verdict} (${prashna.ashtamangalaCategory}, Sum ${prashna.ashtamangalaSum}). ${prashna.mookaPrashnaInference}`);
+    doc.addTable(
+      ['Sphuta', 'Sign & Degree', 'Meaning'],
+      prashna.sphutas.map((s) => [s.name, `${s.signName} (${s.degreeInSign.toFixed(1)} deg)`, s.meaning]),
+      [25, 22, 53]
+    );
+  }
+
+  // 10. GOCHAR, PANCHANG, MUHURTA, CALENDAR & ECLIPSES
+  if (activeSet.has('gochar')) {
+    const now = new Date();
+    const transitChart = buildKundaliChart({
+      ...chart.input,
+      date: now.toISOString().slice(0, 10),
+      time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:00`,
+    });
+    const transits = analyzeTransits(chart, transitChart);
+    const ext = computeExtendedPanchang(chart, now);
+    const muhurtas = findShubhaMuhurtas(chart, 'business', now, 30).slice(0, 6);
+    const cal = computeHinduCalendar(chart, now, 30).filter((e) => e.observances.length > 0 || e.highlightType !== 'Regular').slice(0, 10);
+    const eclipses = computeUpcomingEclipses(chart, now).slice(0, 6);
+
+    doc.addChapterHeading('10. Drik Panchang, Live Gochar Transits, Muhurta & Eclipses');
+    doc.addParagraph(`${ext.hinduMasa} | Vikram ${ext.vikramSamvat} | Shaka ${ext.shakaSamvat} | ${ext.ritu} | ${ext.ayana} | Disha Shool: ${ext.dishaShool}`, { boldPrefix: 'Extended Panchang' });
+    doc.addParagraph(`Tithi ends ${ext.tithiEndsAt} | Nakshatra ends ${ext.nakshatraEndsAt} | Yoga ends ${ext.yogaEndsAt} | Karana ends ${ext.karanaEndsAt}`, { boldPrefix: 'End Times' });
+    doc.addParagraph(`${chart.sadeSati.phase} (${chart.sadeSati.saturnTransitSign}) - ${chart.sadeSati.interpretation}`, { boldPrefix: 'Sade Sati Status' });
+
+    doc.addSubheading('Live Gochar Planetary Transits');
+    doc.addTable(
+      ['Planet', 'Transit Sign', 'Moon H / Lagna H', 'SAV & Interpretation'],
+      transits.map((t) => [t.planet, `${t.transitSign} ${t.transitDegree.toFixed(1)} deg`, `M:H${t.houseFromMoon} L:H${t.houseFromLagna}${t.vedhaBlockedBy ? ` (Vedha:${t.vedhaBlockedBy})` : ''}`, `SAV ${t.savBindusInSign}: ${t.interpretation}`]),
+      [14, 22, 20, 44]
+    );
+
+    doc.addSubheading('Daytime Choghadiya & Top Muhurtas');
+    doc.addTable(
+      ['Choghadiya Slot', 'Quality', 'Time Window', 'Top Muhurta Date', 'Score & Window'],
+      Array.from({ length: Math.max(8, muhurtas.length) }, (_, i) => {
+        const daySlots = ext.choghadiyas.filter((c) => c.period === 'Day');
+        const c = daySlots[i];
+        const m = muhurtas[i];
+        return [
+          c ? c.name : '-',
+          c ? c.quality : '-',
+          c ? `${c.startTime}-${c.endTime}` : '-',
+          m ? `${m.date} (${m.nakshatra})` : '-',
+          m ? `${m.score}/100 (${m.bestWindow})` : '-',
+        ];
+      }),
+      [18, 12, 20, 26, 24]
+    );
+
+    doc.addSubheading('Upcoming Hindu Vrata Calendar & Eclipses');
+    doc.addTable(
+      ['Vrata Date', 'Tithi & Observance', 'Eclipse Date', 'Kind & House Impact'],
+      Array.from({ length: Math.max(cal.length, eclipses.length) }, (_, i) => {
+        const ce = cal[i];
+        const ec = eclipses[i];
+        return [
+          ce ? ce.date : '-',
+          ce ? `${ce.paksha} ${ce.tithiName}: ${ce.observances.join(', ') || ce.highlightType}` : '-',
+          ec ? ec.peakDate : '-',
+          ec ? `${ec.kind} in ${ec.signName} H${ec.natalHouse} - ${ec.interpretation}` : '-',
+        ];
+      }),
+      [13, 35, 13, 39]
+    );
+  }
+
+  // 11. KUNDALI MILAN & SYNASTRY
+  if (activeSet.has('milan')) {
+    doc.addChapterHeading('11. Kundali Milan & Relationship Synastry');
+    if (options.partnerChart) {
+      const p2 = options.partnerChart;
+      const milan = computeKundaliMilan(chart, p2);
+      const synastry = computeSynastryTimeline(chart, p2);
+      doc.addChartPair(
+        {
+          title: `${chart.input.name} (D-1)`,
+          ascSignIndex: chart.ascendant.signIndex,
+          tokensBySign: buildChartTokenMap(chart, 'D1'),
+        },
+        {
+          title: `${p2.input.name} (D-1)`,
+          ascSignIndex: p2.ascendant.signIndex,
+          tokensBySign: buildChartTokenMap(p2, 'D1'),
+        },
+        chartStyle
+      );
+      doc.addCallout(`Milan Score: ${milan.totalPoints}/36 (${milan.verdict})`, milan.overallSummary);
+      doc.addParagraph(`Manglik: ${milan.manglikCheck.note} | Papa Samya: ${milan.papaSamya.note} | Dashakoota: ${milan.dashakoota.score}/${milan.dashakoota.maxScore}`);
+
+      doc.addTable(
+        ['Koota', `${chart.input.name} / ${p2.input.name}`, 'Points', 'Status & Note'],
+        milan.kootas.map((k) => [`${k.name} (${k.sanskrit})`, `${k.person1Value} / ${k.person2Value}`, `${k.points}/${k.maxPoints}`, `${k.status}: ${k.note}`]),
+        [22, 24, 12, 42]
+      );
+
+      doc.addSubheading('Multi-Year Synastry Timeline');
+      doc.addTable(
+        ['Year', 'Active Chapters', 'Synergy', 'Summary'],
+        synastry.slice(0, 8).map((s) => [String(s.year), `${s.p1Chapter} & ${s.p2Chapter}`, `${s.synergyScore}/100 (${s.phaseLabel})`, s.summary]),
+        [10, 26, 20, 44]
+      );
+    } else {
+      doc.addParagraph('Select a Partner Chart in Kundali Milan or the PDF Export modal to include 36-Guna Ashtakoota comparison and Synastry timeline.');
+    }
+  }
+
+  // 12. VASTU & ASTRO-CARTOGRAPHY
+  if (activeSet.has('vastu_geo')) {
+    const vastu = computeVastuReport(chart);
+    const cities = computeAstroCartography(chart).slice(0, 12);
+    doc.addChapterHeading('12. Personalized Vastu Shastra & Global Astro-Cartography');
+    doc.addParagraph(
+      `Facing: ${vastu.bestFacingDirection} | Desk: ${vastu.bestWorkDeskFacing} | Sleep Head: ${vastu.bestSleepingHeadDirection}`,
+      { boldPrefix: 'Key Vastu Directions' }
+    );
+    doc.addTable(
+      ['Direction (Ruler)', 'Affinity', 'Ideal Room', 'Personal Tip'],
+      vastu.directions.map((d) => [`${d.direction} (${d.ruler})`, d.personalAffinity, d.idealRoomUse, d.personalTip]),
+      [22, 20, 22, 36]
+    );
+
+    doc.addSubheading('Top Relocation Cities');
+    doc.addTable(
+      ['City, Country', 'Relocated Lagna', 'Scores (C/W/H)', 'Guidance'],
+      cities.map((c) => [`${c.city}, ${c.country}`, c.relocatedLagna, `${c.overallScore}/100 (${c.careerScore}/${c.wealthScore}/${c.harmonyScore})`, c.verdict]),
+      [25, 18, 22, 35]
+    );
+  }
+
+  // 13. NUMEROLOGY & LAL KITAB
+  if (activeSet.has('tools')) {
+    const num = computeVedicNumerology(chart.input.name, chart.input.date);
+    const lk = computeLalKitab(chart);
+    doc.addChapterHeading('13. Vedic Numerology, Lo Shu Grid & Lal Kitab');
+    doc.addParagraph(
+      `Mulank: ${num.mulank} (${num.mulankPlanet}) | Bhagyank: ${num.bhagyank} (${num.bhagyankPlanet}) | Chaldean Name: ${num.nameNumber} (${num.namePlanet}) | Missing: ${num.missingNumbers.join(', ') || 'None'}`,
+      { boldPrefix: 'Numerology Core' }
+    );
+    doc.addParagraph(num.harmonySummary);
+    doc.addSubheading('Lo Shu 3x3 Magic Square');
+    doc.addTable(
+      ['Left Column (Mind/Thought)', 'Center Column (Soul/Will)', 'Right Column (Action/Support)'],
+      num.loShuGrid.map((row) =>
+        row.map((digit) => {
+          const cnt = num.loShuCounts[digit] || 0;
+          return cnt > 0 ? String(digit).repeat(cnt) : `(${digit} missing)`;
+        })
+      ),
+      [33.3, 33.3, 33.4]
+    );
+
+    doc.addSubheading('Lal Kitab Pakka Ghar, Rins & Remedies');
+    if (lk.pakkaGharMatches.length > 0) {
+      doc.addParagraph(lk.pakkaGharMatches.map((m) => `${m.planet} in H${m.house}`).join(', '), { boldPrefix: 'Pakka Ghar Planets' });
+    }
+    doc.addTable(
+      ['Karmic Debt (Rin)', 'Status', 'Reason & Remedy'],
+      lk.rins.map((r) => [r.name, r.triggered ? 'Active' : 'Clear', `${r.reason} -> ${r.remedy}`]),
+      [24, 12, 64]
+    );
+    lk.remedies.forEach((rem) => doc.addParagraph(rem, { boldPrefix: 'Upaya' }));
+  }
+
+  return doc.build();
 }
 
 export function exportPrintableKundaliReport(
   chart: KundaliChart,
   options: PDFExportOptions = {}
 ): void {
-  const html = generatePrintableKundaliHTML(chart, options);
   const slug = chart.input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'kundali';
   const scope =
     options.sections === undefined || options.sections === 'all'
@@ -1447,29 +2064,41 @@ export function exportPrintableKundaliReport(
       ? options.sections[0]
       : `${options.sections.length}-sections`;
 
-  if (options.mode === 'download_html') {
-    triggerHtmlFileDownload(html, `${slug}-${scope}-report.html`);
+  const mode = options.mode === undefined || options.mode === 'print' ? 'download_pdf' : options.mode;
+
+  if (mode === 'download_pdf') {
+    const pdfBytes = generateKundaliPDFBytes(chart, options);
+    const pdfCopy = new Uint8Array(pdfBytes.byteLength);
+    pdfCopy.set(pdfBytes);
+    triggerFileDownload(
+      new Blob([pdfCopy.buffer], { type: 'application/pdf' }),
+      `${slug}-${scope}.pdf`
+    );
     return;
   }
 
+  const html = generatePrintableKundaliHTML(chart, options);
+
+  if (mode === 'download_html') {
+    triggerFileDownload(new Blob([html], { type: 'text/html;charset=utf-8' }), `${slug}-${scope}-report.html`);
+    return;
+  }
+
+  // 'print_html': Open ready-to-print HTML window without racing premature window.print()
   const w = window.open('', '_blank', 'width=1020,height=820');
   if (!w) {
-    // Fallback cleanly to downloading the printable HTML file if popups are blocked
-    triggerHtmlFileDownload(html, `${slug}-${scope}-report.html`);
+    triggerFileDownload(new Blob([html], { type: 'text/html;charset=utf-8' }), `${slug}-${scope}-report.html`);
     return;
   }
 
   w.document.open();
   w.document.write(html);
   w.document.close();
-  setTimeout(() => {
-    try {
-      w.focus();
-      w.print();
-    } catch {
-      // User can click the toolbar "Save as PDF / Print" button inside the opened window
-    }
-  }, 400);
+  try {
+    w.focus();
+  } catch {
+    // ignore focus restriction
+  }
 }
 
 // Keep TypeScript helper clean for BHAVA_METADATA reference if needed

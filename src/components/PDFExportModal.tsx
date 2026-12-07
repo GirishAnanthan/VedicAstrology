@@ -50,7 +50,6 @@ export const PDFExportModal: React.FC<PDFExportModalProps> = ({
     });
   }, [allProfiles, partnerId, chart.input.ayanamsha]);
 
-  const currentSectionMeta = PDF_SECTIONS.find((s) => s.id === currentTab);
   const allSelected = selected.size === PDF_SECTIONS.length;
 
   const toggleSection = (id: PDFSectionId) => {
@@ -62,7 +61,10 @@ export const PDFExportModal: React.FC<PDFExportModalProps> = ({
     });
   };
 
-  const handleRunExport = (sections: PDFSectionId[] | 'all', mode: 'print' | 'download_html') => {
+  const handleRunExport = (
+    sections: PDFSectionId[] | 'all',
+    mode: 'download_pdf' | 'print_html' | 'download_html'
+  ) => {
     const hasMilan = sections === 'all' || sections.includes('milan');
     exportPrintableKundaliReport(chart, {
       sections,
@@ -108,21 +110,21 @@ export const PDFExportModal: React.FC<PDFExportModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               type="button"
-              onClick={() => handleRunExport([currentTab], 'print')}
+              onClick={() => handleRunExport([currentTab], 'download_pdf')}
               className="flex flex-col items-start rounded-xl border border-[var(--accent-brass)]/50 bg-[var(--accent-brass)]/10 p-3.5 text-left hover:bg-[var(--accent-brass)]/15 transition cursor-pointer"
             >
               <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink-primary)]">
-                <Printer className="w-4 h-4 text-[var(--accent-brass)]" />
+                <FileDown className="w-4 h-4 text-[var(--accent-brass)]" />
                 {tTerm('currentOptionPdf')}
               </span>
               <span className="text-xs text-[var(--ink-secondary)] mt-1">
-                {TAB_TRANSLATIONS[currentTab][lang]} · {currentSectionMeta?.label || currentTab}
+                {TAB_TRANSLATIONS[currentTab][lang]} · Direct .pdf download
               </span>
             </button>
 
             <button
               type="button"
-              onClick={() => handleRunExport('all', 'print')}
+              onClick={() => handleRunExport('all', 'download_pdf')}
               className="flex flex-col items-start rounded-xl border border-[var(--accent-peacock)]/50 bg-[var(--accent-peacock)]/10 p-3.5 text-left hover:bg-[var(--accent-peacock)]/15 transition cursor-pointer"
             >
               <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink-primary)]">
@@ -130,7 +132,7 @@ export const PDFExportModal: React.FC<PDFExportModalProps> = ({
                 {tTerm('allOptionsPdf')}
               </span>
               <span className="text-xs text-[var(--ink-secondary)] mt-1">
-                All 13 options + D-1/D-9 charts in one full booklet
+                All 13 options + vector D-1/D-9 charts in one clean .pdf file
               </span>
             </button>
           </div>
@@ -250,14 +252,14 @@ export const PDFExportModal: React.FC<PDFExportModalProps> = ({
           {/* Footer export actions */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-4">
             <span className="text-[11px] text-[var(--ink-secondary)]">
-              Tip: In the print dialog, choose <strong>Save as PDF</strong> and enable background graphics for chart highlights.
+              Downloads a compact, searchable <strong>.pdf</strong> directly (or use Print View for Indic scripts).
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 disabled={selected.size === 0}
                 onClick={() => handleRunExport(Array.from(selected), 'download_html')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]/80 disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]/80 disabled:opacity-40 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 {tTerm('downloadHtml')}
@@ -265,10 +267,19 @@ export const PDFExportModal: React.FC<PDFExportModalProps> = ({
               <button
                 type="button"
                 disabled={selected.size === 0}
-                onClick={() => handleRunExport(Array.from(selected), 'print')}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--ink-primary)] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-40 cursor-pointer"
+                onClick={() => handleRunExport(Array.from(selected), 'print_html')}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]/80 disabled:opacity-40 cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" />
+                Print View
+              </button>
+              <button
+                type="button"
+                disabled={selected.size === 0}
+                onClick={() => handleRunExport(Array.from(selected), 'download_pdf')}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--ink-primary)] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-40 cursor-pointer"
+              >
+                <FileDown className="w-3.5 h-3.5" />
                 {tTerm('exportSelectedPdf')} ({selected.size})
               </button>
             </div>

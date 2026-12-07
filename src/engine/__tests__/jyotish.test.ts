@@ -19,7 +19,7 @@ import { computeSynastryTimeline } from '../synastryTimeline';
 import { computeAstroCartography, computeVastuReport } from '../vastuAndGeo';
 import { computeHinduCalendar, computeUpcomingEclipses } from '../calendar';
 import { parseFamilyVaultJSON } from '../../utils/familyVault';
-import { generatePrintableKundaliHTML, PDF_SECTIONS } from '../../utils/pdfReport';
+import { generateKundaliPDFBytes, generatePrintableKundaliHTML, PDF_SECTIONS } from '../../utils/pdfReport';
 import { LANGUAGES, TAB_TRANSLATIONS } from '../../i18n/translations';
 import { NAKSHATRA_NAMES_I18N, localizePlanetName, localizeSignName } from '../../i18n/astroDictionaries';
 import { localizeAscendantParagraphs, localizeHouseReadingText } from '../../i18n/localizedNarrative';
@@ -364,5 +364,40 @@ describe('Jyotish Astronomical & Vedic Engine', () => {
     expect(hindiHtml).toContain('भविष्यफल');
     expect(hindiHtml).toContain('धनु');
     expect(hindiHtml).toContain('सूर्य');
+  });
+
+  it('builds a valid, non-truncated PDF 1.4 binary under 1 MB with complete trailer & extractable text', () => {
+    const c1 = buildKundaliChart(SAMPLE_PROFILES[0]);
+    const c2 = buildKundaliChart(SAMPLE_PROFILES[4]);
+
+    const pdfBytes = generateKundaliPDFBytes(c1, {
+      sections: 'all',
+      chartStyle: 'north',
+      partnerChart: c2,
+      varshaYear: 2026,
+      kpHoraryNum: 108,
+      kavadiStacks: [4, 6, 3],
+      bcpAge: 30,
+      enquiryHistory: [
+        {
+          question: 'When is my next career breakthrough?',
+          directAnswer: 'Strong momentum arrives in Jupiter/Saturn periods.',
+        },
+      ],
+    });
+
+    expect(pdfBytes).toBeInstanceOf(Uint8Array);
+    expect(pdfBytes.byteLength).toBeGreaterThan(10_000);
+    expect(pdfBytes.byteLength).toBeLessThan(1_048_576);
+
+    const textView = new TextDecoder('latin1').decode(pdfBytes);
+    expect(textView.startsWith('%PDF-1.4\n')).toBe(true);
+    expect(textView.trimEnd().endsWith('%%EOF')).toBe(true);
+    expect(textView).toContain('xref\n');
+    expect(textView).toContain('trailer\n');
+    expect(textView).toContain('startxref\n');
+    expect(textView).toContain('1. Janma Kundali');
+    expect(textView).toContain('13. Vedic Numerology, Lo Shu Grid');
+    expect(textView).toContain('Sagittarius');
   });
 });
