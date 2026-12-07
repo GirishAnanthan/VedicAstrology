@@ -2,8 +2,13 @@ import React, { useMemo, useState } from 'react';
 import type { BirthInput, KundaliChart } from '../engine/types';
 import { PLANET_META } from '../engine/constants';
 import { buildKundaliChart } from '../engine/chartBuilder';
-import { formatDMS } from '../engine/ephemeris';
+import { birthInputToUTCDate, formatDMS } from '../engine/ephemeris';
 import { analyzeTransits } from '../engine/predictions';
+import {
+  computeExtendedPanchang,
+  findShubhaMuhurtas,
+  type MuhurtaPurpose,
+} from '../engine/muhurta';
 import { KundaliChartSVG, type ChartStyle } from './KundaliChartSVG';
 
 interface GocharPanchangTabProps {
@@ -27,17 +32,30 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
 
   const [transitDate, setTransitDate] = useState(nowLocal.date);
   const [transitTime, setTransitTime] = useState(nowLocal.time);
+  const [muhurtaPurpose, setMuhurtaPurpose] = useState<MuhurtaPurpose>('business');
+  const [plannerTab, setPlannerTab] = useState<'choghadiya' | 'hora' | 'muhurta'>('choghadiya');
 
-  const transitChart = useMemo(() => {
-    const tInput: BirthInput = {
+  const transitInput = useMemo<BirthInput>(
+    () => ({
       ...natalChart.input,
       id: 'transit-temp',
       name: 'Gochar Sky',
       date: transitDate,
       time: `${transitTime}:00`,
-    };
-    return buildKundaliChart(tInput);
-  }, [natalChart.input, transitDate, transitTime]);
+    }),
+    [natalChart.input, transitDate, transitTime]
+  );
+
+  const transitChart = useMemo(() => buildKundaliChart(transitInput), [transitInput]);
+  const transitUtc = useMemo(() => birthInputToUTCDate(transitInput), [transitInput]);
+  const extPanchang = useMemo(
+    () => computeExtendedPanchang(transitChart, transitUtc),
+    [transitChart, transitUtc]
+  );
+  const muhurtas = useMemo(
+    () => findShubhaMuhurtas(natalChart, muhurtaPurpose, transitUtc, 30),
+    [natalChart, muhurtaPurpose, transitUtc]
+  );
 
   const transitRows = useMemo(
     () => analyzeTransits(natalChart, transitChart),
@@ -48,18 +66,16 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Transit Date Controller + Sade Sati Status */}
+      {/* Transit Overlay + Daily Drik Panchang */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-5 jyotish-card p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="font-serif-display text-xl font-bold">
-                Gochar Overlay (Transits on Natal D-1)
-              </h3>
-              <p className="text-xs text-[var(--ink-muted)]">
-                Teal T· markers show transiting planets over your natal chart
-              </p>
-            </div>
+          <div>
+            <h3 className="font-serif-display text-xl font-bold">
+              Gochar Overlay (Transits on Natal D-1)
+            </h3>
+            <p className="text-xs text-[var(--ink-muted)]">
+              Teal T· markers show transiting planets over your natal chart
+            </p>
           </div>
 
           <div className="flex flex-wrap gap-2 items-center text-xs">
@@ -96,20 +112,19 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
           />
         </div>
 
-        {/* Daily Panchang & Muhurta */}
         <div className="lg:col-span-7 space-y-4">
           <div className="jyotish-card p-4 space-y-3">
-            <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-2">
               <div>
                 <h3 className="font-serif-display text-xl font-bold">
-                  Drik Panchang & Muhurta ({transitDate})
+                  Drik Panchang & Samvat ({transitDate})
                 </h3>
                 <p className="text-xs text-[var(--ink-muted)]">
-                  Calculated for {natalChart.input.placeName}
+                  {extPanchang.hinduMasa} Masa · Vikram Samvat {extPanchang.vikramSamvat} · Shaka {extPanchang.shakaSamvat} · {extPanchang.ayana} · {extPanchang.ritu}
                 </p>
               </div>
               <span className="font-mono-tech text-xs px-2 py-0.5 rounded bg-[var(--bg-subtle)]">
-                Hora: {p.horaLord}
+                Hora: {p.horaLord} · Disha Shool: {extPanchang.dishaShool}
               </span>
             </div>
 
@@ -122,29 +137,29 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
               <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-2.5">
                 <div className="text-[var(--ink-muted)]">Tithi (Lunar Day)</div>
                 <div className="font-semibold text-sm">{p.tithi.paksha} {p.tithi.name}</div>
-                <div className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
-                  {p.tithi.percentRemaining}% left · {p.tithi.category}
+                <div className="font-mono-tech text-[11px] text-[var(--accent-peacock)] font-semibold">
+                  Ends at {extPanchang.tithiEndsAt}
                 </div>
               </div>
               <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-2.5">
                 <div className="text-[var(--ink-muted)]">Nakshatra</div>
                 <div className="font-semibold text-sm">{p.nakshatra.name} P{p.nakshatra.pada}</div>
-                <div className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
-                  {p.nakshatra.percentRemaining}% left · {p.nakshatra.lord}
+                <div className="font-mono-tech text-[11px] text-[var(--accent-peacock)] font-semibold">
+                  Ends at {extPanchang.nakshatraEndsAt}
                 </div>
               </div>
               <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-2.5">
                 <div className="text-[var(--ink-muted)]">Nitya Yoga</div>
                 <div className="font-semibold text-sm">{p.yoga.name}</div>
-                <div className="text-[11px] text-[var(--ink-muted)]">
-                  {p.yoga.quality} ({p.yoga.percentRemaining}%)
+                <div className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
+                  {p.yoga.quality} · Ends {extPanchang.yogaEndsAt}
                 </div>
               </div>
               <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-2.5">
                 <div className="text-[var(--ink-muted)]">Karana</div>
                 <div className="font-semibold text-sm">{p.karana.name}</div>
-                <div className="text-[11px] text-[var(--ink-muted)]">
-                  {p.karana.type} ({p.karana.percentRemaining}%)
+                <div className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
+                  Ends {extPanchang.karanaEndsAt}
                 </div>
               </div>
               <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-2.5">
@@ -182,11 +197,10 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
             </div>
           </div>
 
-          {/* Sade Sati Card */}
           <div className="jyotish-card p-4 border-l-4 border-l-[var(--accent-indigo)] space-y-1.5">
             <div className="flex items-center justify-between">
               <h4 className="font-serif-display text-lg font-bold">
-                Shani Sade Sati & Dhaiya Status
+                Saturn Transit Status (Sade Sati & Dhaiya)
               </h4>
               <span
                 className={`px-2 py-0.5 rounded text-xs font-semibold ${
@@ -205,10 +219,146 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
         </div>
       </div>
 
+      {/* Choghadiya, 24h Hora Planner & 30-Day Muhurta Finder */}
+      <div className="jyotish-card p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ['choghadiya', 'Day & Night Choghadiya'],
+                ['hora', '24-Hour Hora Planner (align27)'],
+                ['muhurta', '30-Day Auspicious Muhurta Finder'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setPlannerTab(id)}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                  plannerTab === id
+                    ? 'bg-[var(--accent-sindoor)] text-white'
+                    : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {plannerTab === 'muhurta' && (
+            <select
+              value={muhurtaPurpose}
+              onChange={(e) => setMuhurtaPurpose(e.target.value as MuhurtaPurpose)}
+              className="rounded border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-2.5 py-1 text-xs font-medium"
+            >
+              <option value="business">Business Launch / Career</option>
+              <option value="marriage">Marriage / Engagement</option>
+              <option value="griha_pravesh">Griha Pravesh / Home Entry</option>
+              <option value="vehicle">Vehicle / Asset Purchase</option>
+              <option value="travel">Long Travel / Relocation</option>
+            </select>
+          )}
+        </div>
+
+        {plannerTab === 'choghadiya' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            {(['Day', 'Night'] as const).map((period) => (
+              <div key={period} className="space-y-2">
+                <h4 className="font-serif-display text-lg font-bold">{period} Choghadiya</h4>
+                <div className="grid grid-cols-2 gap-2">
+                  {extPanchang.choghadiyas
+                    .filter((c) => c.period === period)
+                    .map((c, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-lg border border-[var(--border-hairline)] p-2 flex items-center justify-between"
+                      >
+                        <div>
+                          <div className="font-semibold">{c.name}</div>
+                          <div className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
+                            {c.startTime} – {c.endTime}
+                          </div>
+                        </div>
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                            c.quality === 'Best' || c.quality === 'Good'
+                              ? 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
+                              : c.quality === 'Neutral'
+                                ? 'bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]'
+                                : 'bg-[var(--badge-malefic-bg)] text-[var(--badge-malefic-ink)]'
+                          }`}
+                        >
+                          {c.quality}
+                        </span>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {plannerTab === 'hora' && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+            {extPanchang.horas.map((h) => (
+              <div
+                key={h.hourIndex}
+                className="rounded-lg border border-[var(--border-hairline)] p-2.5 space-y-1"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold">
+                    {h.period} H{h.hourIndex} · {h.lord}
+                  </span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                      h.rating.startsWith('Green')
+                        ? 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
+                        : h.rating.startsWith('Amber')
+                          ? 'bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]'
+                          : 'bg-[var(--badge-malefic-bg)] text-[var(--badge-malefic-ink)]'
+                    }`}
+                  >
+                    {h.rating.split(' ')[0]}
+                  </span>
+                </div>
+                <div className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
+                  {h.startTime} – {h.endTime}
+                </div>
+                <p className="text-[11px] text-[var(--ink-secondary)]">{h.meaning}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {plannerTab === 'muhurta' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            {muhurtas.map((m) => (
+              <div
+                key={m.date}
+                className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-3 space-y-1.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono-tech font-bold text-sm text-[var(--accent-sindoor)]">
+                    {m.date} ({m.weekday})
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)] font-mono-tech font-semibold">
+                    {m.score}/100
+                  </span>
+                </div>
+                <div className="text-[var(--ink-primary)] font-medium">
+                  {m.tithi} · {m.nakshatra} · {m.taraBala} Star
+                </div>
+                <div className="text-[11px] text-[var(--ink-muted)]">{m.reasons.join(' · ')}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Gochar Table */}
       <div className="jyotish-card p-4 overflow-x-auto">
         <h3 className="font-serif-display text-xl font-bold mb-2">
-          Planetary Gochar (Transits from Natal Moon & Lagna with Vedha + Ashtakavarga)
+          Current Planetary Transits (Compared to Your Birth Chart)
         </h3>
         <table className="w-full text-left border-collapse text-xs">
           <thead>
@@ -217,9 +367,8 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
               <th className="py-2 pr-3">Transit Sign & Deg</th>
               <th className="py-2 pr-3">From Moon</th>
               <th className="py-2 pr-3">From Lagna</th>
-              <th className="py-2 pr-3">Vedha Status</th>
-              <th className="py-2 pr-3">BAV / SAV</th>
-              <th className="py-2">Interpretation</th>
+              <th className="py-2 pr-3">Status</th>
+              <th className="py-2">Plain-English Meaning</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border-hairline)]">
@@ -237,19 +386,16 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
                   {r.isFavorableFromMoon ? (
                     r.vedhaBlockedBy ? (
                       <span className="px-1.5 py-0.5 rounded bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]">
-                        Vedha by {r.vedhaBlockedBy}
+                        Slowed by {r.vedhaBlockedBy}
                       </span>
                     ) : (
                       <span className="px-1.5 py-0.5 rounded bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]">
-                        Favorable Clear
+                        Supportive
                       </span>
                     )
                   ) : (
-                    <span className="text-[var(--ink-muted)]">Neutral / Testing</span>
+                    <span className="text-[var(--ink-muted)]">Steady / Testing</span>
                   )}
-                </td>
-                <td className="py-2.5 pr-3 font-mono-tech">
-                  {r.bavBindusInSign !== null ? `${r.bavBindusInSign}/8` : '—'} · {r.savBindusInSign}
                 </td>
                 <td className="py-2.5 text-[var(--ink-secondary)]">{r.interpretation}</td>
               </tr>

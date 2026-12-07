@@ -16,6 +16,7 @@ import { analyzeTransits } from './predictions';
 import { computeDailyCosmicAlignment } from './dailyCosmic';
 import { createRightNowPrashna } from '../data/sampleCharts';
 import { BHAVA_METADATA, PLANET_REMEDIES } from '../knowledge/interpretations';
+import { getHouseLordPlacementReading, getMDADPairReading } from '../knowledge/rulebooks';
 
 export type EnquiryTopic =
   | 'career'
@@ -51,6 +52,7 @@ export interface EnquiryResponse {
   question: string;
   askedAtISO: string;
   topic: EnquiryTopic;
+  secondaryTopics?: EnquiryTopic[];
   topicLabel: string;
   verdict:
     | 'Strong Positive Outlook'
@@ -159,20 +161,29 @@ const TOPIC_SPECS: TopicSpec[] = [
   },
 ];
 
-export function classifyQuestionTopic(question: string): TopicSpec {
-  for (const spec of TOPIC_SPECS) {
-    if (spec.keywords.test(question)) return spec;
+export function classifyQuestionTopics(question: string, priorTopic?: EnquiryTopic): TopicSpec[] {
+  const matched = TOPIC_SPECS.filter((spec) => spec.keywords.test(question));
+  if (matched.length > 0) return matched;
+  if (priorTopic && priorTopic !== 'general') {
+    const prior = TOPIC_SPECS.find((s) => s.id === priorTopic);
+    if (prior) return [prior];
   }
-  return {
-    id: 'general',
-    label: 'Overall Life Outlook',
-    keywords: /.*/,
-    houses: [1, 5, 9, 10, 11],
-    primaryHouse: 1,
-    karaka: 'Jupiter',
-    varga: 'D9',
-    kpNegating: [6, 8, 12],
-  };
+  return [
+    {
+      id: 'general',
+      label: 'Overall Life Outlook',
+      keywords: /.*/,
+      houses: [1, 5, 9, 10, 11],
+      primaryHouse: 1,
+      karaka: 'Jupiter',
+      varga: 'D9',
+      kpNegating: [6, 8, 12],
+    },
+  ];
+}
+
+export function classifyQuestionTopic(question: string): TopicSpec {
+  return classifyQuestionTopics(question)[0];
 }
 
 function fmtDate(d: Date): string {
@@ -294,10 +305,20 @@ export function answerLiveEnquiry(
     horaryNumber?: number;
     kavadiOverride?: [number, number, number];
     now?: Date;
+    priorTopic?: EnquiryTopic;
   }
 ): EnquiryResponse {
   const now = options?.now ?? new Date();
-  const topic = classifyQuestionTopic(question);
+  const matchedTopics = classifyQuestionTopics(question, options?.priorTopic);
+  const topic = matchedTopics[0];
+  const secondaryTopics = matchedTopics.slice(1);
+  const combinedLabel =
+    matchedTopics.length > 1
+      ? matchedTopics.map((t) => t.label.split(',')[0]).join(' + ')
+      : topic.label;
+  const combinedHouses = Array.from(
+    new Set(matchedTopics.flatMap((t) => t.houses))
+  );
   const kp = computeKPAnalysis(natalChart, options?.horaryNumber);
   const jaimini = computeJaiminiAnalysis(natalChart);
 
@@ -349,9 +370,17 @@ export function answerLiveEnquiry(
         : 'modest natural backing that improves with patience';
 
   const parashariSummary =
-    `Your ${topic.label.toLowerCase()} area is guided by ${primLord.id}, which is ${plainDignity(primLord.dignity)} and ties results to ${areaFocus(primBhava.lordHouse)}. ` +
-    `This part of your birth chart carries ${supportLevelText}, and ${topic.karaka} (the natural planet for this topic) connects it with ${areaFocus(karakaPos.houseWholeSign)}. ` +
-    `Your deeper ${vargaChart.name.toLowerCase()} chart also supports steady development over time.`;
+    `${getHouseLordPlacementReading(topic.primaryHouse, primBhava.lordHouse, primLord.id)} ` +
+    `This part of your birth chart carries ${supportLevelText}, and ${topic.karaka} connects it with ${areaFocus(karakaPos.houseWholeSign)}. ` +
+    `Your deeper ${vargaChart.name.toLowerCase()} chart also supports steady development over time.` +
+    (secondaryTopics.length > 0
+      ? ` Cross-checking ${secondaryTopics.map((s) => s.label.toLowerCase()).join(' & ')}: ${secondaryTopics
+          .map((s) => {
+            const sb = natalChart.bhavas[s.primaryHouse - 1];
+            return `${s.label.split(',')[0]} is guided by ${sb.lord} (${plainDignity(natalChart.planets[sb.lord].dignity)})`;
+          })
+          .join('; ')}.`
+      : '');
 
   // 2. KP Precision
   const kpAssessment =
@@ -445,15 +474,15 @@ export function answerLiveEnquiry(
     const adPos = natalChart.planets[ad.planet];
 
     const adHitsHouse =
-      topic.houses.includes(adPos.houseWholeSign) ||
-      adPos.housesRuled.some((h) => topic.houses.includes(h));
+      combinedHouses.includes(adPos.houseWholeSign) ||
+      adPos.housesRuled.some((h) => combinedHouses.includes(h));
     const mdHitsHouse =
-      topic.houses.includes(mdPos.houseWholeSign) ||
-      mdPos.housesRuled.some((h) => topic.houses.includes(h));
+      combinedHouses.includes(mdPos.houseWholeSign) ||
+      mdPos.housesRuled.some((h) => combinedHouses.includes(h));
 
     if (adHitsHouse) {
       s += 24;
-      reasons.push(`${ad.planet} directly activates ${topic.label.toLowerCase()}`);
+      reasons.push(`${ad.planet} directly activates ${combinedLabel.toLowerCase()}`);
     }
     if (mdHitsHouse) {
       s += 14;
@@ -516,8 +545,10 @@ export function answerLiveEnquiry(
           ? `Your outlook for ${topic.label.toLowerCase()} is currently in a mixed, transitional stage — progress is possible, though some patience is needed.`
           : `Right now, your chart advises taking things slowly and carefully regarding ${topic.label.toLowerCase()} before making big commitments.`;
 
+  const currentPair =
+    currentMD && currentAD ? getMDADPairReading(currentMD.planet, currentAD.planet) : null;
   const chapterSentence = currentMD
-    ? ` You are currently moving through a ${currentMD.planet} life chapter${currentAD ? ` (with a shorter ${currentAD.planet} phase)` : ''}, while your guiding planet for this area (${primLord.id}) is ${plainDignity(primLord.dignity)}.`
+    ? ` You are currently moving through a ${currentMD.planet} life chapter${currentAD ? ` (with a shorter ${currentAD.planet} phase)` : ''}, while your guiding planet for this area (${primLord.id}) is ${plainDignity(primLord.dignity)}.${currentPair ? ` ${currentPair.narrative}` : ''}`
     : '';
 
   const windowSentence =
@@ -551,7 +582,8 @@ export function answerLiveEnquiry(
     question,
     askedAtISO: now.toISOString(),
     topic: topic.id,
-    topicLabel: topic.label,
+    secondaryTopics: secondaryTopics.map((s) => s.id),
+    topicLabel: combinedLabel,
     verdict,
     directAnswer,
     timingWindows: topWindows,

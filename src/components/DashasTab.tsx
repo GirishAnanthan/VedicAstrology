@@ -1,7 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import type { DashaNode, KundaliChart } from '../engine/types';
 import { PLANET_META } from '../engine/constants';
-import { computeSookshmaDashas } from '../engine/dashas';
+import {
+  computeAshtottariDashas,
+  computeKalachakraDashas,
+  computeNarayanaDashas,
+  computeSookshmaDashas,
+} from '../engine/dashas';
+import { birthInputToUTCDate } from '../engine/ephemeris';
 
 interface DashasTabProps {
   chart: KundaliChart;
@@ -12,7 +18,9 @@ function fmtDate(d: Date): string {
 }
 
 export const DashasTab: React.FC<DashasTabProps> = ({ chart }) => {
-  const [system, setSystem] = useState<'vimshottari' | 'yogini' | 'chara'>('vimshottari');
+  const [system, setSystem] = useState<
+    'vimshottari' | 'yogini' | 'chara' | 'ashtottari' | 'kalachakra' | 'narayana'
+  >('vimshottari');
   const [lookupDate, setLookupDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
 
   const targetMs = useMemo(() => {
@@ -30,6 +38,22 @@ export const DashasTab: React.FC<DashasTabProps> = ({ chart }) => {
   );
   const [selectedADIndex, setSelectedADIndex] = useState<number>(0);
   const [selectedPDIndex, setSelectedPDIndex] = useState<number>(0);
+
+  const birthUtc = useMemo(() => birthInputToUTCDate(chart.input), [chart.input]);
+  const ashtottariList = useMemo(
+    () => computeAshtottariDashas(chart.planets.Moon.siderealLongitude, birthUtc, new Date(targetMs)),
+    [chart.planets.Moon.siderealLongitude, birthUtc, targetMs]
+  );
+  const kalachakraList = useMemo(
+    () => computeKalachakraDashas(chart.planets.Moon.siderealLongitude, birthUtc, new Date(targetMs)),
+    [chart.planets.Moon.siderealLongitude, birthUtc, targetMs]
+  );
+  const narayanaList = useMemo(() => {
+    const pSigns = Object.fromEntries(
+      chart.planetList.map((p) => [p.id, p.signIndex])
+    ) as Record<import('../engine/types').PlanetId, number>;
+    return computeNarayanaDashas(chart.ascendant.signIndex, pSigns, birthUtc, new Date(targetMs));
+  }, [chart.ascendant.signIndex, chart.planetList, birthUtc, targetMs]);
 
   const mdList = chart.vimshottariDashas;
   const activeMD = mdList[selectedMDIndex] || mdList[0];
@@ -84,22 +108,27 @@ export const DashasTab: React.FC<DashasTabProps> = ({ chart }) => {
       {/* Controls & Running Dasha Banner */}
       <div className="jyotish-card p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2">
-          {(['vimshottari', 'yogini', 'chara'] as const).map((s) => (
+          {(
+            [
+              ['vimshottari', 'Vimshottari (120y)'],
+              ['yogini', 'Yogini (36y)'],
+              ['chara', 'Jaimini Chara'],
+              ['ashtottari', 'Ashtottari (108y)'],
+              ['kalachakra', 'Kalachakra'],
+              ['narayana', 'Narayana Dasha'],
+            ] as const
+          ).map(([id, label]) => (
             <button
-              key={s}
+              key={id}
               type="button"
-              onClick={() => setSystem(s)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                system === s
+              onClick={() => setSystem(id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                system === id
                   ? 'bg-[var(--accent-sindoor)] text-white'
                   : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--border-hairline)]'
               }`}
             >
-              {s === 'vimshottari'
-                ? 'Vimshottari (120y)'
-                : s === 'yogini'
-                  ? 'Yogini (36y)'
-                  : 'Jaimini Chara Dasha'}
+              {label}
             </button>
           ))}
         </div>
@@ -389,6 +418,98 @@ export const DashasTab: React.FC<DashasTabProps> = ({ chart }) => {
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {system === 'ashtottari' && (
+        <div className="jyotish-card p-4">
+          <h3 className="font-serif-display text-xl font-bold mb-3">
+            Ashtottari Dasha (108-Year Nakshatra Cycle)
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {ashtottariList.map((a, idx) => (
+              <div
+                key={`${a.planet}-${idx}`}
+                className={`rounded-lg p-3 border text-xs ${
+                  a.isCurrent
+                    ? 'border-[var(--accent-sindoor)] bg-[var(--badge-mixed-bg)]/50'
+                    : 'border-[var(--border-hairline)]'
+                }`}
+              >
+                <div className="flex items-center justify-between font-semibold">
+                  <span>{a.planet}</span>
+                  <span className="font-mono-tech">{a.years.toFixed(1)}y</span>
+                </div>
+                <div className="font-mono-tech text-[11px] text-[var(--ink-muted)] mt-1">
+                  {fmtDate(a.startDate)} → {fmtDate(a.endDate)}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {system === 'kalachakra' && (
+        <div className="jyotish-card p-4">
+          <h3 className="font-serif-display text-xl font-bold mb-1">
+            Kalachakra Dasha ({kalachakraList[0]?.group} Navamsha Sequence)
+          </h3>
+          <p className="text-xs text-[var(--ink-muted)] mb-3">
+            Sign-based longevity and directional Dasha driven by the Moon’s exact Navamsha quarter
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {kalachakraList.map((k, idx) => (
+              <div
+                key={`${k.signName}-${idx}`}
+                className={`rounded-lg p-3 border text-xs ${
+                  k.isCurrent
+                    ? 'border-[var(--accent-sindoor)] bg-[var(--badge-mixed-bg)]/50'
+                    : 'border-[var(--border-hairline)]'
+                }`}
+              >
+                <div className="flex items-center justify-between font-semibold">
+                  <span>{k.signName}</span>
+                  <span className="font-mono-tech">{k.years.toFixed(1)}y</span>
+                </div>
+                <div className="font-mono-tech text-[11px] text-[var(--ink-muted)] mt-1">
+                  {fmtDate(k.startDate)} → {fmtDate(k.endDate)}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {system === 'narayana' && (
+        <div className="jyotish-card p-4">
+          <h3 className="font-serif-display text-xl font-bold mb-1">
+            Narayana Dasha (Jaimini Padakrama Phalita)
+          </h3>
+          <p className="text-xs text-[var(--ink-muted)] mb-3">
+            Rashi-based progression stepping by Movable (consecutive), Fixed (6th), or Dual (Kendra) leaps
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {narayanaList.map((n, idx) => (
+              <div
+                key={`${n.signName}-${idx}`}
+                className={`rounded-lg p-3 border text-xs ${
+                  n.isCurrent
+                    ? 'border-[var(--accent-sindoor)] bg-[var(--badge-mixed-bg)]/50'
+                    : 'border-[var(--border-hairline)]'
+                }`}
+              >
+                <div className="flex items-center justify-between font-semibold">
+                  <span>
+                    {n.signName} ({n.signSanskrit})
+                  </span>
+                  <span className="font-mono-tech">{n.years}y</span>
+                </div>
+                <div className="font-mono-tech text-[11px] text-[var(--ink-muted)] mt-1">
+                  {fmtDate(n.startDate)} → {fmtDate(n.endDate)}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}

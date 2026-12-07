@@ -6,9 +6,15 @@ import { computeKPAnalysis, getKPHorary249Longitude } from '../kp';
 import { computeJaiminiAnalysis, getJaiminiRashiAspects } from '../jaimini';
 import { computeNadiAnalysis } from '../nadi';
 import { computeAshtamangalaPrashna } from '../prashna';
-import { answerLiveEnquiry, classifyQuestionTopic, getUpcomingTimelineForecast } from '../enquiry';
+import { answerLiveEnquiry, classifyQuestionTopic, classifyQuestionTopics, getUpcomingTimelineForecast } from '../enquiry';
 import { computeAvakhadaChakra, computeDailyCosmicAlignment } from '../dailyCosmic';
 import { buildCommercialHoroscopeReport } from '../commercialReports';
+import { computeVarshaphala } from '../varshaphala';
+import { computeAshtottariDashas, computeKalachakraDashas, computeNarayanaDashas } from '../dashas';
+import { computeExtendedPanchang, findShubhaMuhurtas } from '../muhurta';
+import { computeLalKitab, computeVedicNumerology, rectifyBirthTime } from '../extras';
+import { resolveHistoricalTimezoneMinutes } from '../historicalTz';
+import { getHouseLordPlacementReading, getMDADPairReading } from '../../knowledge/rulebooks';
 import { SAMPLE_PROFILES } from '../../data/sampleCharts';
 import { getVargaSign } from '../vargas';
 
@@ -202,5 +208,49 @@ describe('Jyotish Astronomical & Vedic Engine', () => {
     expect(report.domainReports).toHaveLength(6);
     expect(report.domainReports[0].paragraphs.length).toBeGreaterThanOrEqual(2);
     expect(report.ascendantReport.personalityParagraph.length).toBeGreaterThan(60);
+  });
+
+  it('supports Varshaphala, Ashtottari/Kalachakra/Narayana Dashas, Extended Panchang, Muhurta, Lal Kitab, Numerology, BTR, Dashakoota & Historical TZ', () => {
+    const chart = buildKundaliChart(SAMPLE_PROFILES[1]); // Dr. A.P.J. Abdul Kalam
+    const varsha = computeVarshaphala(chart, 2026);
+    expect(varsha.targetYear).toBe(2026);
+    expect(varsha.muddaDashas).toHaveLength(9);
+    expect(varsha.sahams.length).toBeGreaterThanOrEqual(5);
+
+    const birthUtc = new Date('1931-10-14T19:45:00Z');
+    expect(computeAshtottariDashas(chart.planets.Moon.siderealLongitude, birthUtc)).toHaveLength(8);
+    expect(computeKalachakraDashas(chart.planets.Moon.siderealLongitude, birthUtc)).toHaveLength(9);
+    const pSigns = Object.fromEntries(chart.planetList.map((p) => [p.id, p.signIndex])) as Record<
+      import('../types').PlanetId,
+      number
+    >;
+    expect(computeNarayanaDashas(chart.ascendant.signIndex, pSigns, birthUtc)).toHaveLength(12);
+
+    const ext = computeExtendedPanchang(chart, new Date('2026-12-07T06:00:00Z'));
+    expect(ext.choghadiyas).toHaveLength(16);
+    expect(ext.horas).toHaveLength(24);
+    expect(ext.tithiEndsAt.length).toBeGreaterThan(0);
+
+    const muhurtas = findShubhaMuhurtas(chart, 'business', new Date('2026-12-07T06:00:00Z'), 20);
+    expect(Array.isArray(muhurtas)).toBe(true);
+
+    const lk = computeLalKitab(chart);
+    expect(lk.rins).toHaveLength(4);
+    const num = computeVedicNumerology(chart.input.name, chart.input.date);
+    expect(num.mulank).toBeGreaterThanOrEqual(1);
+    expect(num.bhagyank).toBeGreaterThanOrEqual(1);
+
+    const btr = rectifyBirthTime(SAMPLE_PROFILES[1], [{ date: '2002-07-25', category: 'career' }]);
+    expect(btr).toHaveLength(5);
+
+    // Historical India War Time (+390) & pre-1906 LMT
+    expect(resolveHistoricalTimezoneMinutes('Asia/Kolkata', '1943-05-01', '12:00:00', 77.2, 'India')).toBe(390);
+    expect(resolveHistoricalTimezoneMinutes('Asia/Kolkata', '1890-01-01', '12:00:00', 88.36, 'India')).toBe(353);
+
+    // Multi-topic compound enquiry & rulebooks
+    const compound = classifyQuestionTopics('Should I change my job and relocate abroad after marriage?');
+    expect(compound.length).toBeGreaterThanOrEqual(2);
+    expect(getMDADPairReading('Jupiter', 'Saturn').narrative.length).toBeGreaterThan(30);
+    expect(getHouseLordPlacementReading(10, 10, 'Mercury')).toContain('own home territory');
   });
 });

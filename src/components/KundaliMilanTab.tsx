@@ -137,15 +137,50 @@ export const KundaliMilanTab: React.FC<KundaliMilanTabProps> = ({
         </table>
       </div>
 
-      {/* Mangal Dosha & Summary */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {/* Mangal Dosha, Papa Samya & Summary */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="jyotish-card p-4 space-y-1.5">
           <h4 className="font-serif-display text-lg font-bold">Kuja / Mangal Dosha Symmetry</h4>
           <p className="text-xs text-[var(--ink-secondary)]">{milan.manglikCheck.note}</p>
         </div>
         <div className="jyotish-card p-4 space-y-1.5">
+          <h4 className="font-serif-display text-lg font-bold">Papa Samya (Malefic Balance)</h4>
+          <p className="text-xs text-[var(--ink-secondary)]">{milan.papaSamya.note}</p>
+        </div>
+        <div className="jyotish-card p-4 space-y-1.5">
           <h4 className="font-serif-display text-lg font-bold">Overall Synthesis</h4>
           <p className="text-xs text-[var(--ink-secondary)]">{milan.overallSummary}</p>
+        </div>
+      </div>
+
+      {/* South Indian Dashakoota (10 Porutham) */}
+      <div className="jyotish-card p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <h4 className="font-serif-display text-xl font-bold">
+            South Indian Dashakoota (10 Porutham)
+          </h4>
+          <span className="font-mono-tech text-sm font-bold text-[var(--accent-peacock)]">
+            {milan.dashakoota.score} / {milan.dashakoota.maxScore} Matched
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+          {milan.dashakoota.items.map((d) => (
+            <div key={d.name} className="rounded-lg border border-[var(--border-hairline)] p-2.5 space-y-1">
+              <div className="flex items-center justify-between gap-1">
+                <span className="font-semibold text-[var(--ink-primary)]">{d.name.split(' (')[0]}</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                    d.match
+                      ? 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
+                      : 'bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]'
+                  }`}
+                >
+                  {d.match ? 'Pass' : 'Watch'}
+                </span>
+              </div>
+              <div className="text-[11px] text-[var(--ink-muted)]">{d.detail}</div>
+            </div>
+          ))}
         </div>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import type { KundaliChart, PlanetId, PlanetPosition } from './types';
 import { NAKSHATRAS, PLANET_META, SIGNS } from './constants';
 import { BHAVA_METADATA, LAGNA_PROFILES, getPlanetInHouseReading } from '../knowledge/interpretations';
+import { getHouseLordPlacementReading, getMDADPairReading } from '../knowledge/rulebooks';
 
 export interface AscendantFullReport {
   headline: string;
@@ -187,7 +188,7 @@ export function buildCommercialHoroscopeReport(chart: KundaliChart): CommercialH
       subtitle: 'Your vocational strengths, leadership style, and professional rise',
       rating: h10.savBindus >= 30 || strengthTag(l10) === 'Very Strong' ? 'Exceptional' : 'Strong',
       paragraphs: [
-        `Your career house carries the steady signature of ${SIGNS[h10.signIndex].name}, guided by ${l10.id}. Because ${l10.id} is placed in your ${BHAVA_METADATA[l10.houseWholeSign].name.toLowerCase()} sector, your greatest career momentum builds when you lean into ${areaText(l10.houseWholeSign)}.`,
+        `Your career house carries the steady signature of ${SIGNS[h10.signIndex].name}, guided by ${l10.id}. ${getHouseLordPlacementReading(10, l10.houseWholeSign, l10.id)}`,
         careerOcc,
         `Your supporting career chart points to ${SIGNS[chart.vargas.D10.ascendantSignIndex].name} work environments — roles that reward ${signFlavor(chart.vargas.D10.ascendantSignIndex)}. ${chart.jaiminiKarakas[1].planet} acts as your key career driver, highlighting ${PLANET_META[chart.jaiminiKarakas[1].planet].karakatva.toLowerCase()}.`,
       ],
@@ -203,7 +204,7 @@ export function buildCommercialHoroscopeReport(chart: KundaliChart): CommercialH
       subtitle: 'Income flow, asset accumulation, and property prospects',
       rating: h11.savBindus >= 30 || h2.savBindus >= 30 ? 'Exceptional' : 'Strong',
       paragraphs: [
-        `Your earning capacity and ability to build lasting savings depend on the partnership between ${l2.id} (savings and family resources) and ${l11.id} (income and long-term gains). ${getPlanetInHouseReading(l11.id, l11.houseWholeSign)}`,
+        `Your earning capacity and ability to build lasting savings depend on the partnership between ${l2.id} (savings and family resources) and ${l11.id} (income and long-term gains). ${getHouseLordPlacementReading(11, l11.houseWholeSign, l11.id)} ${getPlanetInHouseReading(l11.id, l11.houseWholeSign)}`,
         `Property, vehicles, and home comforts are guided by ${l4.id}, which points toward ${areaText(l4.houseWholeSign)}. ${h4.occupants.length ? getPlanetInHouseReading(h4.occupants[0], 4) : 'Patient, well-researched property decisions tend to appreciate steadily for you.'}`,
         `Jupiter — the natural planet of abundance — sits in your ${BHAVA_METADATA[jup.houseWholeSign].name.toLowerCase()} area, showing that ethical choices, smart mentorship, and long-horizon planning multiply your financial security.`,
       ],
@@ -219,7 +220,7 @@ export function buildCommercialHoroscopeReport(chart: KundaliChart): CommercialH
       subtitle: 'Relationship chemistry, partner qualities, and long-term harmony',
       rating: strengthTag(l7) === 'Very Strong' || strengthTag(ven) === 'Very Strong' ? 'Exceptional' : 'Balanced',
       paragraphs: [
-        `In committed partnerships, your 7th house in ${SIGNS[h7.signIndex].name} shows you are drawn to partners who bring ${signFlavor(h7.signIndex)}. Its guiding planet ${l7.id} connects your marriage and business partnerships with ${areaText(l7.houseWholeSign)}.`,
+        `In committed partnerships, your 7th house in ${SIGNS[h7.signIndex].name} shows you are drawn to partners who bring ${signFlavor(h7.signIndex)}. ${getHouseLordPlacementReading(7, l7.houseWholeSign, l7.id)}`,
         `${getPlanetInHouseReading('Venus', ven.houseWholeSign)} Meanwhile, your partner-style indicator (${chart.jaiminiKarakas[6].planet}) suggests a spouse or life partner who naturally carries ${PLANET_META[chart.jaiminiKarakas[6].planet].karakatva.split(',').slice(0, 2).join(' and ').toLowerCase()} qualities.`,
         `Looking deeper into your marriage chart (${SIGNS[chart.vargas.D9.ascendantSignIndex].name}), relationship satisfaction deepens markedly as both partners communicate openly and give each other room to grow.`,
       ],
@@ -285,6 +286,10 @@ export function buildCommercialHoroscopeReport(chart: KundaliChart): CommercialH
   const adPos = activeAD ? chart.planets[activeAD.planet] : mdPos;
   const pdPos = activePD ? chart.planets[activePD.planet] : adPos;
 
+  const dashaPair = activeAD
+    ? getMDADPairReading(activeMD.planet, activeAD.planet)
+    : getMDADPairReading(activeMD.planet, activeMD.planet);
+
   const dashaReport: DashaNarrativeReport = {
     currentChapterHeadline: `${activeMD.planet} Major Chapter${activeAD ? ` · ${activeAD.planet} Sub-Chapter` : ''}${activePD ? ` · ${activePD.planet} Short Phase` : ''}`,
     mahadashaParagraph:
@@ -293,15 +298,15 @@ export function buildCommercialHoroscopeReport(chart: KundaliChart): CommercialH
       `${getPlanetInHouseReading(activeMD.planet, mdPos.houseWholeSign)}`,
     antardashaParagraph: activeAD
       ? `Inside this chapter, the active ${activeAD.planet} Antardasha (${activeAD.startDate.toISOString().slice(0, 10)} to ${activeAD.endDate.toISOString().slice(0, 10)}) turns your day-to-day attention toward ${areaText(adPos.houseWholeSign)}. ` +
-        `${getPlanetInHouseReading(activeAD.planet, adPos.houseWholeSign)}`
+        `${dashaPair.narrative} ${getPlanetInHouseReading(activeAD.planet, adPos.houseWholeSign)}`
       : '',
     pratyantardashaParagraph: activePD
       ? `At the short-term level (${activePD.startDate.toISOString().slice(0, 10)} to ${activePD.endDate.toISOString().slice(0, 10)}), ${activePD.planet} highlights quick developments around ${areaText(pdPos.houseWholeSign)}.`
       : '',
     practicalTakeaway:
       strengthTag(adPos) === 'Very Strong' || strengthTag(adPos) === 'Supportive'
-        ? `This combination carries supportive momentum. Lean into opportunities around ${areaText(adPos.houseWholeSign)} and take confident, structured steps forward.`
-        : `This combination rewards patience and steady groundwork. Focus on clarity, organization, and protecting your energy as things unfold step by step.`,
+        ? `This ${dashaPair.tone.toLowerCase()} combination carries supportive momentum. Lean into opportunities around ${areaText(adPos.houseWholeSign)} and take confident, structured steps forward.`
+        : `This ${dashaPair.tone.toLowerCase()} combination rewards patience and steady groundwork. Focus on clarity, organization, and protecting your energy as things unfold step by step.`,
   };
 
   return {

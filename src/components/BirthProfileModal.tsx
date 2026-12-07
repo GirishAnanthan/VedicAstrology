@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { MapPin, Search, X } from 'lucide-react';
 import type { BirthInput } from '../engine/types';
 import { CITIES, type CityLocation } from '../data/cities';
+import { resolveHistoricalTimezoneMinutes } from '../engine/historicalTz';
 
 interface BirthProfileModalProps {
   initial?: BirthInput;
@@ -12,36 +13,11 @@ interface BirthProfileModalProps {
 function getTimezoneOffsetMinutes(
   ianaZone: string | undefined,
   dateStr: string,
-  timeStr: string
+  timeStr: string,
+  longitude = 77.2,
+  country?: string
 ): number | null {
-  if (!ianaZone || ianaZone === 'UTC') return ianaZone === 'UTC' ? 0 : null;
-  try {
-    const [y, m, d] = dateStr.split('-').map(Number);
-    const [hh = 12, mm = 0, ss = 0] = timeStr.split(':').map(Number);
-    const approxUtc = new Date(Date.UTC(y || 2000, (m || 1) - 1, d || 1, hh, mm, ss));
-    const dtf = new Intl.DateTimeFormat('en-US', {
-      timeZone: ianaZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-    });
-    const parts = Object.fromEntries(dtf.formatToParts(approxUtc).map((p) => [p.type, p.value]));
-    const localAsUtc = Date.UTC(
-      Number(parts.year),
-      Number(parts.month) - 1,
-      Number(parts.day),
-      Number(parts.hour === '24' ? '0' : parts.hour),
-      Number(parts.minute),
-      Number(parts.second)
-    );
-    return Math.round((localAsUtc - approxUtc.getTime()) / 60000);
-  } catch {
-    return null;
-  }
+  return resolveHistoricalTimezoneMinutes(ianaZone, dateStr, timeStr, longitude, country);
 }
 
 export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
@@ -79,7 +55,7 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
     );
     const label =
       labelParts.length >= 2 ? `${city.name}, ${city.country}` : labelParts.join(', ');
-    const exactTz = getTimezoneOffsetMinutes(city.timezoneName, date, time);
+    const exactTz = getTimezoneOffsetMinutes(city.timezoneName, date, time, city.longitude, city.country);
     setPlaceName(label);
     setLatitude(city.latitude.toFixed(4));
     setLongitude(city.longitude.toFixed(4));
@@ -117,7 +93,7 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
         if (omData.results && omData.results.length > 0) {
           mapped = omData.results.map((r) => {
             const estOffset = Math.round((r.longitude / 15) * 2) * 30;
-            const computedTz = getTimezoneOffsetMinutes(r.timezone, date, time);
+            const computedTz = getTimezoneOffsetMinutes(r.timezone, date, time, r.longitude, r.country);
             return {
               name: r.name,
               region: r.admin1 || '',

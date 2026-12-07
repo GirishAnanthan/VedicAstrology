@@ -13,11 +13,30 @@ export interface KootaItem {
   note: string;
 }
 
+export interface DashakootaItem {
+  name: string;
+  match: boolean;
+  detail: string;
+}
+
+export interface PapaSamyaResult {
+  person1Points: number;
+  person2Points: number;
+  balanced: boolean;
+  note: string;
+}
+
 export interface MilanResult {
   totalPoints: number;
   maxPoints: 36;
   verdict: 'Uttama (Highly Compatible)' | 'Madhyama (Good Match)' | 'Samanya (Moderate — Needs Care)' | 'Challenging';
   kootas: KootaItem[];
+  dashakoota: {
+    score: number;
+    maxScore: 10;
+    items: DashakootaItem[];
+  };
+  papaSamya: PapaSamyaResult;
   manglikCheck: {
     person1Manglik: boolean;
     person2Manglik: boolean;
@@ -286,15 +305,73 @@ export function computeKundaliMilan(
           ? 'Samanya (Moderate — Needs Care)'
           : 'Challenging';
 
+  // South Indian Dashakoota (10 Porutham)
+  const nakDist = ((m2.nakshatraIndex - m1.nakshatraIndex + 27) % 27) + 1;
+  const dinaOk = ![2, 4, 6, 8, 9, 11, 13, 15, 17, 19, 21, 23, 25].includes(nakDist) || nakDist === 27;
+  const mahendraOk = [4, 7, 10, 13, 16, 19, 22, 25].includes(nakDist);
+  const streeDeergaOk = nakDist > 13;
+  const rajjuSame = n1.index % 3 === n2.index % 3;
+  const vedhaPairs: Array<[number, number]> = [
+    [0, 17], [1, 16], [2, 15], [3, 14], [5, 21], [6, 20], [7, 19], [8, 18], [9, 26], [10, 25], [11, 24], [12, 23],
+  ];
+  const hasVedha = vedhaPairs.some(
+    ([a, b]) => (m1.nakshatraIndex === a && m2.nakshatraIndex === b) || (m1.nakshatraIndex === b && m2.nakshatraIndex === a)
+  );
+
+  const dashaItems: DashakootaItem[] = [
+    { name: 'Dina (Health & Longevity)', match: dinaOk, detail: dinaOk ? 'Supportive daily harmony' : 'Moderate daily rhythm' },
+    { name: 'Gana (Temperament)', match: ganaPts >= 5, detail: `${n1.gana} & ${n2.gana}` },
+    { name: 'Mahendra (Progeny & Wealth)', match: mahendraOk, detail: mahendraOk ? 'Supports family growth' : 'Neutral progeny spacing' },
+    { name: 'Stree Deergha (Prosperity)', match: streeDeergaOk, detail: `Star distance ${nakDist}/27` },
+    { name: 'Yoni (Intimacy)', match: yoniPts >= 2, detail: `${n1.yoni} & ${n2.yoni}` },
+    { name: 'Rashi (Moon Sign)', match: bhakootPts > 0, detail: `${SIGNS[s1].name} & ${SIGNS[s2].name}` },
+    { name: 'Rashi Adhipati (Mind Sync)', match: maitriPts >= 3, detail: `${l1} & ${l2}` },
+    { name: 'Vashya (Attraction)', match: vashyaPts >= 1, detail: `${va1} & ${va2}` },
+    { name: 'Rajju (Longevity Bond)', match: !rajjuSame, detail: !rajjuSame ? 'No Rajju Dosha' : 'Same Rajju group — review 7th lord' },
+    { name: 'Vedha (Obstacle Check)', match: !hasVedha, detail: !hasVedha ? 'Free from Nakshatra Vedha' : 'Nakshatra Vedha noted' },
+  ];
+  const dashaScore = dashaItems.filter((d) => d.match).length;
+
+  // Papa Samya (Malefic Balance across Lagna, Moon, Venus for Sun, Mars, Saturn, Rahu/Ketu)
+  const calcPapa = (ch: KundaliChart): number => {
+    const papaHouses = new Set([1, 2, 4, 7, 8, 12]);
+    let pts = 0;
+    const refs = [ch.ascendant.signIndex, ch.planets.Moon.signIndex, ch.planets.Venus.signIndex];
+    const malefics: Array<'Sun' | 'Mars' | 'Saturn' | 'Rahu'> = ['Sun', 'Mars', 'Saturn', 'Rahu'];
+    for (const r of refs) {
+      for (const m of malefics) {
+        const h = ((ch.planets[m].signIndex - r + 12) % 12) + 1;
+        if (papaHouses.has(h)) pts += m === 'Mars' ? 2 : 1;
+      }
+    }
+    return pts;
+  };
+  const p1Papa = calcPapa(person1);
+  const p2Papa = calcPapa(person2);
+  const papaBalanced = Math.abs(p1Papa - p2Papa) <= 3;
+
   const overallSummary =
-    `Total Ashtakoota score is ${totalPoints} / 36 (${verdict}). ` +
-    `Mental resonance (Graha Maitri) scores ${maitriPts}/5, and Kuja/Mangal balance is ${manglikCompatible ? 'harmonized' : 'asymmetric (one partner carries active Mangal Dosha)'}.`;
+    `Total Ashtakoota score is ${totalPoints} / 36 (${verdict}), with South Indian Dashakoota ${dashaScore}/10. ` +
+    `Mental resonance (Graha Maitri) scores ${maitriPts}/5, Papa Samya malefic balance is ${papaBalanced ? 'well balanced' : 'slightly uneven'} (${p1Papa} vs ${p2Papa}), and Kuja/Mangal balance is ${manglikCompatible ? 'harmonized' : 'asymmetric'}.`;
 
   return {
     totalPoints,
     maxPoints: 36,
     verdict,
     kootas,
+    dashakoota: {
+      score: dashaScore,
+      maxScore: 10,
+      items: dashaItems,
+    },
+    papaSamya: {
+      person1Points: p1Papa,
+      person2Points: p2Papa,
+      balanced: papaBalanced,
+      note: papaBalanced
+        ? `Well-balanced malefic weight (${p1Papa} vs ${p2Papa} Papa points across Lagna, Moon & Venus).`
+        : `Malefic weight differs (${p1Papa} vs ${p2Papa}); inspect 7th house & D-9 Navamsha strength.`,
+    },
     manglikCheck: {
       person1Manglik: p1ActiveManglik,
       person2Manglik: p2ActiveManglik,

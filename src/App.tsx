@@ -1,18 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
+  CalendarRange,
+  Check,
   Clock,
   Compass,
   Edit3,
   Eye,
+  FileDown,
   HeartHandshake,
   Layers,
   MessageSquare,
   Moon,
   Plus,
+  Share2,
   Sparkles,
   Sun,
   TrendingUp,
+  Wrench,
 } from 'lucide-react';
 import type { AyanamshaType, BirthInput } from './engine/types';
 import { buildKundaliChart } from './engine/chartBuilder';
@@ -29,20 +34,56 @@ import { KundaliMilanTab } from './components/KundaliMilanTab';
 import { KPAndJaiminiTab } from './components/KPAndJaiminiTab';
 import { NadiAndPrashnaTab } from './components/NadiAndPrashnaTab';
 import { LiveEnquiryTab } from './components/LiveEnquiryTab';
+import { VarshaphalaTab } from './components/VarshaphalaTab';
+import { ToolsAndReportsTab } from './components/ToolsAndReportsTab';
+import { exportPrintableKundaliReport } from './utils/pdfReport';
 
 type TabId =
   | 'overview'
   | 'predictions'
   | 'enquiry'
   | 'dashas'
+  | 'varshaphala'
   | 'strengths'
   | 'yogas'
   | 'kp_jaimini'
   | 'nadi_prashna'
   | 'gochar'
-  | 'milan';
+  | 'milan'
+  | 'tools';
 
 const STORAGE_KEY = 'jyotish_custom_profiles_v1';
+
+const TAB_LABELS: Record<TabId, { en: string; hi: string }> = {
+  overview: { en: 'Janma Kundali', hi: 'जन्म कुंडली' },
+  predictions: { en: 'Predictions & Reports', hi: 'भविष्यफल' },
+  enquiry: { en: 'Live Enquiry', hi: 'लाइव प्रश्न' },
+  dashas: { en: 'Dashas & Timing', hi: 'दशा फल' },
+  varshaphala: { en: 'Varshaphala & Chakra', hi: 'वर्षफल चक्र' },
+  strengths: { en: 'Shadbala & Vargas', hi: 'षड्बल और वर्ग' },
+  yogas: { en: 'Yogas & Doshas', hi: 'योग और दोष' },
+  kp_jaimini: { en: 'KP & Jaimini', hi: 'केपी और जैमिनी' },
+  nadi_prashna: { en: 'Nadi & Prashna', hi: 'नाड़ी और प्रश्न' },
+  gochar: { en: 'Panchang & Muhurta', hi: 'पंचांग और मुहूर्त' },
+  milan: { en: 'Kundali Milan', hi: 'कुंडली मिलान' },
+  tools: { en: 'Numerology, Lal Kitab & BTR', hi: 'अंक, लाल किताब व PDF' },
+};
+
+function decodeSharedChart(): BirthInput | null {
+  try {
+    const hash = window.location.hash;
+    if (!hash.startsWith('#chart=')) return null;
+    const raw = decodeURIComponent(hash.slice('#chart='.length));
+    const json = decodeURIComponent(escape(atob(raw)));
+    const parsed = JSON.parse(json) as BirthInput;
+    if (parsed && parsed.date && parsed.time && typeof parsed.latitude === 'number') {
+      return { ...parsed, id: parsed.id || `shared-${Date.now()}` };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
 
 export default function App() {
   const [customProfiles, setCustomProfiles] = useState<BirthInput[]>(() => {
@@ -54,19 +95,26 @@ export default function App() {
     }
   });
 
-  const allProfiles = useMemo(
-    () => [...customProfiles, ...SAMPLE_PROFILES],
-    [customProfiles]
-  );
+  const sharedOnLoad = useMemo(() => decodeSharedChart(), []);
+
+  const allProfiles = useMemo(() => {
+    const base = [...customProfiles, ...SAMPLE_PROFILES];
+    if (sharedOnLoad && !base.some((p) => p.id === sharedOnLoad.id)) {
+      return [sharedOnLoad, ...base];
+    }
+    return base;
+  }, [customProfiles, sharedOnLoad]);
 
   const [activeInput, setActiveInput] = useState<BirthInput>(() =>
-    customProfiles[0] ? customProfiles[0] : SAMPLE_PROFILES[0]
+    sharedOnLoad ? sharedOnLoad : customProfiles[0] ? customProfiles[0] : SAMPLE_PROFILES[0]
   );
   const [ayanamsha, setAyanamsha] = useState<AyanamshaType>('lahiri');
   const [useTrueNode, setUseTrueNode] = useState<boolean>(true);
   const [chartStyle, setChartStyle] = useState<ChartStyle>('north');
   const [activeTab, setActiveTab] = useState<TabId>('overview');
   const [theme, setTheme] = useState<'almanac' | 'observatory'>('almanac');
+  const [lang, setLang] = useState<'en' | 'hi'>('en');
+  const [copiedShare, setCopiedShare] = useState(false);
   const [modalMode, setModalMode] = useState<'closed' | 'new' | 'edit'>('closed');
 
   useEffect(() => {
@@ -109,17 +157,32 @@ export default function App() {
     setActiveInput(prashna);
   };
 
-  const tabs: Array<{ id: TabId; label: string; icon: React.ReactNode }> = [
-    { id: 'overview', label: 'Janma Kundali', icon: <Compass className="w-3.5 h-3.5" /> },
-    { id: 'predictions', label: 'Predictions & Upaya', icon: <Sparkles className="w-3.5 h-3.5" /> },
-    { id: 'enquiry', label: 'Live Enquiry', icon: <MessageSquare className="w-3.5 h-3.5" /> },
-    { id: 'dashas', label: 'Dashas & Timing', icon: <Clock className="w-3.5 h-3.5" /> },
-    { id: 'strengths', label: 'Shadbala & Vargas', icon: <Layers className="w-3.5 h-3.5" /> },
-    { id: 'yogas', label: 'Yogas & Doshas', icon: <TrendingUp className="w-3.5 h-3.5" /> },
-    { id: 'kp_jaimini', label: 'KP & Jaimini', icon: <BookOpen className="w-3.5 h-3.5" /> },
-    { id: 'nadi_prashna', label: 'Nadi & Keraleeya Prashna', icon: <Eye className="w-3.5 h-3.5" /> },
-    { id: 'gochar', label: 'Gochar & Panchang', icon: <Sun className="w-3.5 h-3.5" /> },
-    { id: 'milan', label: 'Kundali Milan', icon: <HeartHandshake className="w-3.5 h-3.5" /> },
+  const handleShareChart = async () => {
+    try {
+      const payload = btoa(unescape(encodeURIComponent(JSON.stringify(activeInput))));
+      const url = `${window.location.origin}${window.location.pathname}#chart=${encodeURIComponent(payload)}`;
+      window.history.replaceState(null, '', `#chart=${encodeURIComponent(payload)}`);
+      await navigator.clipboard?.writeText(url);
+      setCopiedShare(true);
+      setTimeout(() => setCopiedShare(false), 2500);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const tabs: Array<{ id: TabId; icon: React.ReactNode }> = [
+    { id: 'overview', icon: <Compass className="w-3.5 h-3.5" /> },
+    { id: 'predictions', icon: <Sparkles className="w-3.5 h-3.5" /> },
+    { id: 'enquiry', icon: <MessageSquare className="w-3.5 h-3.5" /> },
+    { id: 'dashas', icon: <Clock className="w-3.5 h-3.5" /> },
+    { id: 'varshaphala', icon: <CalendarRange className="w-3.5 h-3.5" /> },
+    { id: 'strengths', icon: <Layers className="w-3.5 h-3.5" /> },
+    { id: 'yogas', icon: <TrendingUp className="w-3.5 h-3.5" /> },
+    { id: 'kp_jaimini', icon: <BookOpen className="w-3.5 h-3.5" /> },
+    { id: 'nadi_prashna', icon: <Eye className="w-3.5 h-3.5" /> },
+    { id: 'gochar', icon: <Sun className="w-3.5 h-3.5" /> },
+    { id: 'milan', icon: <HeartHandshake className="w-3.5 h-3.5" /> },
+    { id: 'tools', icon: <Wrench className="w-3.5 h-3.5" /> },
   ];
 
   return (
@@ -131,15 +194,15 @@ export default function App() {
             {/* Brand */}
             <div className="flex items-baseline gap-3">
               <h1 className="font-serif-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ink-primary)]">
-                Jyotish Siddhanta
+                {lang === 'hi' ? 'ज्योतिष सिद्धान्त' : 'Jyotish Siddhanta'}
               </h1>
               <span className="text-xs text-[var(--accent-sindoor)] font-medium hidden sm:inline">
-                ज्योतिष शास्त्र · Parashari · Jaimini · KP · Nadi · Keraleeya Prashna
+                Parashari · Jaimini · KP · Nadi · Varshaphala · Keraleeya Prashna
               </span>
             </div>
 
             {/* Profile & Action Controls */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <select
                 value={activeInput.id || 'custom'}
                 onChange={(e) => {
@@ -147,7 +210,7 @@ export default function App() {
                   if (found) setActiveInput(found);
                 }}
                 aria-label="Select Birth Chart Profile"
-                className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-chart)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] max-w-[210px]"
+                className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-chart)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] max-w-[195px]"
               >
                 {activeInput.id === 'prashna-now' && (
                   <option value="prashna-now">Prashna (Current Sky)</option>
@@ -173,16 +236,16 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setModalMode('new')}
-                className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-sindoor)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-sindoor)] px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-90 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                New Chart
+                {lang === 'hi' ? 'नई कुंडली' : 'New Chart'}
               </button>
 
               <button
                 type="button"
                 onClick={() => setModalMode('edit')}
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 px-2.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 px-2 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
                 title="Edit current birth details"
               >
                 <Edit3 className="w-3.5 h-3.5" />
@@ -192,11 +255,44 @@ export default function App() {
               <button
                 type="button"
                 onClick={handlePrashnaNow}
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
                 title="Cast live Prashna chart for the current moment"
               >
                 <Clock className="w-3.5 h-3.5 text-[var(--accent-peacock)]" />
-                Prashna Now
+                Now
+              </button>
+
+              <button
+                type="button"
+                onClick={handleShareChart}
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                title="Copy shareable link for this chart"
+              >
+                {copiedShare ? (
+                  <Check className="w-3.5 h-3.5 text-[var(--accent-peacock)]" />
+                ) : (
+                  <Share2 className="w-3.5 h-3.5" />
+                )}
+                {copiedShare ? 'Copied' : 'Share'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => exportPrintableKundaliReport(chart)}
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                title="Print / Save Kundali Report as PDF"
+              >
+                <FileDown className="w-3.5 h-3.5 text-[var(--accent-brass)]" />
+                PDF
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setLang((l) => (l === 'en' ? 'hi' : 'en'))}
+                className="px-2 py-1.5 rounded-lg border border-[var(--border-hairline)] text-[11px] font-semibold text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                title="Switch English / Hindi Tab Labels"
+              >
+                {lang === 'en' ? 'हिन्दी' : 'EN'}
               </button>
 
               <button
@@ -277,7 +373,7 @@ export default function App() {
                   }`}
                 >
                   {t.icon}
-                  {t.label}
+                  {TAB_LABELS[t.id][lang]}
                 </button>
               );
             })}
@@ -291,6 +387,7 @@ export default function App() {
         {activeTab === 'predictions' && <PredictionsTab chart={chart} />}
         {activeTab === 'enquiry' && <LiveEnquiryTab chart={chart} />}
         {activeTab === 'dashas' && <DashasTab chart={chart} />}
+        {activeTab === 'varshaphala' && <VarshaphalaTab chart={chart} chartStyle={chartStyle} />}
         {activeTab === 'strengths' && <StrengthsVargasTab chart={chart} chartStyle={chartStyle} />}
         {activeTab === 'yogas' && <YogasTab chart={chart} />}
         {activeTab === 'kp_jaimini' && <KPAndJaiminiTab chart={chart} />}
@@ -301,11 +398,23 @@ export default function App() {
         {activeTab === 'milan' && (
           <KundaliMilanTab profiles={allProfiles} activeChart={chart} />
         )}
+        {activeTab === 'tools' && (
+          <ToolsAndReportsTab
+            chart={chart}
+            onApplyRectifiedTime={(newTime) =>
+              handleSaveProfile({
+                ...activeInput,
+                time: newTime,
+                id: activeInput.id || `rect-${Date.now()}`,
+              })
+            }
+          />
+        )}
       </main>
 
       {/* Footer */}
       <footer className="border-t border-[var(--border-hairline)] py-4 px-4 text-center text-xs text-[var(--ink-muted)]">
-        Jyotish Siddhanta · Parashari · Jaimini Sutras · Krishnamurti Paddhati (KP) · Bhrigu Nandi Nadi · Keraleeya Ashtamangala Prashna
+        Jyotish Siddhanta · Parashari · Jaimini · KP · Nadi · Tajika Varshaphala · Keraleeya Prashna · Lal Kitab · Anka Jyotish
       </footer>
 
       {modalMode !== 'closed' && (

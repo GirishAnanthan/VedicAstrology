@@ -67,6 +67,7 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
     if (!trimmed) return;
     const resp = answerLiveEnquiry(chart, trimmed, {
       horaryNumber: useHoraryNum ? horaryNum : undefined,
+      priorTopic: history[0]?.topic,
     });
     setHistory((prev) => [resp, ...prev]);
     setExpandedEvidence((prev) => ({ ...prev, [resp.id]: true }));
