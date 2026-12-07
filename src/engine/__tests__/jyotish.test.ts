@@ -14,6 +14,12 @@ import { computeAshtottariDashas, computeKalachakraDashas, computeNarayanaDashas
 import { computeExtendedPanchang, findShubhaMuhurtas } from '../muhurta';
 import { computeLalKitab, computeVedicNumerology, rectifyBirthTime } from '../extras';
 import { resolveHistoricalTimezoneMinutes } from '../historicalTz';
+import { buildGroundedChartContext } from '../aiCopilot';
+import { computeSynastryTimeline } from '../synastryTimeline';
+import { computeAstroCartography, computeVastuReport } from '../vastuAndGeo';
+import { computeHinduCalendar, computeUpcomingEclipses } from '../calendar';
+import { parseFamilyVaultJSON } from '../../utils/familyVault';
+import { LANGUAGES, TAB_TRANSLATIONS } from '../../i18n/translations';
 import { getHouseLordPlacementReading, getMDADPairReading } from '../../knowledge/rulebooks';
 import { SAMPLE_PROFILES } from '../../data/sampleCharts';
 import { getVargaSign } from '../vargas';
@@ -252,5 +258,38 @@ describe('Jyotish Astronomical & Vedic Engine', () => {
     expect(compound.length).toBeGreaterThanOrEqual(2);
     expect(getMDADPairReading('Jupiter', 'Saturn').narrative.length).toBeGreaterThan(30);
     expect(getHouseLordPlacementReading(10, 10, 'Mercury')).toContain('own home territory');
+  });
+
+  it('computes Vastu, Astro-Cartography, Synastry Timeline, Hindu Calendar, Eclipses, AI Context, Vault & 8-Language i18n', () => {
+    const c1 = buildKundaliChart(SAMPLE_PROFILES[0]);
+    const c2 = buildKundaliChart(SAMPLE_PROFILES[4]);
+
+    const vastu = computeVastuReport(c1);
+    expect(vastu.directions).toHaveLength(8);
+    expect(vastu.bestFacingDirection.length).toBeGreaterThan(0);
+
+    const geo = computeAstroCartography(c1);
+    expect(geo.length).toBeGreaterThanOrEqual(15);
+    expect(geo[0].overallScore).toBeGreaterThanOrEqual(25);
+
+    const syn = computeSynastryTimeline(c1, c2, 2026, 10);
+    expect(syn.length).toBeGreaterThan(0);
+    expect(syn[0].synergyScore).toBeGreaterThanOrEqual(20);
+
+    const cal = computeHinduCalendar(c1, new Date('2026-12-07T06:00:00Z'), 30);
+    expect(cal).toHaveLength(30);
+    expect(cal.some((d) => d.highlightType !== 'Regular')).toBe(true);
+
+    const eclipses = computeUpcomingEclipses(c1, new Date('2026-12-07T00:00:00Z'));
+    expect(eclipses.length).toBeGreaterThan(0);
+
+    const aiCtx = buildGroundedChartContext(c1);
+    expect(aiCtx).toContain('Sagittarius');
+
+    const parsedVault = parseFamilyVaultJSON(JSON.stringify({ version: 1, profiles: [SAMPLE_PROFILES[0]] }));
+    expect(parsedVault).toHaveLength(1);
+
+    expect(LANGUAGES).toHaveLength(8);
+    expect(Object.keys(TAB_TRANSLATIONS.overview)).toHaveLength(8);
   });
 });

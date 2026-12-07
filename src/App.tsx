@@ -8,6 +8,7 @@ import {
   Edit3,
   Eye,
   FileDown,
+  Globe2,
   HeartHandshake,
   Layers,
   MessageSquare,
@@ -35,39 +36,20 @@ import { KPAndJaiminiTab } from './components/KPAndJaiminiTab';
 import { NadiAndPrashnaTab } from './components/NadiAndPrashnaTab';
 import { LiveEnquiryTab } from './components/LiveEnquiryTab';
 import { VarshaphalaTab } from './components/VarshaphalaTab';
+import { VastuAndGeoTab } from './components/VastuAndGeoTab';
 import { ToolsAndReportsTab } from './components/ToolsAndReportsTab';
 import { exportPrintableKundaliReport } from './utils/pdfReport';
-
-type TabId =
-  | 'overview'
-  | 'predictions'
-  | 'enquiry'
-  | 'dashas'
-  | 'varshaphala'
-  | 'strengths'
-  | 'yogas'
-  | 'kp_jaimini'
-  | 'nadi_prashna'
-  | 'gochar'
-  | 'milan'
-  | 'tools';
+import {
+  BRAND_TITLES,
+  LANGUAGES,
+  SIGN_NAMES_I18N,
+  TAB_TRANSLATIONS,
+  UI_STRINGS,
+  type LangCode,
+  type TabKey,
+} from './i18n/translations';
 
 const STORAGE_KEY = 'jyotish_custom_profiles_v1';
-
-const TAB_LABELS: Record<TabId, { en: string; hi: string }> = {
-  overview: { en: 'Janma Kundali', hi: 'जन्म कुंडली' },
-  predictions: { en: 'Predictions & Reports', hi: 'भविष्यफल' },
-  enquiry: { en: 'Live Enquiry', hi: 'लाइव प्रश्न' },
-  dashas: { en: 'Dashas & Timing', hi: 'दशा फल' },
-  varshaphala: { en: 'Varshaphala & Chakra', hi: 'वर्षफल चक्र' },
-  strengths: { en: 'Shadbala & Vargas', hi: 'षड्बल और वर्ग' },
-  yogas: { en: 'Yogas & Doshas', hi: 'योग और दोष' },
-  kp_jaimini: { en: 'KP & Jaimini', hi: 'केपी और जैमिनी' },
-  nadi_prashna: { en: 'Nadi & Prashna', hi: 'नाड़ी और प्रश्न' },
-  gochar: { en: 'Panchang & Muhurta', hi: 'पंचांग और मुहूर्त' },
-  milan: { en: 'Kundali Milan', hi: 'कुंडली मिलान' },
-  tools: { en: 'Numerology, Lal Kitab & BTR', hi: 'अंक, लाल किताब व PDF' },
-};
 
 function decodeSharedChart(): BirthInput | null {
   try {
@@ -111,9 +93,9 @@ export default function App() {
   const [ayanamsha, setAyanamsha] = useState<AyanamshaType>('lahiri');
   const [useTrueNode, setUseTrueNode] = useState<boolean>(true);
   const [chartStyle, setChartStyle] = useState<ChartStyle>('north');
-  const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [theme, setTheme] = useState<'almanac' | 'observatory'>('almanac');
-  const [lang, setLang] = useState<'en' | 'hi'>('en');
+  const [lang, setLang] = useState<LangCode>('en');
   const [copiedShare, setCopiedShare] = useState(false);
   const [modalMode, setModalMode] = useState<'closed' | 'new' | 'edit'>('closed');
 
@@ -147,6 +129,31 @@ export default function App() {
     setModalMode('closed');
   };
 
+  const handleImportProfiles = (imported: BirthInput[]) => {
+    setCustomProfiles((prev) => {
+      const existingIds = new Set(prev.map((p) => p.id));
+      const merged = [...prev];
+      for (const p of imported) {
+        const id = p.id || `vault-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+        if (!existingIds.has(id)) {
+          merged.push({ ...p, id });
+          existingIds.add(id);
+        }
+      }
+      return merged;
+    });
+  };
+
+  const handleDeleteProfile = (id: string) => {
+    setCustomProfiles((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      if (activeInput.id === id) {
+        setActiveInput(next[0] || SAMPLE_PROFILES[0]);
+      }
+      return next;
+    });
+  };
+
   const handlePrashnaNow = () => {
     const prashna = createRightNowPrashna(
       activeInput.latitude,
@@ -170,7 +177,7 @@ export default function App() {
     }
   };
 
-  const tabs: Array<{ id: TabId; icon: React.ReactNode }> = [
+  const tabs: Array<{ id: TabKey; icon: React.ReactNode }> = [
     { id: 'overview', icon: <Compass className="w-3.5 h-3.5" /> },
     { id: 'predictions', icon: <Sparkles className="w-3.5 h-3.5" /> },
     { id: 'enquiry', icon: <MessageSquare className="w-3.5 h-3.5" /> },
@@ -182,8 +189,13 @@ export default function App() {
     { id: 'nadi_prashna', icon: <Eye className="w-3.5 h-3.5" /> },
     { id: 'gochar', icon: <Sun className="w-3.5 h-3.5" /> },
     { id: 'milan', icon: <HeartHandshake className="w-3.5 h-3.5" /> },
+    { id: 'vastu_geo', icon: <Globe2 className="w-3.5 h-3.5" /> },
     { id: 'tools', icon: <Wrench className="w-3.5 h-3.5" /> },
   ];
+
+  const ui = UI_STRINGS[lang];
+  const localizedLagna = SIGN_NAMES_I18N[lang][chart.ascendant.signIndex];
+  const localizedMoon = SIGN_NAMES_I18N[lang][chart.planets.Moon.signIndex];
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -194,9 +206,9 @@ export default function App() {
             {/* Brand */}
             <div className="flex items-baseline gap-3">
               <h1 className="font-serif-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ink-primary)]">
-                {lang === 'hi' ? 'ज्योतिष सिद्धान्त' : 'Jyotish Siddhanta'}
+                {BRAND_TITLES[lang]}
               </h1>
-              <span className="text-xs text-[var(--accent-sindoor)] font-medium hidden sm:inline">
+              <span className="text-xs text-[var(--accent-sindoor)] font-medium hidden lg:inline">
                 Parashari · Jaimini · KP · Nadi · Varshaphala · Keraleeya Prashna
               </span>
             </div>
@@ -210,13 +222,13 @@ export default function App() {
                   if (found) setActiveInput(found);
                 }}
                 aria-label="Select Birth Chart Profile"
-                className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-chart)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] max-w-[195px]"
+                className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-chart)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] max-w-[185px]"
               >
                 {activeInput.id === 'prashna-now' && (
                   <option value="prashna-now">Prashna (Current Sky)</option>
                 )}
                 {customProfiles.length > 0 && (
-                  <optgroup label="Saved Charts">
+                  <optgroup label="Family Vault (Saved)">
                     {customProfiles.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name} ({p.date})
@@ -239,7 +251,7 @@ export default function App() {
                 className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-sindoor)] px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-90 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                {lang === 'hi' ? 'नई कुंडली' : 'New Chart'}
+                {ui.newChart}
               </button>
 
               <button
@@ -249,7 +261,7 @@ export default function App() {
                 title="Edit current birth details"
               >
                 <Edit3 className="w-3.5 h-3.5" />
-                Edit
+                {ui.edit}
               </button>
 
               <button
@@ -259,7 +271,7 @@ export default function App() {
                 title="Cast live Prashna chart for the current moment"
               >
                 <Clock className="w-3.5 h-3.5 text-[var(--accent-peacock)]" />
-                Now
+                {ui.now}
               </button>
 
               <button
@@ -273,7 +285,7 @@ export default function App() {
                 ) : (
                   <Share2 className="w-3.5 h-3.5" />
                 )}
-                {copiedShare ? 'Copied' : 'Share'}
+                {copiedShare ? 'Copied' : ui.share}
               </button>
 
               <button
@@ -283,17 +295,21 @@ export default function App() {
                 title="Print / Save Kundali Report as PDF"
               >
                 <FileDown className="w-3.5 h-3.5 text-[var(--accent-brass)]" />
-                PDF
+                {ui.pdf}
               </button>
 
-              <button
-                type="button"
-                onClick={() => setLang((l) => (l === 'en' ? 'hi' : 'en'))}
-                className="px-2 py-1.5 rounded-lg border border-[var(--border-hairline)] text-[11px] font-semibold text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-                title="Switch English / Hindi Tab Labels"
+              <select
+                value={lang}
+                onChange={(e) => setLang(e.target.value as LangCode)}
+                aria-label="Language Edition"
+                className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-2 py-1.5 text-[11px] font-semibold text-[var(--ink-primary)]"
               >
-                {lang === 'en' ? 'हिन्दी' : 'EN'}
-              </button>
+                {LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.native}
+                  </option>
+                ))}
+              </select>
 
               <button
                 type="button"
@@ -315,8 +331,8 @@ export default function App() {
                 {activeInput.date} · {activeInput.time}
               </span>
               <span>{activeInput.placeName}</span>
-              <span className="font-mono-tech text-[var(--ink-muted)]">
-                ({activeInput.latitude.toFixed(2)}°N, {activeInput.longitude.toFixed(2)}°E)
+              <span className="text-[var(--accent-sindoor)] font-medium">
+                {ui.lagnaLabel}: {localizedLagna} · {ui.moonLabel}: {localizedMoon}
               </span>
             </div>
 
@@ -373,7 +389,7 @@ export default function App() {
                   }`}
                 >
                   {t.icon}
-                  {TAB_LABELS[t.id][lang]}
+                  {TAB_TRANSLATIONS[t.id][lang]}
                 </button>
               );
             })}
@@ -398,9 +414,17 @@ export default function App() {
         {activeTab === 'milan' && (
           <KundaliMilanTab profiles={allProfiles} activeChart={chart} />
         )}
+        {activeTab === 'vastu_geo' && <VastuAndGeoTab chart={chart} />}
         {activeTab === 'tools' && (
           <ToolsAndReportsTab
             chart={chart}
+            savedProfiles={customProfiles}
+            onImportProfiles={handleImportProfiles}
+            onDeleteProfile={handleDeleteProfile}
+            onSelectProfile={(p) => {
+              setActiveInput(p);
+              setActiveTab('overview');
+            }}
             onApplyRectifiedTime={(newTime) =>
               handleSaveProfile({
                 ...activeInput,
@@ -414,7 +438,7 @@ export default function App() {
 
       {/* Footer */}
       <footer className="border-t border-[var(--border-hairline)] py-4 px-4 text-center text-xs text-[var(--ink-muted)]">
-        Jyotish Siddhanta · Parashari · Jaimini · KP · Nadi · Tajika Varshaphala · Keraleeya Prashna · Lal Kitab · Anka Jyotish
+        {BRAND_TITLES[lang]} · Parashari · Jaimini · KP · Nadi · Tajika Varshaphala · Keraleeya Prashna · Vastu & Astro-Cartography
       </footer>
 
       {modalMode !== 'closed' && (

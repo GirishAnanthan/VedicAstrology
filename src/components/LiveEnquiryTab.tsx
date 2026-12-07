@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { MessageSquare, Send, Sparkles, Trash2 } from 'lucide-react';
+import { Bot, MessageSquare, Send, Sparkles, Trash2 } from 'lucide-react';
 import type { KundaliChart } from '../engine/types';
 import { answerLiveEnquiry, type EnquiryResponse } from '../engine/enquiry';
+import { askAICopilot, type AIProvider } from '../engine/aiCopilot';
 
 interface LiveEnquiryTabProps {
   chart: KundaliChart;
@@ -14,18 +15,23 @@ const SUGGESTED_QUESTIONS = [
   'Is foreign travel, visa approval, or living abroad supported for me?',
   'What health habits and energy strengths should I keep in mind?',
   'What is my main life purpose and what brings me peace of mind?',
-  'Is this a good time to start a new business or make a big decision?',
+  'Should I leave my job to start a business and relocate abroad?',
 ];
 
 const ENQUIRY_STORAGE_PREFIX = 'jyotish_enquiry_history_v1_';
+const AI_KEY_STORAGE = 'jyotish_optional_ai_config_v1';
+
+interface ExtendedEnquiry extends EnquiryResponse {
+  aiNarrative?: string;
+}
 
 export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
   const profileKey = `${ENQUIRY_STORAGE_PREFIX}${chart.input.id || chart.input.name}`;
 
-  const [history, setHistory] = useState<EnquiryResponse[]>(() => {
+  const [history, setHistory] = useState<ExtendedEnquiry[]>(() => {
     try {
       const raw = localStorage.getItem(profileKey);
-      return raw ? (JSON.parse(raw) as EnquiryResponse[]) : [];
+      return raw ? (JSON.parse(raw) as ExtendedEnquiry[]) : [];
     } catch {
       return [];
     }
@@ -36,10 +42,32 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
   const [horaryNum, setHoraryNum] = useState(108);
   const [expandedEvidence, setExpandedEvidence] = useState<Record<string, boolean>>({});
 
+  // Optional AI Copilot state (completely optional — off by default!)
+  const [showAISettings, setShowAISettings] = useState(false);
+  const [useAICopilot, setUseAICopilot] = useState(false);
+  const [aiProvider, setAiProvider] = useState<AIProvider>(() => {
+    try {
+      const raw = localStorage.getItem(AI_KEY_STORAGE);
+      return raw ? (JSON.parse(raw).provider as AIProvider) || 'gemini' : 'gemini';
+    } catch {
+      return 'gemini';
+    }
+  });
+  const [aiKey, setAiKey] = useState<string>(() => {
+    try {
+      const raw = localStorage.getItem(AI_KEY_STORAGE);
+      return raw ? String(JSON.parse(raw).apiKey || '') : '';
+    } catch {
+      return '';
+    }
+  });
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+
   useEffect(() => {
     try {
       const raw = localStorage.getItem(profileKey);
-      setHistory(raw ? (JSON.parse(raw) as EnquiryResponse[]) : []);
+      setHistory(raw ? (JSON.parse(raw) as ExtendedEnquiry[]) : []);
     } catch {
       setHistory([]);
     }
@@ -53,6 +81,14 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
     }
   }, [profileKey, history]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(AI_KEY_STORAGE, JSON.stringify({ provider: aiProvider, apiKey: aiKey }));
+    } catch {
+      // ignore
+    }
+  }, [aiProvider, aiKey]);
+
   const activeMD = useMemo(
     () => chart.vimshottariDashas.find((d) => d.isCurrent) ?? chart.vimshottariDashas[0],
     [chart]
@@ -62,21 +98,51 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
     [activeMD]
   );
 
-  const submitQuestion = (qText: string) => {
+  const submitQuestion = async (qText: string) => {
     const trimmed = qText.trim();
     if (!trimmed) return;
+    setAiError(null);
+
+    // Always compute the instant, offline multi-system Vedic response
     const resp = answerLiveEnquiry(chart, trimmed, {
       horaryNumber: useHoraryNum ? horaryNum : undefined,
       priorTopic: history[0]?.topic,
     });
-    setHistory((prev) => [resp, ...prev]);
-    setExpandedEvidence((prev) => ({ ...prev, [resp.id]: true }));
+
+    const entry: ExtendedEnquiry = { ...resp };
+
+    // Optional AI Copilot enhancement only when user explicitly opts in & provides an API key
+    if (useAICopilot && aiKey.trim()) {
+      setAiLoading(true);
+      try {
+        const priorTurns = history.slice(0, 4).map((h) => ({
+          question: h.question,
+          answer: h.aiNarrative || h.directAnswer,
+        }));
+        const aiText = await askAICopilot(chart, trimmed, priorTurns, {
+          provider: aiProvider,
+          apiKey: aiKey,
+        });
+        entry.aiNarrative = aiText;
+      } catch (err) {
+        setAiError(
+          err instanceof Error
+            ? `${err.message} (Showing built-in offline Vedic reading below.)`
+            : 'AI Copilot request failed; showing built-in offline Vedic reading.'
+        );
+      } finally {
+        setAiLoading(false);
+      }
+    }
+
+    setHistory((prev) => [entry, ...prev]);
+    setExpandedEvidence((prev) => ({ ...prev, [entry.id]: true }));
     setQuestionInput('');
   };
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    submitQuestion(questionInput);
+    void submitQuestion(questionInput);
   };
 
   const clearHistory = () => {
@@ -112,7 +178,7 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
               Ask About Your Horoscope
             </h2>
             <p className="text-xs text-[var(--ink-muted)]">
-              Ask any question in plain English and get a personalized reading based on {chart.input.name}’s birth chart, timing cycles, and today’s sky.
+              Works 100% offline with zero API key needed — plus optional AI Copilot mode if you choose to connect your own Gemini or OpenAI key.
             </p>
           </div>
           <div className="text-right text-xs text-[var(--ink-secondary)]">
@@ -136,16 +202,16 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
             />
             <button
               type="submit"
-              disabled={!questionInput.trim()}
+              disabled={!questionInput.trim() || aiLoading}
               className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--accent-sindoor)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
             >
               <Send className="w-4 h-4" />
-              Get Reading
+              {aiLoading ? 'Consulting AI...' : 'Get Reading'}
             </button>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-4">
               <label className="inline-flex items-center gap-1.5 cursor-pointer text-[var(--ink-secondary)]">
                 <input
                   type="checkbox"
@@ -168,6 +234,15 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
                   aria-label="Question Number"
                 />
               )}
+
+              <button
+                type="button"
+                onClick={() => setShowAISettings((s) => !s)}
+                className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-indigo)] hover:underline cursor-pointer"
+              >
+                <Bot className="w-3.5 h-3.5" />
+                {useAICopilot && aiKey ? 'AI Copilot: On (Optional)' : 'Optional: AI Copilot Settings'}
+              </button>
             </div>
 
             {history.length > 0 && (
@@ -183,6 +258,46 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
           </div>
         </form>
 
+        {showAISettings && (
+          <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/50 p-3 space-y-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex items-center gap-2 font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={useAICopilot}
+                  onChange={(e) => setUseAICopilot(e.target.checked)}
+                  className="accent-[var(--accent-sindoor)]"
+                />
+                Enable AI Copilot (Optional — leaves built-in engine active without a key)
+              </label>
+              <span className="text-[11px] text-[var(--ink-muted)]">Stored locally in your browser only</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <select
+                value={aiProvider}
+                onChange={(e) => setAiProvider(e.target.value as AIProvider)}
+                className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5"
+              >
+                <option value="gemini">Google Gemini (gemini-2.5-flash)</option>
+                <option value="openai">OpenAI (gpt-4o-mini)</option>
+              </select>
+              <input
+                type="password"
+                value={aiKey}
+                onChange={(e) => setAiKey(e.target.value)}
+                placeholder="Optional: Paste your Gemini or OpenAI API key..."
+                className="flex-1 min-w-[220px] rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono-tech"
+              />
+            </div>
+          </div>
+        )}
+
+        {aiError && (
+          <div className="rounded-lg bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)] px-3 py-2 text-xs">
+            {aiError}
+          </div>
+        )}
+
         {/* Quick Suggested Questions */}
         <div className="pt-1 space-y-1.5">
           <div className="text-[11px] font-medium text-[var(--ink-muted)]">
@@ -193,7 +308,7 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
               <button
                 key={q}
                 type="button"
-                onClick={() => submitQuestion(q)}
+                onClick={() => void submitQuestion(q)}
                 className="text-left rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-3 py-1 text-xs text-[var(--ink-secondary)] hover:border-[var(--accent-brass)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
               >
                 {q}
@@ -211,7 +326,7 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
             Ask a Question About {chart.input.name}
           </div>
           <p className="text-xs text-[var(--ink-muted)] max-w-lg mx-auto">
-            Type any question above or tap one of the quick questions to receive a clear, plain-English answer along with your best upcoming dates and practical advice.
+            Type any simple or multi-part question above to receive a clear, plain-English reading with your best upcoming dates and practical advice.
           </p>
         </div>
       ) : (
@@ -246,6 +361,17 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
                     {item.verdict}
                   </span>
                 </div>
+
+                {item.aiNarrative && (
+                  <div className="rounded-lg border border-[var(--accent-peacock)]/40 bg-[var(--badge-benefic-bg)]/35 p-3.5 space-y-1.5">
+                    <div className="text-xs font-semibold text-[var(--accent-peacock)] flex items-center gap-1">
+                      <Bot className="w-3.5 h-3.5" /> AI Copilot Conversational Reading
+                    </div>
+                    <p className="text-sm text-[var(--ink-primary)] leading-relaxed whitespace-pre-line">
+                      {item.aiNarrative}
+                    </p>
+                  </div>
+                )}
 
                 {/* Clear Direct Answer */}
                 <p className="text-sm text-[var(--ink-primary)] leading-relaxed">

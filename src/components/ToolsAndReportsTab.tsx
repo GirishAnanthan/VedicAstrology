@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
-import { FileDown, Sparkles } from 'lucide-react';
-import type { KundaliChart } from '../engine/types';
+import React, { useMemo, useRef, useState } from 'react';
+import { Bell, Download, FileDown, Sparkles, Trash2, Upload } from 'lucide-react';
+import type { BirthInput, KundaliChart } from '../engine/types';
 import {
   computeLalKitab,
   computeVedicNumerology,
@@ -8,17 +8,33 @@ import {
   type BTRCandidate,
 } from '../engine/extras';
 import { exportPrintableKundaliReport } from '../utils/pdfReport';
+import {
+  exportFamilyVaultJSON,
+  parseFamilyVaultJSON,
+  triggerBrowserDailyAlert,
+} from '../utils/familyVault';
 
 interface ToolsAndReportsTabProps {
   chart: KundaliChart;
+  savedProfiles: BirthInput[];
+  onImportProfiles: (profiles: BirthInput[]) => void;
+  onDeleteProfile: (id: string) => void;
+  onSelectProfile: (profile: BirthInput) => void;
   onApplyRectifiedTime?: (newTime: string) => void;
 }
 
 export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
   chart,
+  savedProfiles,
+  onImportProfiles,
+  onDeleteProfile,
+  onSelectProfile,
   onApplyRectifiedTime,
 }) => {
-  const [section, setSection] = useState<'numerology' | 'lalkitab' | 'btr'>('numerology');
+  const [section, setSection] = useState<'vault' | 'numerology' | 'lalkitab' | 'btr'>('vault');
+  const [alertStatus, setAlertStatus] = useState<string | null>(null);
+  const [vaultStatus, setVaultStatus] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [ev1Date, setEv1Date] = useState('2018-06-15');
   const [ev1Cat, setEv1Cat] = useState<'career' | 'marriage' | 'relocation' | 'education'>('career');
   const [ev2Date, setEv2Date] = useState('');
@@ -46,6 +62,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
         <div className="flex flex-wrap gap-2">
           {(
             [
+              ['vault', 'Family Vault & Alerts'],
               ['numerology', 'Vedic Numerology & Lo Shu Grid'],
               ['lalkitab', 'Lal Kitab & Karmic Debts (Rins)'],
               ['btr', 'Birth Time Rectification (BTR)'],
@@ -75,6 +92,126 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
           Download / Print PDF Kundali Booklet
         </button>
       </div>
+
+      {section === 'vault' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 jyotish-card p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-2.5">
+              <div>
+                <h3 className="font-serif-display text-2xl font-bold">
+                  Family Kundali Vault (Cross-Device Backup)
+                </h3>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  Export or import your saved family & client charts as JSON to back up or move across devices.
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    exportFamilyVaultJSON(savedProfiles);
+                    setVaultStatus(`Exported ${savedProfiles.length} saved chart(s).`);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--bg-subtle)] cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" /> Export Vault
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-sindoor)] text-white px-3 py-1.5 text-xs font-semibold hover:opacity-90 cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" /> Import Vault
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const text = await file.text();
+                      const imported = parseFamilyVaultJSON(text);
+                      onImportProfiles(imported);
+                      setVaultStatus(`Imported ${imported.length} chart(s) into your Family Vault.`);
+                    } catch {
+                      setVaultStatus('Could not read Family Vault JSON file.');
+                    }
+                    e.target.value = '';
+                  }}
+                />
+              </div>
+            </div>
+
+            {vaultStatus && (
+              <div className="text-xs font-medium text-[var(--accent-peacock)]">{vaultStatus}</div>
+            )}
+
+            {savedProfiles.length === 0 ? (
+              <p className="text-xs text-[var(--ink-muted)] py-4">
+                No custom family charts saved yet. Click “+ New Chart” in the header to add yourself or family members.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {savedProfiles.map((p) => (
+                  <div
+                    key={p.id || p.name}
+                    className="rounded-lg border border-[var(--border-hairline)] p-3 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onSelectProfile(p)}
+                      className="text-left flex-1 cursor-pointer hover:text-[var(--accent-sindoor)]"
+                    >
+                      <div className="font-semibold text-sm">{p.name}</div>
+                      <div className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
+                        {p.date} · {p.time} · {p.placeName}
+                      </div>
+                    </button>
+                    {p.id && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteProfile(p.id!)}
+                        className="p-1.5 rounded text-[var(--ink-muted)] hover:text-[var(--accent-sindoor)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                        title="Delete saved chart"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="lg:col-span-5 jyotish-card p-5 space-y-3">
+            <h3 className="font-serif-display text-xl font-bold flex items-center gap-2">
+              <Bell className="w-4 h-4 text-[var(--accent-brass)]" />
+              Daily Alignment & PWA Alerts
+            </h3>
+            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+              Send a live browser notification with today’s alignment score, Tara Bala, Abhijit power window, and current life chapter — and install Jyotish Siddhanta as an offline app from your browser’s “Install App” menu.
+            </p>
+            <button
+              type="button"
+              onClick={async () => {
+                const msg = await triggerBrowserDailyAlert(chart);
+                setAlertStatus(msg);
+              }}
+              className="w-full px-4 py-2 rounded-lg bg-[var(--accent-brass)] text-white text-xs font-semibold hover:opacity-90 cursor-pointer"
+            >
+              Send Today’s Cosmic Briefing Notification
+            </button>
+            {alertStatus && (
+              <div className="rounded bg-[var(--bg-subtle)]/60 p-2.5 text-xs text-[var(--ink-primary)]">
+                {alertStatus}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {section === 'numerology' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

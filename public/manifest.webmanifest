@@ -1,0 +1,16 @@
+{
+  "name": "Jyotish Siddhanta — Vedic Astrology Observatory",
+  "short_name": "Jyotish",
+  "description": "Indian Vedic Astrology app with Parashari, Jaimini, KP, Nadi, Tajika Varshaphala, Keraleeya Prashna, and Daily Panchang.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f3ea",
+  "theme_color": "#b03a2e",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='24' fill='%23162136'/%3E%3Cpolygon points='64,14 114,64 64,114 14,64' fill='none' stroke='%23e0ae53' stroke-width='5'/%3E%3Ccircle cx='64' cy='64' r='16' fill='%23b03a2e'/%3E%3C/svg%3E",
+      "sizes": "128x128",
+      "type": "image/svg+xml"
+    }
+  ]
+}

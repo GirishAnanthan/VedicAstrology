@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import type { BirthInput, KundaliChart } from '../engine/types';
 import { buildKundaliChart } from '../engine/chartBuilder';
 import { computeKundaliMilan } from '../engine/compatibility';
+import { computeSynastryTimeline } from '../engine/synastryTimeline';
 
 interface KundaliMilanTabProps {
   profiles: BirthInput[];
@@ -28,6 +29,7 @@ export const KundaliMilanTab: React.FC<KundaliMilanTabProps> = ({
   }, [profiles, partner2Id, activeChart]);
 
   const milan = useMemo(() => computeKundaliMilan(chart1, chart2), [chart1, chart2]);
+  const synastry = useMemo(() => computeSynastryTimeline(chart1, chart2), [chart1, chart2]);
 
   return (
     <div className="space-y-6">
@@ -183,6 +185,44 @@ export const KundaliMilanTab: React.FC<KundaliMilanTabProps> = ({
           ))}
         </div>
       </div>
+
+      {/* 16-Year Relationship & Synastry Dasha Timeline */}
+      {synastry.length > 0 && (
+        <div className="jyotish-card p-4 space-y-3">
+          <div>
+            <h4 className="font-serif-display text-xl font-bold">
+              Shared Relationship Timeline (Next {synastry.length} Years · Combined Life Chapters)
+            </h4>
+            <p className="text-xs text-[var(--ink-muted)]">
+              Overlays both partners’ Vimshottari chapters year by year to spot periods of peak harmony vs shared busyness
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+            {synastry.map((pt) => (
+              <div key={pt.year} className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-3 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono-tech font-bold text-sm">{pt.year}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                      pt.phaseLabel === 'Peak Harmony'
+                        ? 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
+                        : pt.phaseLabel === 'Growth & Teamwork'
+                          ? 'bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]'
+                          : 'bg-[var(--badge-malefic-bg)] text-[var(--badge-malefic-ink)]'
+                    }`}
+                  >
+                    {pt.synergyScore}% · {pt.phaseLabel}
+                  </span>
+                </div>
+                <div className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
+                  {pt.p1Chapter} + {pt.p2Chapter}
+                </div>
+                <p className="text-[11px] text-[var(--ink-secondary)] leading-relaxed">{pt.summary}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -9,6 +9,7 @@ import {
   findShubhaMuhurtas,
   type MuhurtaPurpose,
 } from '../engine/muhurta';
+import { computeHinduCalendar, computeUpcomingEclipses } from '../engine/calendar';
 import { KundaliChartSVG, type ChartStyle } from './KundaliChartSVG';
 
 interface GocharPanchangTabProps {
@@ -33,7 +34,7 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
   const [transitDate, setTransitDate] = useState(nowLocal.date);
   const [transitTime, setTransitTime] = useState(nowLocal.time);
   const [muhurtaPurpose, setMuhurtaPurpose] = useState<MuhurtaPurpose>('business');
-  const [plannerTab, setPlannerTab] = useState<'choghadiya' | 'hora' | 'muhurta'>('choghadiya');
+  const [plannerTab, setPlannerTab] = useState<'choghadiya' | 'hora' | 'muhurta' | 'calendar'>('choghadiya');
 
   const transitInput = useMemo<BirthInput>(
     () => ({
@@ -56,6 +57,8 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
     () => findShubhaMuhurtas(natalChart, muhurtaPurpose, transitUtc, 30),
     [natalChart, muhurtaPurpose, transitUtc]
   );
+  const hinduCal = useMemo(() => computeHinduCalendar(natalChart, transitUtc, 30), [natalChart, transitUtc]);
+  const eclipses = useMemo(() => computeUpcomingEclipses(natalChart, transitUtc), [natalChart, transitUtc]);
 
   const transitRows = useMemo(
     () => analyzeTransits(natalChart, transitChart),
@@ -228,6 +231,7 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
                 ['choghadiya', 'Day & Night Choghadiya'],
                 ['hora', '24-Hour Hora Planner (align27)'],
                 ['muhurta', '30-Day Auspicious Muhurta Finder'],
+                ['calendar', 'Vrata Calendar, Moon Phases & Eclipses'],
               ] as const
             ).map(([id, label]) => (
               <button
@@ -351,6 +355,72 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
                 <div className="text-[11px] text-[var(--ink-muted)]">{m.reasons.join(' · ')}</div>
               </div>
             ))}
+          </div>
+        )}
+
+        {plannerTab === 'calendar' && (
+          <div className="space-y-5 text-xs">
+            {/* Upcoming Eclipses Mapped to Natal Chart */}
+            {eclipses.length > 0 && (
+              <div className="space-y-2">
+                <h4 className="font-serif-display text-lg font-bold">
+                  Upcoming Solar & Lunar Eclipses (Mapped to Your Chart)
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {eclipses.map((ec, i) => (
+                    <div
+                      key={`${ec.peakDate}-${i}`}
+                      className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-3 space-y-1"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-[var(--accent-sindoor)]">
+                          {ec.kind} ({ec.classification})
+                        </span>
+                        <span className="font-mono-tech font-bold">{ec.peakDate}</span>
+                      </div>
+                      <div className="text-[11px] text-[var(--ink-muted)]">
+                        {ec.signName} · House {ec.natalHouse}
+                      </div>
+                      <p className="text-[var(--ink-secondary)]">{ec.interpretation}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 30-Day Hindu Vrata & Moon Phase Calendar */}
+            <div className="space-y-2">
+              <h4 className="font-serif-display text-lg font-bold">
+                Next 30 Days — Vrata, Sankranti & Moon Illumination Calendar
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                {hinduCal.map((day) => (
+                  <div
+                    key={day.date}
+                    className={`rounded-lg border p-2.5 space-y-1 ${
+                      day.highlightType !== 'Regular'
+                        ? 'border-[var(--accent-brass)] bg-[var(--badge-mixed-bg)]/35'
+                        : 'border-[var(--border-hairline)]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between font-mono-tech">
+                      <span className="font-bold">{day.date}</span>
+                      <span className="text-[10px] text-[var(--ink-muted)]">
+                        ☾ {day.moonIlluminationPct}%
+                      </span>
+                    </div>
+                    <div className="font-medium">
+                      {day.paksha} {day.tithiName}
+                    </div>
+                    {day.observances.length > 0 && (
+                      <div className="text-[11px] font-semibold text-[var(--accent-sindoor)]">
+                        {day.observances.join(' · ')}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         )}
       </div>
