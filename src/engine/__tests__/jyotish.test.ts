@@ -19,6 +19,7 @@ import { computeSynastryTimeline } from '../synastryTimeline';
 import { computeAstroCartography, computeVastuReport } from '../vastuAndGeo';
 import { computeHinduCalendar, computeUpcomingEclipses } from '../calendar';
 import { parseFamilyVaultJSON } from '../../utils/familyVault';
+import { generatePrintableKundaliHTML, PDF_SECTIONS } from '../../utils/pdfReport';
 import { LANGUAGES, TAB_TRANSLATIONS } from '../../i18n/translations';
 import { getHouseLordPlacementReading, getMDADPairReading } from '../../knowledge/rulebooks';
 import { SAMPLE_PROFILES } from '../../data/sampleCharts';
@@ -291,5 +292,53 @@ describe('Jyotish Astronomical & Vedic Engine', () => {
 
     expect(LANGUAGES).toHaveLength(8);
     expect(Object.keys(TAB_TRANSLATIONS.overview)).toHaveLength(8);
+  });
+
+  it('generates complete all-options and single-option printable PDF HTML with inline SVG charts', () => {
+    const c1 = buildKundaliChart(SAMPLE_PROFILES[0]);
+    const c2 = buildKundaliChart(SAMPLE_PROFILES[4]);
+
+    expect(PDF_SECTIONS).toHaveLength(13);
+
+    const fullHtml = generatePrintableKundaliHTML(c1, {
+      sections: 'all',
+      chartStyle: 'north',
+      partnerChart: c2,
+      varshaYear: 2026,
+      kpHoraryNum: 108,
+      kavadiStacks: [4, 6, 3],
+      bcpAge: 30,
+      enquiryHistory: [
+        {
+          question: 'When is my next career growth phase?',
+          directAnswer: 'Strong momentum arrives in Jupiter/Saturn periods.',
+        },
+      ],
+    });
+
+    expect(fullHtml).toContain('<svg');
+    expect(fullHtml).toContain('1. Janma Kundali &amp; Natal Planetary Blueprint');
+    expect(fullHtml).toContain('2. Daily Alignment, Avakhada Chakra &amp; Life Predictions');
+    expect(fullHtml).toContain('3. Live Enquiry Q&amp;A &amp; 6-Year Breakthrough Roadmap');
+    expect(fullHtml).toContain('When is my next career growth phase?');
+    expect(fullHtml).toContain('4. Planetary Periods (Dashas) &amp; Jaimini Chara Karakas');
+    expect(fullHtml).toContain('5. Varshaphala (Annual Solar Return');
+    expect(fullHtml).toContain('6. Planetary Strengths (Shadbala), Ashtakavarga &amp; Shodashvarga');
+    expect(fullHtml).toContain('7. Classical Yogas &amp; Doshas');
+    expect(fullHtml).toContain('8. Krishnamurti Paddhati (KP) &amp; Jaimini Sutras');
+    expect(fullHtml).toContain('9. Bhrigu Nandi Nadi, BCP &amp; Ashtamangala Prashna');
+    expect(fullHtml).toContain('10. Drik Panchang, Gochar Transits, Muhurta, Vrata Calendar &amp; Eclipses');
+    expect(fullHtml).toContain('11. Kundali Milan &amp; Synastry');
+    expect(fullHtml).toContain('12. Personalized Vastu Shastra &amp; Global Astro-Cartography');
+    expect(fullHtml).toContain('13. Vedic Numerology, Lo Shu Grid &amp; Lal Kitab');
+
+    // Individual option filter renders only that section
+    const milanOnly = generatePrintableKundaliHTML(c1, {
+      sections: ['milan'],
+      chartStyle: 'south',
+      partnerChart: c2,
+    });
+    expect(milanOnly).toContain('11. Kundali Milan &amp; Synastry');
+    expect(milanOnly).not.toContain('13. Vedic Numerology, Lo Shu Grid &amp; Lal Kitab');
   });
 });

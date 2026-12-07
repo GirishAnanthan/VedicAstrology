@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Dices } from 'lucide-react';
+import { Dices, FileDown } from 'lucide-react';
 import type { BirthInput, KundaliChart } from '../engine/types';
 import { buildKundaliChart } from '../engine/chartBuilder';
 import { computeBCPAge, computeNadiAnalysis } from '../engine/nadi';
@@ -7,6 +7,7 @@ import { computeAshtamangalaPrashna, drawAshtamangalaKavadi } from '../engine/pr
 import { createRightNowPrashna } from '../data/sampleCharts';
 import { formatDMS } from '../engine/ephemeris';
 import { BHAVA_METADATA } from '../knowledge/interpretations';
+import { exportPrintableKundaliReport } from '../utils/pdfReport';
 
 interface NadiAndPrashnaTabProps {
   chart: KundaliChart;
@@ -73,6 +74,20 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
             Keraleeya Ashtamangala Prashna (Kavadi Oracle)
           </button>
         </div>
+        <button
+          type="button"
+          onClick={() =>
+            exportPrintableKundaliReport(chart, {
+              sections: ['nadi_prashna'],
+              kavadiStacks: kavadi,
+              bcpAge: selectedAge,
+            })
+          }
+          className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] hover:opacity-90 cursor-pointer"
+        >
+          <FileDown className="w-3.5 h-3.5 text-[var(--accent-brass)]" />
+          Nadi &amp; Prashna PDF
+        </button>
       </div>
 
       {section === 'nadi' && (

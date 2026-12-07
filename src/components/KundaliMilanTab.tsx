@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
+import { FileDown } from 'lucide-react';
 import type { BirthInput, KundaliChart } from '../engine/types';
 import { buildKundaliChart } from '../engine/chartBuilder';
 import { computeKundaliMilan } from '../engine/compatibility';
 import { computeSynastryTimeline } from '../engine/synastryTimeline';
+import { exportPrintableKundaliReport } from '../utils/pdfReport';
 
 interface KundaliMilanTabProps {
   profiles: BirthInput[];
@@ -44,12 +46,25 @@ export const KundaliMilanTab: React.FC<KundaliMilanTabProps> = ({
               Compares Moon Nakshatra, Rashi, Nadi, Bhakoot, Graha Maitri, and Mangal Dosha symmetry between any two saved profiles
             </p>
           </div>
-          <div className="text-right">
+          <div className="text-right space-y-1.5">
             <div className="font-mono-tech text-3xl font-bold text-[var(--accent-sindoor)]">
               {milan.totalPoints} <span className="text-base text-[var(--ink-muted)]">/ 36</span>
             </div>
             <div className="text-xs font-semibold text-[var(--accent-peacock)]">{milan.verdict}</div>
             <div className="text-[11px] text-[var(--ink-muted)]">18+ is considered workable · 25+ is strong</div>
+            <button
+              type="button"
+              onClick={() =>
+                exportPrintableKundaliReport(chart1, {
+                  sections: ['milan'],
+                  partnerChart: chart2,
+                })
+              }
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]/80 cursor-pointer"
+            >
+              <FileDown className="w-3.5 h-3.5 text-[var(--accent-brass)]" />
+              Export Milan PDF
+            </button>
           </div>
         </div>
 

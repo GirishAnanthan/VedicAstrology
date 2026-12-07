@@ -101,14 +101,35 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={() => exportPrintableKundaliReport(chart)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-peacock)] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 cursor-pointer"
-        >
-          <FileDown className="w-4 h-4" />
-          Download / Print PDF Kundali Booklet
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => exportPrintableKundaliReport(chart, { sections: ['tools'] })}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:opacity-90 cursor-pointer"
+          >
+            <FileDown className="w-3.5 h-3.5 text-[var(--accent-brass)]" />
+            Numerology &amp; Lal Kitab PDF
+          </button>
+          <button
+            type="button"
+            onClick={() => exportPrintableKundaliReport(chart, { sections: 'all' })}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-peacock)] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 cursor-pointer"
+          >
+            <FileDown className="w-4 h-4" />
+            Complete All-Options PDF Booklet
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              exportPrintableKundaliReport(chart, { sections: 'all', mode: 'download_html' })
+            }
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] px-3 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+            title="Download self-contained printable HTML file"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Save Offline HTML
+          </button>
+        </div>
       </div>
 
       {section === 'vault' && (

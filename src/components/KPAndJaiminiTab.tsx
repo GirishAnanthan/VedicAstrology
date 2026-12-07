@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
+import { FileDown } from 'lucide-react';
 import type { KundaliChart } from '../engine/types';
 import { SIGNS } from '../engine/constants';
 import { formatDMS } from '../engine/ephemeris';
 import { computeKPAnalysis, getKPHorary249Longitude } from '../engine/kp';
 import { computeJaiminiAnalysis } from '../engine/jaimini';
 import { BHAVA_METADATA } from '../knowledge/interpretations';
+import { exportPrintableKundaliReport } from '../utils/pdfReport';
 
 interface KPAndJaiminiTabProps {
   chart: KundaliChart;
@@ -51,6 +53,19 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
             }`}
           >
             Jaimini Sutras (Arudha, Argala & Soul Purpose)
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              exportPrintableKundaliReport(chart, {
+                sections: ['kp_jaimini'],
+                kpHoraryNum: useHorary ? horaryNum : undefined,
+              })
+            }
+            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] hover:opacity-90 cursor-pointer"
+          >
+            <FileDown className="w-3.5 h-3.5 text-[var(--accent-brass)]" />
+            KP &amp; Jaimini PDF
           </button>
         </div>
 

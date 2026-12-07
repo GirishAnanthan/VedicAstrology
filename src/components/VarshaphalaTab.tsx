@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
+import { FileDown } from 'lucide-react';
 import type { KundaliChart } from '../engine/types';
 import { computeVarshaphala } from '../engine/varshaphala';
 import { formatDMS } from '../engine/ephemeris';
 import { BHAVA_METADATA, getPlanetInHouseReading } from '../knowledge/interpretations';
 import { KundaliChartSVG, type ChartStyle } from './KundaliChartSVG';
 import { SudarshanaChakraSVG } from './SudarshanaChakraSVG';
+import { exportPrintableKundaliReport } from '../utils/pdfReport';
 
 interface VarshaphalaTabProps {
   chart: KundaliChart;
@@ -58,6 +60,20 @@ export const VarshaphalaTab: React.FC<VarshaphalaTabProps> = ({ chart, chartStyl
               className="px-2.5 py-1 rounded border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)] cursor-pointer"
             >
               Next Year →
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                exportPrintableKundaliReport(chart, {
+                  sections: ['varshaphala'],
+                  varshaYear: targetYear,
+                  chartStyle,
+                })
+              }
+              className="inline-flex items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 font-semibold text-[var(--ink-primary)] hover:opacity-90 cursor-pointer"
+            >
+              <FileDown className="w-3.5 h-3.5 text-[var(--accent-brass)]" />
+              Varsha PDF
             </button>
           </div>
         </div>

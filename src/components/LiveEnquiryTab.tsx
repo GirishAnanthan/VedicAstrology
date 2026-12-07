@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Bot, MessageSquare, Send, Sparkles, Trash2 } from 'lucide-react';
+import { Bot, FileDown, MessageSquare, Send, Sparkles, Trash2 } from 'lucide-react';
 import type { KundaliChart } from '../engine/types';
 import { answerLiveEnquiry, type EnquiryResponse } from '../engine/enquiry';
 import { askAICopilot, type AIProvider } from '../engine/aiCopilot';
+import { exportPrintableKundaliReport } from '../utils/pdfReport';
 
 interface LiveEnquiryTabProps {
   chart: KundaliChart;
@@ -181,13 +182,26 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
               Works 100% offline with zero API key needed — plus optional AI Copilot mode if you choose to connect your own Gemini or OpenAI key.
             </p>
           </div>
-          <div className="text-right text-xs text-[var(--ink-secondary)]">
+          <div className="text-right text-xs text-[var(--ink-secondary)] space-y-1">
             <div>
               {chart.ascendant.signName} Rising · {chart.planets.Moon.signName} Moon
             </div>
             <div className="text-[var(--accent-peacock)] font-semibold">
               Current Chapter: {activeMD?.planet} / {activeAD?.planet}
             </div>
+            <button
+              type="button"
+              onClick={() =>
+                exportPrintableKundaliReport(chart, {
+                  sections: ['enquiry'],
+                  enquiryHistory: history,
+                })
+              }
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 font-semibold text-[var(--ink-primary)] hover:opacity-90 cursor-pointer"
+            >
+              <FileDown className="w-3.5 h-3.5 text-[var(--accent-brass)]" />
+              Export Q&amp;A PDF
+            </button>
           </div>
         </div>
 

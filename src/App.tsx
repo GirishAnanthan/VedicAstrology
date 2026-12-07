@@ -38,7 +38,7 @@ import { LiveEnquiryTab } from './components/LiveEnquiryTab';
 import { VarshaphalaTab } from './components/VarshaphalaTab';
 import { VastuAndGeoTab } from './components/VastuAndGeoTab';
 import { ToolsAndReportsTab } from './components/ToolsAndReportsTab';
-import { exportPrintableKundaliReport } from './utils/pdfReport';
+import { PDFExportModal } from './components/PDFExportModal';
 import {
   BRAND_TITLES,
   LANGUAGES,
@@ -98,6 +98,7 @@ export default function App() {
   const [lang, setLang] = useState<LangCode>('en');
   const [copiedShare, setCopiedShare] = useState(false);
   const [modalMode, setModalMode] = useState<'closed' | 'new' | 'edit'>('closed');
+  const [showPdfModal, setShowPdfModal] = useState(false);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme === 'observatory' ? 'observatory' : '');
@@ -290,9 +291,9 @@ export default function App() {
 
               <button
                 type="button"
-                onClick={() => exportPrintableKundaliReport(chart)}
+                onClick={() => setShowPdfModal(true)}
                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-                title="Print / Save Kundali Report as PDF"
+                title="Download / Print PDF for current tab or all 13 options"
               >
                 <FileDown className="w-3.5 h-3.5 text-[var(--accent-brass)]" />
                 {ui.pdf}
@@ -446,6 +447,16 @@ export default function App() {
           initial={modalMode === 'edit' ? activeInput : undefined}
           onSave={handleSaveProfile}
           onClose={() => setModalMode('closed')}
+        />
+      )}
+
+      {showPdfModal && (
+        <PDFExportModal
+          chart={chart}
+          currentTab={activeTab}
+          allProfiles={allProfiles}
+          chartStyle={chartStyle}
+          onClose={() => setShowPdfModal(false)}
         />
       )}
     </div>
