@@ -13,6 +13,7 @@ import { computeJaiminiAnalysis } from './jaimini';
 import { computeNadiAnalysis } from './nadi';
 import { computeAshtamangalaPrashna, drawAshtamangalaKavadi } from './prashna';
 import { analyzeTransits } from './predictions';
+import { computeDailyCosmicAlignment } from './dailyCosmic';
 import { createRightNowPrashna } from '../data/sampleCharts';
 import { BHAVA_METADATA, PLANET_REMEDIES } from '../knowledge/interpretations';
 
@@ -315,6 +316,7 @@ export function answerLiveEnquiry(
   const kavadi = options?.kavadiOverride ?? drawAshtamangalaKavadi();
   const prashna = computeAshtamangalaPrashna(prashnaChart, { kavadiStacks: kavadi });
   const transits = analyzeTransits(natalChart, prashnaChart);
+  const dailyAlignment = computeDailyCosmicAlignment(natalChart, now);
 
   // 1. Birth Chart (Parashari)
   const primBhava = natalChart.bhavas[topic.primaryHouse - 1];
@@ -526,7 +528,7 @@ export function answerLiveEnquiry(
           .join(' and ')}.`
       : '';
 
-  const momentSentence = ` Based on today’s timing and the moment of your question, there is ${prashnaOutcomePlain}.`;
+  const momentSentence = ` Today ranks as a ${dailyAlignment.dayRating.split(' ')[0]} day (${dailyAlignment.score}/100, ${dailyAlignment.taraBala.name} star cycle), showing ${prashnaOutcomePlain} (best midday power window: ${dailyAlignment.powerWindow}).`;
 
   const directAnswer = leadSentence + chapterSentence + windowSentence + momentSentence;
 

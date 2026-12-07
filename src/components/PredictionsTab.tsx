@@ -1,8 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import type { KundaliChart } from '../engine/types';
+import { CheckCircle2, Clock, Sparkles, Sun, XCircle } from 'lucide-react';
+import type { KundaliChart, PlanetId } from '../engine/types';
+import { ALL_PLANETS, PLANET_META } from '../engine/constants';
 import { synthesizeChartReading } from '../engine/predictions';
 import { getUpcomingTimelineForecast } from '../engine/enquiry';
-import { LAGNA_PROFILES } from '../knowledge/interpretations';
+import { computeAvakhadaChakra, computeDailyCosmicAlignment } from '../engine/dailyCosmic';
+import { buildCommercialHoroscopeReport } from '../engine/commercialReports';
 
 interface PredictionsTabProps {
   chart: KundaliChart;
@@ -10,115 +13,283 @@ interface PredictionsTabProps {
 
 export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
   const reading = useMemo(() => synthesizeChartReading(chart), [chart]);
+  const commercial = useMemo(() => buildCommercialHoroscopeReport(chart), [chart]);
+  const avakhada = useMemo(() => computeAvakhadaChakra(chart), [chart]);
+  const daily = useMemo(() => computeDailyCosmicAlignment(chart), [chart]);
   const timeline = useMemo(() => getUpcomingTimelineForecast(chart), [chart]);
-  const lagnaProfile = LAGNA_PROFILES[chart.ascendant.signIndex];
+
+  const [selectedPlanet, setSelectedPlanet] = useState<PlanetId>('Sun');
   const [activeBhava, setActiveBhava] = useState<number>(1);
   const currentBhava = reading.bhavaReadings[activeBhava - 1];
+  const activePlanetReport =
+    commercial.planetaryConsiderations.find((p) => p.planet === selectedPlanet) ??
+    commercial.planetaryConsiderations[0];
+
+  const dayBadgeClass =
+    daily.dayRating === 'Green (Peak Day)'
+      ? 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
+      : daily.dayRating === 'Amber (Balanced Day)'
+        ? 'bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]'
+        : 'bg-[var(--badge-malefic-bg)] text-[var(--badge-malefic-ink)]';
 
   return (
     <div className="space-y-6">
-      {/* Core Personality & Current Life Chapter */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 jyotish-card p-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-2.5">
-            <div>
-              <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
-                Your Core Personality & Life Path
-              </h3>
-              <p className="text-xs text-[var(--ink-muted)]">
-                {lagnaProfile.title} · {lagnaProfile.archetype}
-              </p>
+      {/* 1. Cosmic Insights / align27 Daily Alignment Card */}
+      <div className="jyotish-card p-5 space-y-4 border-l-4 border-l-[var(--accent-peacock)]">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-hairline)] pb-3">
+          <div>
+            <div className="text-xs font-semibold text-[var(--accent-peacock)] flex items-center gap-1.5">
+              <Sun className="w-4 h-4" />
+              Today’s Personalized Alignment ({daily.dateLabel})
             </div>
-            <span className="text-xs px-2.5 py-1 rounded-full bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)] font-medium">
-              Key Lucky Planets: {lagnaProfile.yogakaraka}
-            </span>
+            <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)] mt-0.5">
+              {daily.dayRating} · Alignment Score {daily.score}/100
+            </h3>
+            <p className="text-xs text-[var(--ink-muted)]">
+              Today’s Moon is in {daily.todayMoonSign} ({daily.todayNakshatra} star) — {daily.taraBala.name} Star Cycle
+            </p>
+          </div>
+          <span className={`px-3 py-1 rounded-full text-xs font-semibold ${dayBadgeClass}`}>
+            {daily.taraBala.quality}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <div className="space-y-2">
+            <p className="text-[var(--ink-primary)] leading-relaxed">{daily.taraBala.meaning}</p>
+            <p className="text-[var(--ink-secondary)] leading-relaxed">{daily.chandrabala.meaning}</p>
+            <div className="flex flex-wrap gap-3 pt-1 font-mono-tech text-[11px]">
+              <span className="px-2 py-1 rounded bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)] inline-flex items-center gap-1">
+                <Clock className="w-3 h-3" /> Power Window: {daily.powerWindow}
+              </span>
+              <span className="px-2 py-1 rounded bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]">
+                Caution Window: {daily.cautionWindow}
+              </span>
+            </div>
           </div>
 
-          <p className="text-sm leading-relaxed text-[var(--ink-primary)]">{reading.coreIdentity}</p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs">
-            <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3">
-              <div className="font-semibold text-[var(--accent-peacock)] mb-1">Natural Strengths</div>
-              <p className="text-[var(--ink-secondary)]">{lagnaProfile.strengths}</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-lg bg-[var(--bg-subtle)]/50 p-3 space-y-1.5">
+              <div className="font-semibold text-[var(--accent-peacock)] flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5" /> Today’s Do’s
+              </div>
+              <ul className="space-y-1 text-[var(--ink-secondary)] list-disc pl-4">
+                {daily.dos.map((d, i) => (
+                  <li key={i}>{d}</li>
+                ))}
+              </ul>
             </div>
-            <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3">
-              <div className="font-semibold text-[var(--accent-sindoor)] mb-1">Things to Watch Out For</div>
-              <p className="text-[var(--ink-secondary)]">{lagnaProfile.watchouts}</p>
+            <div className="rounded-lg bg-[var(--bg-subtle)]/50 p-3 space-y-1.5">
+              <div className="font-semibold text-[var(--accent-sindoor)] flex items-center gap-1">
+                <XCircle className="w-3.5 h-3.5" /> Today’s Don’ts
+              </div>
+              <ul className="space-y-1 text-[var(--ink-secondary)] list-disc pl-4">
+                {daily.donts.map((d, i) => (
+                  <li key={i}>{d}</li>
+                ))}
+              </ul>
             </div>
           </div>
         </div>
 
-        {/* Active Life Chapter */}
-        {reading.activeDasha && (
-          <div className="jyotish-card p-5 space-y-3 border-l-4 border-l-[var(--accent-brass)]">
-            <div className="flex items-center justify-between">
-              <h3 className="font-serif-display text-xl font-bold text-[var(--ink-primary)]">
-                Your Current Life Chapter
-              </h3>
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]">
-                {reading.activeDasha.combinedTone}
-              </span>
-            </div>
-            <div className="font-mono-tech text-xs font-semibold text-[var(--accent-sindoor)]">
-              Main Theme: {reading.activeDasha.mahadasha.planet}
-              {reading.activeDasha.antardasha ? ` · Sub-Theme: ${reading.activeDasha.antardasha.planet}` : ''}
-            </div>
-            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-              {reading.activeDasha.mdAnalysis}
-            </p>
-            {reading.activeDasha.adAnalysis && (
-              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                {reading.activeDasha.adAnalysis}
-              </p>
-            )}
-            <p className="text-xs text-[var(--ink-muted)] italic">
-              {reading.activeDasha.relationshipNote}
-            </p>
-            <div className="rounded-md bg-[var(--bg-subtle)]/65 p-2.5 text-xs text-[var(--ink-primary)]">
-              <span className="font-semibold">Practical Advice: </span>
-              {reading.activeDasha.actionGuidance}
-            </div>
-          </div>
-        )}
+        <div className="rounded-lg bg-[var(--bg-chart)] border border-[var(--border-hairline)] p-3 text-xs text-[var(--ink-secondary)]">
+          <strong className="text-[var(--ink-primary)]">Daily Ritual & Focus: </strong>
+          {daily.dailyRitual}
+        </div>
       </div>
 
-      {/* 6 Life Domains */}
+      {/* 2. Drik Panchang / AstroSage Avakhada Chakra & Lucky Profile */}
+      <div className="jyotish-card p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
+              Avakhada Chakra & Lucky Birth Profile
+            </h3>
+            <p className="text-xs text-[var(--ink-muted)]">
+              Traditional personal attributes, naming syllables (Namakshar), and favorable colors, numbers, and days
+            </p>
+          </div>
+          <span className="font-mono-tech text-xs px-2.5 py-1 rounded bg-[var(--bg-subtle)] text-[var(--accent-brass)] font-semibold">
+            Naming Syllable: “{avakhada.namakshar}” ({avakhada.allPadaSyllables.join(' · ')})
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 text-xs">
+          {[
+            ['Birth Paya', avakhada.paya],
+            ['Gana (Temperament)', avakhada.gana],
+            ['Nadi (Constitution)', avakhada.nadi],
+            ['Yoni (Instinct)', avakhada.yoni],
+            ['Varna / Vashya', `${avakhada.varna} / ${avakhada.vashya}`],
+            ['Tatva (Element)', avakhada.tatva],
+            ['Moon Sign Lord', avakhada.signLord],
+            ['Birth Star Lord', avakhada.nakshatraLord],
+            ['Lucky Numbers', avakhada.luckyNumbers.join(', ')],
+            ['Lucky Days', avakhada.luckyDays.join(', ')],
+            ['Lucky Colors', avakhada.luckyColors.join(', ')],
+            ['Starting Letter', avakhada.namakshar],
+          ].map(([k, v]) => (
+            <div key={k} className="rounded-lg bg-[var(--bg-subtle)]/50 p-2.5">
+              <div className="text-[10px] text-[var(--ink-muted)]">{k}</div>
+              <div className="font-semibold text-[var(--ink-primary)] mt-0.5">{v}</div>
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-[var(--ink-muted)]">{avakhada.payaMeaning}</p>
+      </div>
+
+      {/* 3. Full Ascendant & Moon Sign Narrative Reports (AstroSage / AstroVed style) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="jyotish-card p-5 space-y-3">
+          <div className="border-b border-[var(--border-hairline)] pb-2">
+            <div className="text-xs font-semibold text-[var(--accent-sindoor)]">
+              Ascendant Personality Report
+            </div>
+            <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
+              {commercial.ascendantReport.headline}
+            </h3>
+          </div>
+          <div className="space-y-2.5 text-xs sm:text-[13px] text-[var(--ink-secondary)] leading-relaxed">
+            <p>{commercial.ascendantReport.personalityParagraph}</p>
+            <p>{commercial.ascendantReport.workAndAmbitionParagraph}</p>
+            <p>{commercial.ascendantReport.loveAndFamilyParagraph}</p>
+            <p>{commercial.ascendantReport.healthAndWellbeingParagraph}</p>
+          </div>
+        </div>
+
+        <div className="jyotish-card p-5 space-y-3">
+          <div className="border-b border-[var(--border-hairline)] pb-2">
+            <div className="text-xs font-semibold text-[var(--accent-brass)]">
+              Moon Sign & Birth Star Report
+            </div>
+            <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
+              {commercial.moonAndStarReport.headline}
+            </h3>
+          </div>
+          <div className="space-y-2.5 text-xs sm:text-[13px] text-[var(--ink-secondary)] leading-relaxed">
+            <p>{commercial.moonAndStarReport.emotionalNatureParagraph}</p>
+            <p>{commercial.moonAndStarReport.birthStarParagraph}</p>
+            <p>{commercial.moonAndStarReport.padaInsightParagraph}</p>
+          </div>
+
+          {/* Current Life Chapter Narrative */}
+          <div className="mt-3 pt-3 border-t border-[var(--border-hairline)] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[var(--accent-peacock)] flex items-center gap-1">
+                <Sparkles className="w-3.5 h-3.5" />
+                Current Life Chapter: {commercial.dashaReport.currentChapterHeadline}
+              </span>
+            </div>
+            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+              {commercial.dashaReport.mahadashaParagraph}
+            </p>
+            {commercial.dashaReport.antardashaParagraph && (
+              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                {commercial.dashaReport.antardashaParagraph}
+              </p>
+            )}
+            <div className="rounded-md bg-[var(--bg-subtle)]/65 p-2.5 text-xs text-[var(--ink-primary)]">
+              <strong>Takeaway: </strong>
+              {commercial.dashaReport.practicalTakeaway}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Planetary Considerations (All 9 Planets) */}
+      <div className="jyotish-card p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
+              Planetary Considerations (All 9 Planets in Your Chart)
+            </h3>
+            <p className="text-xs text-[var(--ink-muted)]">
+              Select any planet to read what its sign, house, and condition mean for your life
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {ALL_PLANETS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setSelectedPlanet(p)}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                  selectedPlanet === p
+                    ? 'bg-[var(--accent-sindoor)] text-white'
+                    : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--border-hairline)]'
+                }`}
+              >
+                {PLANET_META[p].symbol} {p}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-chart)] p-4 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="font-serif-display text-xl font-bold text-[var(--ink-primary)]">
+              {activePlanetReport.headline}
+            </h4>
+            <span
+              className={`px-2.5 py-0.5 rounded text-xs font-semibold ${
+                activePlanetReport.statusTag === 'Very Strong' ||
+                activePlanetReport.statusTag === 'Supportive'
+                  ? 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
+                  : activePlanetReport.statusTag === 'Balanced'
+                    ? 'bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]'
+                    : 'bg-[var(--badge-malefic-bg)] text-[var(--badge-malefic-ink)]'
+              }`}
+            >
+              {activePlanetReport.statusTag}
+            </span>
+          </div>
+          <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
+            {activePlanetReport.narrative}
+          </p>
+        </div>
+      </div>
+
+      {/* 5. Detailed Multi-Paragraph Life Reports */}
       <div>
         <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)] mb-3">
-          Life Predictions by Area
+          In-Depth Life Predictions by Area
         </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {reading.domains.map((dom) => (
-            <div key={dom.id} className="jyotish-card p-4 flex flex-col justify-between space-y-3">
-              <div>
-                <div className="flex items-start justify-between gap-2 mb-1.5">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {commercial.domainReports.map((rep) => (
+            <div key={rep.id} className="jyotish-card p-5 flex flex-col justify-between space-y-3">
+              <div className="space-y-2.5">
+                <div className="flex items-start justify-between gap-2 border-b border-[var(--border-hairline)] pb-2">
                   <div>
-                    <h4 className="font-serif-display text-lg font-bold text-[var(--ink-primary)]">
-                      {dom.title}
+                    <h4 className="font-serif-display text-xl font-bold text-[var(--ink-primary)]">
+                      {rep.title}
                     </h4>
-                    <div className="text-[11px] text-[var(--ink-muted)]">{dom.sanskrit}</div>
+                    <div className="text-xs text-[var(--ink-muted)]">{rep.subtitle}</div>
                   </div>
                   <span
-                    className={`shrink-0 px-2 py-0.5 rounded text-[11px] font-semibold ${
-                      dom.rating === 'Exceptional' || dom.rating === 'Strong'
+                    className={`shrink-0 px-2.5 py-0.5 rounded text-[11px] font-semibold ${
+                      rep.rating === 'Exceptional' || rep.rating === 'Strong'
                         ? 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
-                        : dom.rating === 'Balanced'
+                        : rep.rating === 'Balanced'
                           ? 'bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]'
                           : 'bg-[var(--badge-malefic-bg)] text-[var(--badge-malefic-ink)]'
                     }`}
                   >
-                    {dom.rating}
+                    {rep.rating}
                   </span>
                 </div>
-                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{dom.summary}</p>
+                {rep.paragraphs.map((para, i) => (
+                  <p key={i} className="text-xs sm:text-[13px] text-[var(--ink-secondary)] leading-relaxed">
+                    {para}
+                  </p>
+                ))}
               </div>
               <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-wrap gap-1.5">
-                {dom.keyFactors.map((kf, i) => (
+                {rep.highlights.map((hl, i) => (
                   <span
                     key={i}
-                    className="text-[10px] px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--ink-secondary)]"
+                    className="text-[11px] px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--ink-secondary)]"
                   >
-                    {kf}
+                    {hl}
                   </span>
                 ))}
               </div>
@@ -127,7 +298,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
         </div>
       </div>
 
-      {/* 6-Year Upcoming Timeline Forecast */}
+      {/* 6. 6-Year Upcoming Timeline Forecast */}
       {timeline.length > 0 && (
         <div className="jyotish-card p-5 space-y-3">
           <div>
@@ -168,15 +339,15 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
         </div>
       )}
 
-      {/* 12 Areas of Life Explorer */}
+      {/* 7. 12 Areas of Life Explorer */}
       <div className="jyotish-card p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
-              12 Areas of Life — Detailed Breakdown
+              12 Areas of Life — House-by-House Report
             </h3>
             <p className="text-xs text-[var(--ink-muted)]">
-              Select any house below to see how your chart shapes that part of life
+              Select any house below to read what your chart shapes in that area
             </p>
           </div>
           <div className="flex flex-wrap gap-1">
@@ -207,11 +378,9 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
                 {currentBhava.title}
               </h4>
             </div>
-            <div className="flex items-center gap-2 text-xs">
-              <span className="px-2.5 py-0.5 rounded bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)] font-semibold">
-                {currentBhava.strengthLabel}
-              </span>
-            </div>
+            <span className="px-2.5 py-0.5 rounded bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)] text-xs font-semibold">
+              {currentBhava.strengthLabel}
+            </span>
           </div>
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
             {currentBhava.synthesis}
@@ -219,14 +388,14 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
         </div>
       </div>
 
-      {/* Helpful Daily Practices & Remedies */}
+      {/* 8. Helpful Daily Practices & Remedies */}
       <div className="jyotish-card p-5 space-y-3">
         <div>
           <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
-            Helpful Daily Habits & Remedies
+            Personalized Remedies, Gemstones & Daily Habits
           </h3>
           <p className="text-xs text-[var(--ink-muted)]">
-            Simple, safe ways to strengthen your supportive planets and ease challenging phases
+            Safe, chart-verified suggestions to strengthen your supportive planets and ease difficult chapters
           </p>
         </div>
 

@@ -7,6 +7,8 @@ import { computeJaiminiAnalysis, getJaiminiRashiAspects } from '../jaimini';
 import { computeNadiAnalysis } from '../nadi';
 import { computeAshtamangalaPrashna } from '../prashna';
 import { answerLiveEnquiry, classifyQuestionTopic, getUpcomingTimelineForecast } from '../enquiry';
+import { computeAvakhadaChakra, computeDailyCosmicAlignment } from '../dailyCosmic';
+import { buildCommercialHoroscopeReport } from '../commercialReports';
 import { SAMPLE_PROFILES } from '../../data/sampleCharts';
 import { getVargaSign } from '../vargas';
 
@@ -180,5 +182,25 @@ describe('Jyotish Astronomical & Vedic Engine', () => {
     const timeline = getUpcomingTimelineForecast(chart, new Date('1960-01-01T00:00:00Z'));
     expect(timeline.length).toBeGreaterThan(0);
     expect(timeline[0].activatedHouses.length).toBeGreaterThan(0);
+  });
+
+  it('builds AstroSage/Drik/align27 commercial horoscope reports, Avakhada Chakra, and daily alignment', () => {
+    const chart = buildKundaliChart(SAMPLE_PROFILES[0]);
+    const avakhada = computeAvakhadaChakra(chart);
+    expect(avakhada.namakshar.length).toBeGreaterThan(0);
+    expect(avakhada.allPadaSyllables).toHaveLength(4);
+    expect(avakhada.luckyColors.length).toBeGreaterThan(0);
+
+    const daily = computeDailyCosmicAlignment(chart);
+    expect(daily.score).toBeGreaterThanOrEqual(18);
+    expect(daily.score).toBeLessThanOrEqual(98);
+    expect(daily.dos.length).toBeGreaterThan(0);
+    expect(daily.donts.length).toBeGreaterThan(0);
+
+    const report = buildCommercialHoroscopeReport(chart);
+    expect(report.planetaryConsiderations).toHaveLength(9);
+    expect(report.domainReports).toHaveLength(6);
+    expect(report.domainReports[0].paragraphs.length).toBeGreaterThanOrEqual(2);
+    expect(report.ascendantReport.personalityParagraph.length).toBeGreaterThan(60);
   });
 });
