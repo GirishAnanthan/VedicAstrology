@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import type { KundaliChart, SevenPlanetId } from '../engine/types';
 import { PLANET_META, SEVEN_PLANETS, SIGNS, VARGA_META } from '../engine/constants';
+import { BHAVA_METADATA } from '../knowledge/interpretations';
 import { KundaliChartSVG, type ChartStyle } from './KundaliChartSVG';
 
 interface StrengthsVargasTabProps {
@@ -12,13 +13,40 @@ export const StrengthsVargasTab: React.FC<StrengthsVargasTabProps> = ({ chart, c
   const [section, setSection] = useState<'shadbala' | 'ashtakavarga' | 'vargas'>('shadbala');
   const [selectedBAVPlanet, setSelectedBAVPlanet] = useState<SevenPlanetId>('Jupiter');
 
+  const shadbalaSummary = useMemo(() => {
+    const sorted = [...SEVEN_PLANETS].sort(
+      (a, b) => chart.shadbala[b].ratio - chart.shadbala[a].ratio
+    );
+    const strongest = sorted.slice(0, 2);
+    const weakest = sorted.slice(-2);
+    const sortedHouses = [...chart.bhavabala].sort((a, b) => b.totalRupas - a.totalRupas);
+    return {
+      strongest,
+      weakest,
+      topHouse: sortedHouses[0],
+      softHouse: sortedHouses[sortedHouses.length - 1],
+    };
+  }, [chart]);
+
+  const savHighlights = useMemo(() => {
+    const houses = chart.bhavas.map((b) => ({
+      house: b.house,
+      sign: SIGNS[b.signIndex].name,
+      bindus: b.savBindus,
+      theme: BHAVA_METADATA[b.house].themes[0],
+    }));
+    const strong = houses.filter((h) => h.bindus >= 30);
+    const gentle = houses.filter((h) => h.bindus < 25);
+    return { strong, gentle };
+  }, [chart]);
+
   return (
     <div className="space-y-5">
       <div className="jyotish-card p-3 flex flex-wrap gap-2">
         {[
-          { id: 'shadbala', label: 'Shadbala & Bhavabala (6-Fold Strength)' },
-          { id: 'ashtakavarga', label: 'Ashtakavarga (SAV 337 & BAV Matrices)' },
-          { id: 'vargas', label: 'Shodashvarga (All 16 Charts D-1 to D-60)' },
+          { id: 'shadbala', label: 'Planetary & House Strength (Shadbala)' },
+          { id: 'ashtakavarga', label: 'House Support Points (Ashtakavarga 337)' },
+          { id: 'vargas', label: 'All 16 Specialized Charts (D-1 to D-60)' },
         ].map((item) => (
           <button
             key={item.id}
@@ -37,13 +65,30 @@ export const StrengthsVargasTab: React.FC<StrengthsVargasTabProps> = ({ chart, c
 
       {section === 'shadbala' && (
         <div className="space-y-5">
+          {/* Plain-English Shadbala Summary */}
+          <div className="jyotish-card p-4 border-l-4 border-l-[var(--accent-peacock)] space-y-2">
+            <h3 className="font-serif-display text-xl font-bold">
+              What Your Strength Scores Reveal (Plain-English Summary)
+            </h3>
+            <p className="text-xs sm:text-sm text-[var(--ink-primary)] leading-relaxed">
+              Your strongest, most dependable planets are{' '}
+              <strong>{shadbalaSummary.strongest.join(' and ')}</strong> — their life themes come naturally and give reliable results.{' '}
+              <strong>{shadbalaSummary.weakest.join(' and ')}</strong> carry softer scores, meaning their results improve steadily through patience and conscious habits.
+              Among your 12 houses, <strong>House {shadbalaSummary.topHouse.house} ({BHAVA_METADATA[shadbalaSummary.topHouse.house].themes[0]})</strong> is your powerhouse ({shadbalaSummary.topHouse.totalRupas} Rupas), while{' '}
+              <strong>House {shadbalaSummary.softHouse.house} ({BHAVA_METADATA[shadbalaSummary.softHouse.house].themes[0]})</strong> rewards extra planning.
+            </p>
+            <p className="text-xs text-[var(--ink-muted)]">
+              <strong>Guide to Columns:</strong> Sthana = sign/house position strength · Dig = directional power · Kala = time-of-birth strength · Cheshta = motion/retrograde power · Naisargika = natural brightness · Drik = support from other planets’ aspects · Ishta/Kashta = auspicious vs testing delivery capacity.
+            </p>
+          </div>
+
           {/* Shadbala Table */}
           <div className="jyotish-card p-4 overflow-x-auto">
             <h3 className="font-serif-display text-xl font-bold mb-1">
-              Shadbala — Six-Fold Quantitative Planetary Strength (BPHS)
+              Shadbala — Six-Fold Planetary Strength
             </h3>
             <p className="text-xs text-[var(--ink-muted)] mb-3">
-              Values in Virupas (60 Virupas = 1 Rupa). Ratio ≥ 1.00 satisfies classical minimum strength.
+              A Ratio of 1.00× or higher means the planet meets or exceeds classical full strength.
             </p>
             <table className="w-full text-left border-collapse text-xs">
               <thead>
@@ -111,37 +156,45 @@ export const StrengthsVargasTab: React.FC<StrengthsVargasTabProps> = ({ chart, c
 
           {/* Bhava Bala + Vimshopaka Bala */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div className="jyotish-card p-4">
-              <h4 className="font-serif-display text-lg font-bold mb-2">
-                Bhava Bala (12-House Strength in Rupas)
+            <div className="jyotish-card p-4 space-y-2">
+              <h4 className="font-serif-display text-lg font-bold">
+                12-House Strength (Bhava Bala)
               </h4>
+              <p className="text-xs text-[var(--ink-muted)]">
+                Higher Rupas mean that area of life delivers steadier, more visible support.
+              </p>
               <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 text-xs">
                 {chart.bhavabala.map((b) => (
                   <div key={b.house} className="rounded-lg bg-[var(--bg-subtle)]/55 p-2.5">
-                    <div className="text-[var(--ink-muted)]">House {b.house}</div>
+                    <div className="text-[var(--ink-muted)]">
+                      H{b.house} · {BHAVA_METADATA[b.house].themes[0].split(' ')[0]}
+                    </div>
                     <div className="font-mono-tech text-base font-bold text-[var(--ink-primary)]">
                       {b.totalRupas}R
                     </div>
                     <div className="font-mono-tech text-[10px] text-[var(--ink-muted)]">
-                      {b.totalVirupas} Virupas
+                      {b.totalRupas >= 8 ? 'Strong' : b.totalRupas >= 6.5 ? 'Balanced' : 'Gentle'}
                     </div>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="jyotish-card p-4">
-              <h4 className="font-serif-display text-lg font-bold mb-2">
-                Vimshopaka Bala (Divisional Dignity Score / 20)
+            <div className="jyotish-card p-4 space-y-2">
+              <h4 className="font-serif-display text-lg font-bold">
+                Divisional Consistency (Vimshopaka Score / 20)
               </h4>
+              <p className="text-xs text-[var(--ink-muted)]">
+                Measures how well each planet holds its dignity across all 16 divisional charts (≥ 14/20 is very strong).
+              </p>
               <table className="w-full text-left text-xs font-mono-tech">
                 <thead>
                   <tr className="border-b border-[var(--border-hairline)] text-[var(--ink-muted)] font-sans">
                     <th className="py-1.5">Planet</th>
-                    <th className="py-1.5">Shadvarga</th>
-                    <th className="py-1.5">Saptavarga</th>
-                    <th className="py-1.5">Dashavarga</th>
-                    <th className="py-1.5">Shodashvarga</th>
+                    <th className="py-1.5">6-Chart</th>
+                    <th className="py-1.5">7-Chart</th>
+                    <th className="py-1.5">10-Chart</th>
+                    <th className="py-1.5">All 16</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-hairline)]">
@@ -166,18 +219,33 @@ export const StrengthsVargasTab: React.FC<StrengthsVargasTabProps> = ({ chart, c
 
       {section === 'ashtakavarga' && (
         <div className="space-y-5">
-          {/* Sarvashtakavarga Grid */}
+          {/* Plain-English Ashtakavarga Summary */}
+          <div className="jyotish-card p-4 border-l-4 border-l-[var(--accent-brass)] space-y-2">
+            <h3 className="font-serif-display text-xl font-bold">
+              What Your 337 Ashtakavarga Points Mean
+            </h3>
+            <p className="text-xs sm:text-sm text-[var(--ink-primary)] leading-relaxed">
+              Every birth chart has 337 total support points distributed across the 12 signs (average 28 per house).{' '}
+              {savHighlights.strong.length > 0
+                ? `Your strongest, best-supported zones are ${savHighlights.strong
+                    .map((h) => `House ${h.house} (${h.theme}, ${h.bindus} pts)`)
+                    .join(', ')} — when planets transit these signs, opportunities flow smoothly.`
+                : 'Your points are evenly balanced across the 12 houses.'}{' '}
+              {savHighlights.gentle.length > 0
+                ? `Houses with under 25 points (${savHighlights.gentle
+                    .map((h) => `H${h.house} ${h.theme}`)
+                    .join(', ')}) benefit from patient planning during major transits.`
+                : ''}
+            </p>
+          </div>
+
           <div className="jyotish-card p-4 overflow-x-auto">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div>
-                <h3 className="font-serif-display text-xl font-bold">
-                  Sarvashtakavarga (SAV) & Bhinna Ashtakavarga (Total = 337 Bindus)
-                </h3>
-                <p className="text-xs text-[var(--ink-muted)]">
-                  SAV ≥ 30 indicates a strongly fortified house; 25–29 is balanced; &lt; 25 requires careful transit timing.
-                </p>
-              </div>
-            </div>
+            <h3 className="font-serif-display text-xl font-bold mb-1">
+              Sarvashtakavarga (SAV) & Bhinna Ashtakavarga
+            </h3>
+            <p className="text-xs text-[var(--ink-muted)] mb-3">
+              Teal numbers (≥ 30 SAV or ≥ 5 BAV) indicate strong planetary support in that sign/house.
+            </p>
             <table className="w-full text-center border-collapse text-xs font-mono-tech">
               <thead>
                 <tr className="border-b border-[var(--border-strong)] text-[var(--ink-muted)]">
@@ -245,9 +313,14 @@ export const StrengthsVargasTab: React.FC<StrengthsVargasTabProps> = ({ chart, c
           {/* Bhinna Matrix + Shodhana */}
           <div className="jyotish-card p-4 overflow-x-auto space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="font-serif-display text-lg font-bold">
-                Bhinna Ashtakavarga Contributor Matrix & Shodhana Reduction ({selectedBAVPlanet})
-              </h4>
+              <div>
+                <h4 className="font-serif-display text-lg font-bold">
+                  Contributor Breakdown & Shodhana Reduction ({selectedBAVPlanet})
+                </h4>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  1 = supportive point contributed by that planet/Lagna. Trikona & Ekadhipatya Shodhana refine net strength after removing overlapping trine/dual-sign points.
+                </p>
+              </div>
               <div className="flex flex-wrap gap-1">
                 {SEVEN_PLANETS.map((p) => (
                   <button
@@ -307,28 +380,39 @@ export const StrengthsVargasTab: React.FC<StrengthsVargasTabProps> = ({ chart, c
       )}
 
       {section === 'vargas' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {VARGA_META.map((v) => (
-            <div key={v.id} className="jyotish-card p-3 space-y-2">
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="font-serif-display text-base font-bold text-[var(--ink-primary)]">
-                    {v.id} · {v.name}
+        <div className="space-y-4">
+          <div className="jyotish-card p-4 border-l-4 border-l-[var(--accent-indigo)] text-xs text-[var(--ink-secondary)]">
+            <strong>How to Read Shodashvarga (16 Charts):</strong> Each divisional chart zooms into one specific area of life — for example, <strong>D-9 (Navamsha)</strong> shows marriage & inner strength, <strong>D-10 (Dashamsha)</strong> shows career & authority, <strong>D-4</strong> shows property & home, and <strong>D-24</strong> shows education. Planets in strong dignity or rising signs in these sub-charts confirm lasting success in that area.
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {VARGA_META.map((v) => {
+              const vc = chart.vargas[v.id];
+              const ascSignName = SIGNS[vc.ascendantSignIndex].name;
+              const ascLord = SIGNS[vc.ascendantSignIndex].lord;
+              return (
+                <div key={v.id} className="jyotish-card p-3 space-y-2">
+                  <div>
+                    <div className="font-serif-display text-base font-bold text-[var(--ink-primary)]">
+                      {v.id} · {v.name}
+                    </div>
+                    <div className="text-[11px] text-[var(--ink-muted)]">
+                      {v.domain}
+                    </div>
                   </div>
-                  <div className="text-[11px] text-[var(--ink-muted)] truncate max-w-[210px]">
-                    {v.domain}
+                  <KundaliChartSVG
+                    chart={chart}
+                    varga={v.id}
+                    style={chartStyle === 'wheel' ? 'north' : chartStyle}
+                    title={v.id}
+                    compact
+                  />
+                  <div className="text-[11px] text-[var(--ink-secondary)] pt-1 border-t border-[var(--border-hairline)]">
+                    Rising: <strong>{ascSignName}</strong> (guided by {ascLord})
                   </div>
                 </div>
-              </div>
-              <KundaliChartSVG
-                chart={chart}
-                varga={v.id}
-                style={chartStyle === 'wheel' ? 'north' : chartStyle}
-                title={v.id}
-                compact
-              />
-            </div>
-          ))}
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

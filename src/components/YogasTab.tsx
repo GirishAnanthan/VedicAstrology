@@ -8,6 +8,15 @@ interface YogasTabProps {
 export const YogasTab: React.FC<YogasTabProps> = ({ chart }) => {
   const [filter, setFilter] = useState<'All' | 'Benefic' | 'Dosha' | 'Raja'>('All');
 
+  const summary = useMemo(() => {
+    const benefic = chart.yogas.filter((y) => y.polarity === 'Benefic').length;
+    const cancelled = chart.yogas.filter((y) => y.polarity === 'Cancelled').length;
+    const activeDosha = chart.yogas.filter(
+      (y) => y.polarity === 'Malefic' || y.polarity === 'Mixed'
+    ).length;
+    return { benefic, cancelled, activeDosha };
+  }, [chart.yogas]);
+
   const filtered = useMemo(() => {
     return chart.yogas.filter((y) => {
       if (filter === 'All') return true;
@@ -26,31 +35,44 @@ export const YogasTab: React.FC<YogasTabProps> = ({ chart }) => {
 
   return (
     <div className="space-y-5">
-      <div className="jyotish-card p-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
-            Classical Vedic Yogas & Dosha Bhanga Analysis ({chart.yogas.length} Detected)
-          </h3>
-          <p className="text-xs text-[var(--ink-muted)]">
-            Evaluated directly from Parashari planetary positions, Kendras, Trikonas, Shadbala, and cancellation rules
-          </p>
+      <div className="jyotish-card p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
+              Planetary Combinations & Dosha Check ({chart.yogas.length} Found)
+            </h3>
+            <p className="text-xs text-[var(--ink-muted)]">
+              Yogas are special planetary partnerships that amplify talent, success, or life lessons during their Dasha periods.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {(['All', 'Raja', 'Benefic', 'Dosha'] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setFilter(f)}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
+                  filter === f
+                    ? 'bg-[var(--accent-sindoor)] text-white'
+                    : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
+                }`}
+              >
+                {f === 'Raja' ? 'Success & Wealth Yogas' : f === 'Dosha' ? 'Challenges & Cancellations' : f}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {(['All', 'Raja', 'Benefic', 'Dosha'] as const).map((f) => (
-            <button
-              key={f}
-              type="button"
-              onClick={() => setFilter(f)}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
-                filter === f
-                  ? 'bg-[var(--accent-sindoor)] text-white'
-                  : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
-              }`}
-            >
-              {f === 'Raja' ? 'Raja / Dhana / Mahapurusha' : f}
-            </button>
-          ))}
+        <div className="rounded-lg bg-[var(--bg-chart)] border border-[var(--border-hairline)] p-3 text-xs text-[var(--ink-secondary)]">
+          <strong>Overall Balance:</strong> Your chart holds{' '}
+          <strong className="text-[var(--accent-peacock)]">{summary.benefic} supportive Yogas</strong>
+          {summary.cancelled > 0
+            ? `, ${summary.cancelled} technical challenge(s) that are naturally cancelled (Bhanga)`
+            : ''}
+          {summary.activeDosha > 0
+            ? `, and ${summary.activeDosha} mixed/challenging pattern(s) that turn into strengths with conscious habits`
+            : ', with no uncancelled major Doshas'}.
         </div>
       </div>
 
@@ -68,7 +90,7 @@ export const YogasTab: React.FC<YogasTabProps> = ({ chart }) => {
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${badgeStyle(y)}`}>
-                  {y.polarity}
+                  {y.polarity === 'Benefic' ? 'Supportive' : y.polarity === 'Cancelled' ? 'Cancelled' : y.polarity}
                 </span>
                 <span className="px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--ink-secondary)] text-[11px] font-mono-tech">
                   {y.strength}
@@ -77,14 +99,14 @@ export const YogasTab: React.FC<YogasTabProps> = ({ chart }) => {
             </div>
 
             <div className="text-xs font-mono-tech text-[var(--ink-muted)] bg-[var(--bg-subtle)]/45 rounded px-2.5 py-1.5">
-              {y.classicalRule}
+              Why it formed: {y.classicalRule}
             </div>
 
             <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{y.interpretation}</p>
 
             {y.cancellationNote && (
               <div className="text-xs rounded bg-[var(--badge-benefic-bg)]/60 text-[var(--badge-benefic-ink)] px-2.5 py-1.5">
-                <strong>Bhanga (Cancellation):</strong> {y.cancellationNote}
+                <strong>Why It Is Neutralized (Bhanga):</strong> {y.cancellationNote}
               </div>
             )}
           </div>

@@ -4,6 +4,7 @@ import { SIGNS } from '../engine/constants';
 import { formatDMS } from '../engine/ephemeris';
 import { computeKPAnalysis, getKPHorary249Longitude } from '../engine/kp';
 import { computeJaiminiAnalysis } from '../engine/jaimini';
+import { BHAVA_METADATA } from '../knowledge/interpretations';
 
 interface KPAndJaiminiTabProps {
   chart: KundaliChart;
@@ -21,6 +22,9 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
   const horaryMeta = useMemo(() => getKPHorary249Longitude(horaryNum), [horaryNum]);
   const jaimini = useMemo(() => computeJaiminiAnalysis(chart), [chart]);
 
+  const alPada = jaimini.arudhaPadas[0];
+  const ulPada = jaimini.arudhaPadas[11];
+
   return (
     <div className="space-y-5">
       {/* Sub-navigation */}
@@ -35,7 +39,7 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
                 : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
             }`}
           >
-            Krishnamurti Paddhati (KP System)
+            Krishnamurti Paddhati (KP Event Timing)
           </button>
           <button
             type="button"
@@ -46,7 +50,7 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
                 : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
             }`}
           >
-            Jaimini Sutras (Rashi Drishti, Argala & Karakamsha)
+            Jaimini Sutras (Arudha, Argala & Soul Purpose)
           </button>
         </div>
 
@@ -59,7 +63,7 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
                 onChange={(e) => setUseHorary(e.target.checked)}
                 className="accent-[var(--accent-sindoor)]"
               />
-              KP Horary (1–249)
+              KP Horary Seed (1–249)
             </label>
             {useHorary && (
               <div className="flex items-center gap-1.5">
@@ -91,7 +95,7 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
                 KP Ruling Planets (RP)
               </h3>
               <p className="text-xs text-[var(--ink-muted)]">
-                Divine timing filter used in KP to verify active Dashas and Horary fruition
+                In KP Astrology, an event happens when your Dasha planets match both the house’s Significators and these Ruling Planets of the moment.
               </p>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="rounded bg-[var(--bg-subtle)]/55 p-2">
@@ -112,7 +116,9 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
                 </div>
               </div>
               <div className="pt-1">
-                <div className="text-[11px] text-[var(--ink-muted)] mb-1">Active RP Chain:</div>
+                <div className="text-[11px] text-[var(--ink-muted)] mb-1">
+                  Key Ruling Planets to watch in upcoming Dashas:
+                </div>
                 <div className="flex flex-wrap gap-1.5">
                   {kp.rulingPlanets.uniqueStrongRPs.map((rp) => (
                     <span
@@ -127,9 +133,14 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
             </div>
 
             <div className="lg:col-span-8 jyotish-card p-4 space-y-3">
-              <h3 className="font-serif-display text-xl font-bold">
-                Cuspal Sub-Lord (CSL) Event Promise Matrix
-              </h3>
+              <div>
+                <h3 className="font-serif-display text-xl font-bold">
+                  KP Event Promise Summary (Cuspal Sub-Lords)
+                </h3>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  KP checks the “Sub-Lord” of each house cusp to judge whether a goal is naturally promised and which houses activate it.
+                </p>
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {kp.eventAssessments.map((ev) => (
                   <div
@@ -160,20 +171,23 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
           </div>
 
           {/* 12 Placidus KP Cusps */}
-          <div className="jyotish-card p-4 overflow-x-auto">
-            <h3 className="font-serif-display text-xl font-bold mb-2">
-              Placidus Bhava Cusps (KP Nirayana Cuspal Table)
-            </h3>
+          <div className="jyotish-card p-4 overflow-x-auto space-y-2">
+            <div>
+              <h3 className="font-serif-display text-xl font-bold">
+                Placidus House Cusps & Sub-Lords
+              </h3>
+              <p className="text-xs text-[var(--ink-muted)]">
+                Each house starting degree has a Sign Lord, Star Lord, and Sub-Lord (CSL). The Sub-Lord is the final judge of whether that area delivers smooth results.
+              </p>
+            </div>
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-[var(--border-strong)] text-[var(--ink-muted)]">
                   <th className="py-2 pr-3">Cusp</th>
-                  <th className="py-2 pr-3">Sign</th>
-                  <th className="py-2 pr-3">Degree</th>
-                  <th className="py-2 pr-3">Nakshatra</th>
-                  <th className="py-2 pr-3">Sign Lord</th>
+                  <th className="py-2 pr-3">Life Area</th>
+                  <th className="py-2 pr-3">Sign & Degree</th>
                   <th className="py-2 pr-3">Star Lord</th>
-                  <th className="py-2 pr-3">Sub-Lord (CSL)</th>
+                  <th className="py-2 pr-3">Sub-Lord (Judge)</th>
                   <th className="py-2">Sub-Sub</th>
                 </tr>
               </thead>
@@ -181,10 +195,12 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
                 {kp.cusps.map((c) => (
                   <tr key={c.house} className="hover:bg-[var(--bg-subtle)]/35">
                     <td className="py-2 pr-3 font-bold">Cusp {c.house}</td>
-                    <td className="py-2 pr-3 font-sans">{c.signName}</td>
-                    <td className="py-2 pr-3">{formatDMS(c.degreeInSign)}</td>
-                    <td className="py-2 pr-3 font-sans">{c.nakshatraName}</td>
-                    <td className="py-2 pr-3 font-sans">{c.signLord}</td>
+                    <td className="py-2 pr-3 font-sans text-[var(--ink-secondary)]">
+                      {BHAVA_METADATA[c.house].themes[0]}
+                    </td>
+                    <td className="py-2 pr-3 font-sans">
+                      {c.signName} <span className="font-mono-tech text-[var(--ink-muted)]">{formatDMS(c.degreeInSign, false)}</span>
+                    </td>
                     <td className="py-2 pr-3 font-sans">{c.starLord}</td>
                     <td className="py-2 pr-3 font-sans font-bold text-[var(--accent-sindoor)]">
                       {c.subLord}
@@ -198,19 +214,24 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
 
           {/* 4-Step ABCD Significators */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div className="jyotish-card p-4 overflow-x-auto">
-              <h4 className="font-serif-display text-lg font-bold mb-2">
-                Planet Significators (4-Step ABCD Hierarchy)
-              </h4>
+            <div className="jyotish-card p-4 overflow-x-auto space-y-2">
+              <div>
+                <h4 className="font-serif-display text-lg font-bold">
+                  Planet Significators (4-Step Priority A → D)
+                </h4>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  Level A is strongest (planet in the star of an occupant), followed by B (occupant itself), C (star of house lord), and D (house lord).
+                </p>
+              </div>
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-[var(--border-hairline)] text-[var(--ink-muted)]">
                     <th className="py-1.5 pr-2">Planet</th>
                     <th className="py-1.5 pr-2">Star / Sub</th>
-                    <th className="py-1.5 pr-2">A (Star Occ)</th>
-                    <th className="py-1.5 pr-2">B (Occ)</th>
-                    <th className="py-1.5 pr-2">C (Star Own)</th>
-                    <th className="py-1.5">D (Own)</th>
+                    <th className="py-1.5 pr-2">A (Strongest)</th>
+                    <th className="py-1.5 pr-2">B</th>
+                    <th className="py-1.5 pr-2">C</th>
+                    <th className="py-1.5">D</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-hairline)] font-mono-tech">
@@ -232,22 +253,29 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
               </table>
             </div>
 
-            <div className="jyotish-card p-4 overflow-x-auto">
-              <h4 className="font-serif-display text-lg font-bold mb-2">
-                House Significators (Strongest → Supporting)
-              </h4>
+            <div className="jyotish-card p-4 overflow-x-auto space-y-2">
+              <div>
+                <h4 className="font-serif-display text-lg font-bold">
+                  House Significators (Which Planets Deliver Each Area)
+                </h4>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  When you run the Dasha of any planet listed for a house, that area of life activates cleanly.
+                </p>
+              </div>
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-[var(--border-hairline)] text-[var(--ink-muted)]">
                     <th className="py-1.5 pr-2">House</th>
                     <th className="py-1.5 pr-2">CSL</th>
-                    <th className="py-1.5">Significator Planets (A → D)</th>
+                    <th className="py-1.5">Planets Activating This House</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-hairline)]">
                   {kp.houseSignificators.map((hs) => (
                     <tr key={hs.house}>
-                      <td className="py-2 pr-2 font-mono-tech font-semibold">H{hs.house}</td>
+                      <td className="py-2 pr-2 font-mono-tech font-semibold">
+                        H{hs.house} ({BHAVA_METADATA[hs.house].themes[0].split(' ')[0]})
+                      </td>
                       <td className="py-2 pr-2 font-semibold text-[var(--accent-sindoor)]">
                         {hs.cuspSubLord}
                       </td>
@@ -269,12 +297,14 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="jyotish-card p-4 space-y-2 border-l-4 border-l-[var(--accent-brass)]">
               <h3 className="font-serif-display text-xl font-bold">
-                Karakamsha & Ishta Devata (Jaimini Upadesa Sutras)
+                Soul Guide & Spiritual Support (Karakamsha)
               </h3>
+              <p className="text-xs text-[var(--ink-muted)]">
+                Jaimini identifies your highest-degree planet as your Soul Driver (Atmakaraka) and looks at its position in your inner Navamsha chart to show your deepest spiritual alignment.
+              </p>
               <p className="text-xs text-[var(--ink-secondary)]">
-                <strong>Atmakaraka (AK):</strong> {chart.jaiminiKarakas[0].planet} ·{' '}
-                <strong>Karakamsha (D-9):</strong> {jaimini.ishtaDevata.karakamshaSign} ·{' '}
-                <strong>12th from AK:</strong> {jaimini.ishtaDevata.twelfthFromKarakamsha}
+                <strong>Soul Driver:</strong> {chart.jaiminiKarakas[0].planet} ·{' '}
+                <strong>Karakamsha Sign:</strong> {jaimini.ishtaDevata.karakamshaSign}
               </p>
               <p className="text-xs text-[var(--ink-primary)] font-medium">
                 {jaimini.ishtaDevata.devataGuidance}
@@ -283,7 +313,10 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
             </div>
 
             <div className="jyotish-card p-4 space-y-2">
-              <h3 className="font-serif-display text-xl font-bold">Karakamsha Sutras</h3>
+              <h3 className="font-serif-display text-xl font-bold">What Your Karakamsha Reveals</h3>
+              <p className="text-xs text-[var(--ink-muted)]">
+                Key real-world talents and spiritual inclinations linked to your soul sign:
+              </p>
               <ul className="space-y-1.5 text-xs text-[var(--ink-secondary)] list-disc pl-4">
                 {jaimini.karakamshaSutras.map((s, i) => (
                   <li key={i}>{s}</li>
@@ -293,10 +326,15 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
           </div>
 
           {/* 12 Arudha Padas */}
-          <div className="jyotish-card p-4">
-            <h3 className="font-serif-display text-xl font-bold mb-3">
-              Dwadasa Arudha Padas (AL / A1 to UL / A12)
-            </h3>
+          <div className="jyotish-card p-4 space-y-3">
+            <div>
+              <h3 className="font-serif-display text-xl font-bold">
+                12 Arudha Padas (How Others Experience Your Life)
+              </h3>
+              <p className="text-xs text-[var(--ink-muted)]">
+                Your <strong>Arudha Lagna ({alPada.signName}, H{alPada.houseFromLagna})</strong> reflects your public image and reputation, while <strong>Upapada Lagna ({ulPada.signName}, H{ulPada.houseFromLagna})</strong> reflects marriage and committed family life.
+              </p>
+            </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 text-xs">
               {jaimini.arudhaPadas.map((ap) => (
                 <div key={ap.code} className="rounded-lg bg-[var(--bg-subtle)]/55 p-2.5 space-y-0.5">
@@ -307,7 +345,7 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
                     </span>
                   </div>
                   <div className="font-medium text-[var(--ink-primary)]">{ap.signName} ({ap.signSanskrit})</div>
-                  <div className="text-[11px] text-[var(--ink-muted)] truncate">{ap.name}</div>
+                  <div className="text-[11px] text-[var(--ink-muted)]">{ap.name}</div>
                   {ap.occupants.length > 0 && (
                     <div className="text-[11px] font-mono-tech text-[var(--accent-peacock)]">
                       Planets: {ap.occupants.join(', ')}
@@ -321,9 +359,14 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
           {/* Argala & Rashi Drishti */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <div className="jyotish-card p-4 space-y-3">
-              <h4 className="font-serif-display text-lg font-bold">
-                Argala & Virodhargala (Intervention & Obstruction)
-              </h4>
+              <div>
+                <h4 className="font-serif-display text-lg font-bold">
+                  Support vs Friction (Argala & Obstructions)
+                </h4>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  Shows which planets actively push or assist key life pillars versus which create healthy checks and balances.
+                </p>
+              </div>
               <div className="space-y-2.5">
                 {jaimini.argalas.map((arg) => (
                   <div
@@ -341,15 +384,15 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
                               : 'bg-[var(--bg-subtle)] text-[var(--ink-muted)]'
                         }`}
                       >
-                        {arg.netStatus}
+                        {arg.netStatus === 'Unobstructed Argala' ? 'Clear Support' : arg.netStatus}
                       </span>
                     </div>
                     <div className="text-[var(--ink-secondary)]">
-                      <strong>Supports:</strong>{' '}
+                      <strong>Supporting Planets:</strong>{' '}
                       {arg.primarySupport.map((s) => `H${s.fromHouse} (${s.planets.join(', ')})`).join('; ') || 'None'}
                     </div>
                     <div className="text-[var(--ink-muted)]">
-                      <strong>Obstructions:</strong>{' '}
+                      <strong>Balancing Checks:</strong>{' '}
                       {arg.obstructions.map((o) => `H${o.fromHouse} (${o.planets.join(', ')})`).join('; ') || 'None'}
                     </div>
                   </div>
@@ -357,16 +400,21 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
               </div>
             </div>
 
-            <div className="jyotish-card p-4 overflow-x-auto">
-              <h4 className="font-serif-display text-lg font-bold mb-2">
-                Jaimini Rashi Drishti (Sign-to-Sign Aspects)
-              </h4>
+            <div className="jyotish-card p-4 overflow-x-auto space-y-2">
+              <div>
+                <h4 className="font-serif-display text-lg font-bold">
+                  Sign Aspects (Jaimini Rashi Drishti)
+                </h4>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  Unlike Parashari planet-to-planet aspects, Jaimini reads whole signs influencing each other continuously across your life.
+                </p>
+              </div>
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-[var(--border-hairline)] text-[var(--ink-muted)]">
                     <th className="py-1.5 pr-2">Sign</th>
-                    <th className="py-1.5 pr-2">Aspects Signs</th>
-                    <th className="py-1.5">Planets Casting Rashi Drishti</th>
+                    <th className="py-1.5 pr-2">Connects With</th>
+                    <th className="py-1.5">Planets Influencing This Sign</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-hairline)]">

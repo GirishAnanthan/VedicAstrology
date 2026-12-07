@@ -23,6 +23,18 @@ interface ToolsAndReportsTabProps {
   onApplyRectifiedTime?: (newTime: string) => void;
 }
 
+const LO_SHU_MEANINGS: Record<number, { title: string; meaning: string; tip: string }> = {
+  1: { title: 'Communication & Career', meaning: 'Governs self-expression, ambition, and career start.', tip: 'Practice clear speaking and keep a water bottle/fountain in the North.' },
+  2: { title: 'Intuition & Relationships', meaning: 'Governs emotional sensitivity, marriage, and cooperation.', tip: 'Nurture calm bonds and keep Earth/warm tones in the South-West.' },
+  3: { title: 'Wisdom, Family & Growth', meaning: 'Governs learning, creativity, family harmony, and planning.', tip: 'Keep reading, stay organized, and spend time near greenery.' },
+  4: { title: 'Discipline & Practical Wealth', meaning: 'Governs order, patience, steady assets, and detail.', tip: 'Keep workspaces uncluttered and track finances systematically.' },
+  5: { title: 'Balance, Willpower & Center', meaning: 'Governs adaptability, freedom, emotional balance, and health.', tip: 'Spend time outdoors and balance work with playful movement.' },
+  6: { title: 'Home, Luxury & Helpers', meaning: 'Governs family responsibility, helpful mentors, and comfort.', tip: 'Show gratitude to mentors and keep home welcoming.' },
+  7: { title: 'Spirituality, Research & Joy', meaning: 'Governs reflection, analytical depth, and resilience.', tip: 'Take quiet breaks for meditation and trust steady intuition.' },
+  8: { title: 'Effort, Justice & Longevity', meaning: 'Governs endurance, organization, and earned authority.', tip: 'Stay patient with long-term goals and honor commitments.' },
+  9: { title: 'Idealism, Fame & Service', meaning: 'Governs compassion, courage, energy, and humanitarian vision.', tip: 'Channel passion into purposeful work and generous service.' },
+};
+
 export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
   chart,
   savedProfiles,
@@ -34,12 +46,12 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
   const [section, setSection] = useState<'vault' | 'numerology' | 'lalkitab' | 'btr'>('vault');
   const [alertStatus, setAlertStatus] = useState<string | null>(null);
   const [vaultStatus, setVaultStatus] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [ev1Date, setEv1Date] = useState('2018-06-15');
   const [ev1Cat, setEv1Cat] = useState<'career' | 'marriage' | 'relocation' | 'education'>('career');
   const [ev2Date, setEv2Date] = useState('');
   const [ev2Cat, setEv2Cat] = useState<'career' | 'marriage' | 'relocation' | 'education'>('marriage');
   const [btrResults, setBtrResults] = useState<BTRCandidate[] | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const numerology = useMemo(
     () => computeVedicNumerology(chart.input.name, chart.input.date),
@@ -54,6 +66,12 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
     if (events.length === 0) return;
     setBtrResults(rectifyBirthTime(chart.input, events));
   };
+
+  // Lo Shu Planes check
+  const hasCount = (n: number) => (numerology.loShuCounts[n] || 0) > 0;
+  const mentalPlane = [4, 9, 2].filter(hasCount).length;
+  const emotionalPlane = [3, 5, 7].filter(hasCount).length;
+  const practicalPlane = [8, 1, 6].filter(hasCount).length;
 
   return (
     <div className="space-y-5">
@@ -102,7 +120,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
                   Family Kundali Vault (Cross-Device Backup)
                 </h3>
                 <p className="text-xs text-[var(--ink-muted)]">
-                  Export or import your saved family & client charts as JSON to back up or move across devices.
+                  Your saved charts stay private in your browser. Use Export Vault to download a backup file, or Import Vault on another phone/laptop to restore all charts in one click.
                 </p>
               </div>
               <div className="flex gap-2">
@@ -151,7 +169,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
 
             {savedProfiles.length === 0 ? (
               <p className="text-xs text-[var(--ink-muted)] py-4">
-                No custom family charts saved yet. Click “+ New Chart” in the header to add yourself or family members.
+                No custom family charts saved yet. Click “New Chart” at the top to save yourself, family members, or friends.
               </p>
             ) : (
               <div className="space-y-2">
@@ -189,10 +207,10 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
           <div className="lg:col-span-5 jyotish-card p-5 space-y-3">
             <h3 className="font-serif-display text-xl font-bold flex items-center gap-2">
               <Bell className="w-4 h-4 text-[var(--accent-brass)]" />
-              Daily Alignment & PWA Alerts
+              Daily Alignment & Offline App Alerts
             </h3>
             <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-              Send a live browser notification with today’s alignment score, Tara Bala, Abhijit power window, and current life chapter — and install Jyotish Siddhanta as an offline app from your browser’s “Install App” menu.
+              Click below to send a browser notification with {chart.input.name}’s daily energy score, birth star cycle, midday power window, and active life chapter. You can also install this app to your home screen/desktop from your browser menu for offline access.
             </p>
             <button
               type="button"
@@ -214,61 +232,120 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
       )}
 
       {section === 'numerology' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7 jyotish-card p-5 space-y-4">
-            <h3 className="font-serif-display text-2xl font-bold">
-              Anka Jyotish — Vedic & Chaldean Numerology
-            </h3>
-            <p className="text-sm text-[var(--ink-primary)] leading-relaxed">
-              {numerology.harmonySummary}
-            </p>
-            <div className="grid grid-cols-3 gap-3 text-xs">
-              <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3">
-                <div className="text-[var(--ink-muted)]">Mulank (Birth No.)</div>
-                <div className="font-mono-tech text-2xl font-bold text-[var(--accent-sindoor)]">
-                  {numerology.mulank}
-                </div>
-                <div className="font-semibold">{numerology.mulankPlanet}</div>
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className="lg:col-span-7 jyotish-card p-5 space-y-4">
+              <div>
+                <h3 className="font-serif-display text-2xl font-bold">
+                  Vedic & Chaldean Numerology (Anka Jyotish)
+                </h3>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  Numbers reveal the daily personality you show (Mulank), your lifelong destiny path (Bhagyank), and the vibration carried by your name.
+                </p>
               </div>
-              <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3">
-                <div className="text-[var(--ink-muted)]">Bhagyank (Destiny No.)</div>
-                <div className="font-mono-tech text-2xl font-bold text-[var(--accent-peacock)]">
-                  {numerology.bhagyank}
+              <p className="text-sm text-[var(--ink-primary)] leading-relaxed">
+                {numerology.harmonySummary}
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3 space-y-1">
+                  <div className="text-[var(--ink-muted)]">Mulank (Day Number)</div>
+                  <div className="font-mono-tech text-2xl font-bold text-[var(--accent-sindoor)]">
+                    {numerology.mulank} · {numerology.mulankPlanet}
+                  </div>
+                  <div className="text-[11px] text-[var(--ink-secondary)]">
+                    {LO_SHU_MEANINGS[numerology.mulank].meaning}
+                  </div>
                 </div>
-                <div className="font-semibold">{numerology.bhagyankPlanet}</div>
+                <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3 space-y-1">
+                  <div className="text-[var(--ink-muted)]">Bhagyank (Destiny No.)</div>
+                  <div className="font-mono-tech text-2xl font-bold text-[var(--accent-peacock)]">
+                    {numerology.bhagyank} · {numerology.bhagyankPlanet}
+                  </div>
+                  <div className="text-[11px] text-[var(--ink-secondary)]">
+                    {LO_SHU_MEANINGS[numerology.bhagyank].meaning}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3 space-y-1">
+                  <div className="text-[var(--ink-muted)]">Name Vibration</div>
+                  <div className="font-mono-tech text-2xl font-bold text-[var(--accent-brass)]">
+                    {numerology.nameNumber} · {numerology.namePlanet}
+                  </div>
+                  <div className="text-[11px] text-[var(--ink-secondary)]">
+                    {LO_SHU_MEANINGS[numerology.nameNumber].meaning}
+                  </div>
+                </div>
               </div>
-              <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3">
-                <div className="text-[var(--ink-muted)]">Chaldean Name No.</div>
-                <div className="font-mono-tech text-2xl font-bold text-[var(--accent-brass)]">
-                  {numerology.nameNumber}
-                </div>
-                <div className="font-semibold">{numerology.namePlanet}</div>
+            </div>
+
+            <div className="lg:col-span-5 jyotish-card p-5 space-y-3">
+              <div>
+                <h4 className="font-serif-display text-xl font-bold">Lo Shu Birth Grid</h4>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  Top row = Mind/Thinking ({mentalPlane}/3) · Middle row = Heart/Intuition ({emotionalPlane}/3) · Bottom row = Action/Practical ({practicalPlane}/3).
+                </p>
+              </div>
+              <div className="grid grid-cols-3 gap-2 max-w-[270px] mx-auto text-center">
+                {[
+                  [4, 9, 2],
+                  [3, 5, 7],
+                  [8, 1, 6],
+                ].flat().map((digit) => {
+                  const count = numerology.loShuCounts[digit] || 0;
+                  return (
+                    <div
+                      key={digit}
+                      className={`rounded-lg border p-2.5 ${
+                        count > 0
+                          ? 'border-[var(--accent-brass)] bg-[var(--bg-chart)]'
+                          : 'border-[var(--border-hairline)] opacity-50'
+                      }`}
+                    >
+                      <div className="font-mono-tech text-lg font-bold text-[var(--ink-primary)]">
+                        {count > 0 ? String(digit).repeat(count) : '—'}
+                      </div>
+                      <div className="text-[10px] text-[var(--ink-muted)]">
+                        #{digit} {LO_SHU_MEANINGS[digit].title.split(' ')[0]}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
 
-          <div className="lg:col-span-5 jyotish-card p-5 space-y-3">
-            <h4 className="font-serif-display text-xl font-bold">Lo Shu Numerology Grid</h4>
-            <div className="grid grid-cols-3 gap-2 max-w-[260px] mx-auto text-center">
-              {[
-                [4, 9, 2],
-                [3, 5, 7],
-                [8, 1, 6],
-              ].flat().map((digit) => {
-                const count = numerology.loShuCounts[digit] || 0;
+          {/* Present vs Missing Lo Shu Numbers Plain-English Guide */}
+          <div className="jyotish-card p-5 space-y-3">
+            <h4 className="font-serif-display text-lg font-bold">
+              What Your Present, Repeated & Missing Numbers Mean
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              {([1, 2, 3, 4, 5, 6, 7, 8, 9] as const).map((n) => {
+                const cnt = numerology.loShuCounts[n] || 0;
+                const info = LO_SHU_MEANINGS[n];
                 return (
-                  <div
-                    key={digit}
-                    className={`rounded-lg border p-3 ${
-                      count > 0
-                        ? 'border-[var(--accent-brass)] bg-[var(--bg-chart)]'
-                        : 'border-[var(--border-hairline)] opacity-45'
-                    }`}
-                  >
-                    <div className="font-mono-tech text-lg font-bold text-[var(--ink-primary)]">
-                      {count > 0 ? String(digit).repeat(count) : '—'}
+                  <div key={n} className="rounded-lg border border-[var(--border-hairline)] p-3 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-[var(--ink-primary)]">
+                        #{n} — {info.title}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                          cnt >= 2
+                            ? 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
+                            : cnt === 1
+                              ? 'bg-[var(--bg-subtle)] text-[var(--ink-primary)]'
+                              : 'bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]'
+                        }`}
+                      >
+                        {cnt >= 2 ? `Strong (${cnt}×)` : cnt === 1 ? 'Present' : 'Missing (Develop)'}
+                      </span>
                     </div>
-                    <div className="text-[10px] text-[var(--ink-muted)]">Slot {digit}</div>
+                    <p className="text-[var(--ink-secondary)]">{info.meaning}</p>
+                    {cnt === 0 && (
+                      <p className="text-[11px] text-[var(--ink-muted)]">
+                        <strong>How to balance:</strong> {info.tip}
+                      </p>
+                    )}
                   </div>
                 );
               })}
@@ -280,9 +357,14 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
       {section === 'lalkitab' && (
         <div className="space-y-5">
           <div className="jyotish-card p-5 space-y-3">
-            <h3 className="font-serif-display text-2xl font-bold">
-              Lal Kitab — Pakka Ghar & Karmic Debts (Rins)
-            </h3>
+            <div>
+              <h3 className="font-serif-display text-2xl font-bold">
+                Lal Kitab — Permanent Homes & Karmic Debts (Rins)
+              </h3>
+              <p className="text-xs text-[var(--ink-muted)]">
+                Lal Kitab focuses on practical, everyday actions to resolve recurring family or financial patterns (“Rins” or karmic debts) and awaken quiet planetary energies.
+              </p>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
               {lalKitab.rins.map((r) => (
                 <div
@@ -303,7 +385,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
                   </div>
                   <p className="text-[var(--ink-secondary)]">{r.reason}</p>
                   <p className="text-[var(--ink-muted)]">
-                    <strong>Practical Upaya:</strong> {r.remedy}
+                    <strong>Practical Action:</strong> {r.remedy}
                   </p>
                 </div>
               ))}
@@ -312,7 +394,10 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="jyotish-card p-4 space-y-2 text-xs">
-              <h4 className="font-serif-display text-lg font-bold">Pakka Ghar Strongholds</h4>
+              <h4 className="font-serif-display text-lg font-bold">Planets in Their Natural Home (Pakka Ghar)</h4>
+              <p className="text-[var(--ink-muted)]">
+                In Lal Kitab, when a planet sits in its permanent home house, it delivers reliable lifelong protection in that theme.
+              </p>
               {lalKitab.pakkaGharMatches.length > 0 ? (
                 lalKitab.pakkaGharMatches.map((m) => (
                   <p key={m.planet} className="text-[var(--ink-secondary)]">
@@ -320,12 +405,12 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
                   </p>
                 ))
               ) : (
-                <p className="text-[var(--ink-muted)]">No planets sit in their own Pakka Ghar.</p>
+                <p className="text-[var(--ink-muted)]">No planets sit in their own Pakka Ghar — your planets act through dynamic partnerships across houses.</p>
               )}
             </div>
 
             <div className="jyotish-card p-4 space-y-2 text-xs">
-              <h4 className="font-serif-display text-lg font-bold">Daily Lal Kitab Practices</h4>
+              <h4 className="font-serif-display text-lg font-bold">Simple Daily Lal Kitab Remedies</h4>
               {lalKitab.remedies.map((rem, i) => (
                 <p key={i} className="text-[var(--ink-secondary)]">
                   • {rem}
@@ -344,7 +429,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
               Birth Time Rectification (BTR Assistant)
             </h3>
             <p className="text-xs text-[var(--ink-muted)]">
-              Enter 1 or 2 major dated life milestones to scan ±24 minutes around {chart.input.time} using Dasha timing and KP Sub-Lords.
+              Not sure whether your birth time was off by 5–20 minutes? Enter 1 or 2 real dates when major events happened (such as a job change, marriage, degree, or move). The tool tests every 4-minute step around {chart.input.time} and ranks the times whose Dasha & KP Sub-Lords best match your real life events.
             </p>
           </div>
 
@@ -405,7 +490,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
           {btrResults && (
             <div className="space-y-2 pt-2">
               <h4 className="text-xs font-semibold text-[var(--ink-secondary)]">
-                Top Rectified Candidate Times:
+                Top Candidate Birth Times (Higher Score = Stronger Match to Your Events):
               </h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
                 {btrResults.map((c) => (
@@ -421,7 +506,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
                         </span>
                       </div>
                       <div>
-                        Lagna: <strong>{c.lagnaSign}</strong> · Navamsha: <strong>{c.navamshaSign}</strong>
+                        Rising Sign: <strong>{c.lagnaSign}</strong> · Inner D-9 Sign: <strong>{c.navamshaSign}</strong>
                       </div>
                       <div className="text-[11px] text-[var(--ink-muted)]">{c.reasons.join(' · ')}</div>
                     </div>
@@ -435,7 +520,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
                           onClick={() => onApplyRectifiedTime(c.rectifiedTime)}
                           className="px-2 py-1 rounded bg-[var(--bg-subtle)] text-[11px] font-medium hover:bg-[var(--border-hairline)] cursor-pointer"
                         >
-                          Apply
+                          Use This Time
                         </button>
                       )}
                     </div>

@@ -49,6 +49,7 @@ export const KundaliMilanTab: React.FC<KundaliMilanTabProps> = ({
               {milan.totalPoints} <span className="text-base text-[var(--ink-muted)]">/ 36</span>
             </div>
             <div className="text-xs font-semibold text-[var(--accent-peacock)]">{milan.verdict}</div>
+            <div className="text-[11px] text-[var(--ink-muted)]">18+ is considered workable · 25+ is strong</div>
           </div>
         </div>
 

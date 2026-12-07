@@ -6,6 +6,7 @@ import { computeBCPAge, computeNadiAnalysis } from '../engine/nadi';
 import { computeAshtamangalaPrashna, drawAshtamangalaKavadi } from '../engine/prashna';
 import { createRightNowPrashna } from '../data/sampleCharts';
 import { formatDMS } from '../engine/ephemeris';
+import { BHAVA_METADATA } from '../knowledge/interpretations';
 
 interface NadiAndPrashnaTabProps {
   chart: KundaliChart;
@@ -14,7 +15,6 @@ interface NadiAndPrashnaTabProps {
 export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) => {
   const [section, setSection] = useState<'nadi' | 'prashna'>('nadi');
 
-  // Nadi state
   const defaultAge = useMemo(() => {
     const birthYear = Number(chart.input.date.split('-')[0]) || 2000;
     return Math.max(1, Math.min(96, new Date().getFullYear() - birthYear + 1));
@@ -24,9 +24,8 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
   const nadi = useMemo(() => computeNadiAnalysis(chart, selectedAge), [chart, selectedAge]);
   const activeBCP = useMemo(() => computeBCPAge(chart, selectedAge), [chart, selectedAge]);
 
-  // Keraleeya Ashtamangala Prashna state
   const [kavadi, setKavadi] = useState<[number, number, number]>([3, 8, 4]);
-  const [goldCoinHouse, setGoldCoinHouse] = useState<number>(0); // 0 = auto from Kavadi sum
+  const [goldCoinHouse, setGoldCoinHouse] = useState<number>(0);
   const [prashnaInput, setPrashnaInput] = useState<BirthInput>(() =>
     createRightNowPrashna(
       chart.input.latitude,
@@ -60,7 +59,7 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
                 : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
             }`}
           >
-            Nadi Astrology (Bhrigu Nandi Nadi · BCP · 150 Nadi Amsa)
+            Nadi Astrology (Life Flow & Yearly Age Wheel)
           </button>
           <button
             type="button"
@@ -71,7 +70,7 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
                 : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
             }`}
           >
-            Keraleeya & Ashtamangala Prashna (Kavadi · Sphutas · Devaprasna)
+            Keraleeya Ashtamangala Prashna (Kavadi Oracle)
           </button>
         </div>
       </div>
@@ -82,27 +81,32 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <div className="lg:col-span-7 jyotish-card p-4 space-y-3">
               <h3 className="font-serif-display text-xl font-bold">
-                Bhrigu Nandi Nadi (BNN) — Jeeva & Karma Sequences
+                Bhrigu Nandi Nadi — How Your Life & Career Unfold Over Time
               </h3>
               <p className="text-xs text-[var(--ink-muted)]">
-                BNN reads planets by directional trines (1-5-9) and ascending degree sequence rather than house cusps alone.
+                Nadi astrology tracks your <strong>Jeeva (Jupiter — personal growth & wisdom)</strong> and <strong>Karma (Saturn — work & duty)</strong> along trines and degree order: lower-degree planets describe earlier influences, while higher-degree planets describe what you grow into.
               </p>
               <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3 text-xs space-y-1.5">
                 <div>
-                  <strong className="text-[var(--accent-brass)]">Jeeva (Jupiter) Chain: </strong>
+                  <strong className="text-[var(--accent-brass)]">Life Growth (Jupiter) Path: </strong>
                   {nadi.jeevaSequence}
                 </div>
                 <div>
-                  <strong className="text-[var(--accent-indigo)]">Karma (Saturn) Chain: </strong>
+                  <strong className="text-[var(--accent-indigo)]">Career & Duty (Saturn) Path: </strong>
                   {nadi.karmaSequence}
                 </div>
               </div>
             </div>
 
             <div className="lg:col-span-5 jyotish-card p-4 space-y-2.5">
-              <h3 className="font-serif-display text-xl font-bold">
-                Chandra Kala / Deva Keralam (150 Nadi Amsa)
-              </h3>
+              <div>
+                <h3 className="font-serif-display text-xl font-bold">
+                  Fine-Degree Signature (150 Nadi Amsa)
+                </h3>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  Divides each sign into 150 micro-slices (12 arcminutes each) to identify the exact temperamental flavor of your rising degree, Moon, and Sun.
+                </p>
+              </div>
               <div className="space-y-2 text-xs">
                 {nadi.nadiAmsas.map((na) => (
                   <div
@@ -144,7 +148,7 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
                     </div>
                   ))}
                   {tg.planetsOrderedByDegree.length === 0 && (
-                    <div className="text-xs text-[var(--ink-muted)] italic">Empty trine</div>
+                    <div className="text-xs text-[var(--ink-muted)] italic">No planets in this group</div>
                   )}
                 </div>
                 <p className="text-[11px] text-[var(--ink-secondary)] leading-relaxed">{tg.synthesis}</p>
@@ -157,10 +161,10 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-serif-display text-xl font-bold">
-                  Bhrigu Chakra Paddhati (BCP) — Year-by-Year House Activation
+                  Yearly Age Activation Wheel (Bhrigu Chakra Paddhati)
                 </h3>
                 <p className="text-xs text-[var(--ink-muted)]">
-                  Each year of life activates the next house sequentially (Age 1 = H1, Age 2 = H2 ... Age 13 = H1).
+                  Every birthday shifts your yearly spotlight to the next house in a 12-year spiral (Age 1 = House 1, Age 2 = House 2, etc.). Pick any age to see what theme dominates that year.
                 </p>
               </div>
               <div className="flex items-center gap-2 text-xs">
@@ -179,16 +183,16 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
             <div className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-chart)] p-4 text-xs space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-serif-display text-lg font-bold text-[var(--accent-sindoor)]">
-                  Age {activeBCP.age} → House {activeBCP.house} ({activeBCP.signName})
+                  Age {activeBCP.age} → House {activeBCP.house}: {BHAVA_METADATA[activeBCP.house].name} ({activeBCP.signName})
                 </span>
                 <span className="font-mono-tech text-[11px] px-2 py-0.5 rounded bg-[var(--bg-subtle)]">
-                  Lord: {activeBCP.lord} in H{activeBCP.lordHouse} · SAV: {activeBCP.savBindus}
+                  Guided by {activeBCP.lord} (in H{activeBCP.lordHouse})
                 </span>
               </div>
               <p className="text-sm text-[var(--ink-primary)]">{activeBCP.theme}</p>
               <div className="text-[var(--ink-secondary)]">
-                <strong>Natal Occupants:</strong> {activeBCP.occupants.join(', ') || 'None'} ·{' '}
-                <strong>Aspects:</strong> {activeBCP.aspectingPlanets.join(', ') || 'None'}
+                <strong>Planets directly in this year’s house:</strong> {activeBCP.occupants.join(', ') || 'None'} ·{' '}
+                <strong>Influencing planets:</strong> {activeBCP.aspectingPlanets.join(', ') || 'None'}
               </div>
             </div>
 
@@ -206,7 +210,7 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
                 >
                   <div className="font-mono-tech font-bold">Age {b.age}</div>
                   <div className="text-[11px] text-[var(--ink-muted)]">
-                    H{b.house} · {b.signName.slice(0, 3)}
+                    H{b.house} · {BHAVA_METADATA[b.house].themes[0].split(' ')[0]}
                   </div>
                 </button>
               ))}
@@ -215,9 +219,14 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
 
           {/* BNN Pairwise Yogas */}
           <div className="jyotish-card p-4 space-y-3">
-            <h4 className="font-serif-display text-lg font-bold">
-              Detected Bhrigu Nandi Nadi Planetary Combinations
-            </h4>
+            <div>
+              <h4 className="font-serif-display text-lg font-bold">
+                Planetary Partnerships in Your Nadi Chart
+              </h4>
+              <p className="text-xs text-[var(--ink-muted)]">
+                Shows how pairs of planets sitting in the same trine, adjacent sign, or opposite sign combine their real-world effects.
+              </p>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {nadi.bnnLinks.map((lnk, idx) => (
                 <div
@@ -248,10 +257,10 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
-                  Keraleeya Ashtamangala Prashna (Prashna Marga)
+                  Keraleeya Ashtamangala Prashna (Cowrie Shell Oracle)
                 </h3>
                 <p className="text-xs text-[var(--ink-muted)]">
-                  Traditional Kerala 108-Kavadi (Cowrie Shell) horary method with Trisputa, Mooka Prashna & Devaprasna
+                  Traditional Kerala horary method: hold a specific question in mind, draw 108 cowries into 3 stacks (Past · Present · Future), and combine the draw with today’s rising sky to evaluate success and obstacles.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -279,7 +288,7 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
               <div>
                 <label className="block text-[var(--ink-muted)] mb-1">
-                  Ashtamangala 3 Digits (Past · Present · Future, 1–8)
+                  3 Stack Numbers (Past · Present · Future, 1–8)
                 </label>
                 <div className="flex gap-1.5">
                   {[0, 1, 2].map((idx) => (
@@ -303,14 +312,14 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
 
               <div>
                 <label className="block text-[var(--ink-muted)] mb-1">
-                  Swarna Arudha House (0 = Auto from Kavadi)
+                  Arudha House (0 = Auto from Draw)
                 </label>
                 <select
                   value={goldCoinHouse}
                   onChange={(e) => setGoldCoinHouse(Number(e.target.value))}
                   className="w-full rounded border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-2.5 py-1.5 font-mono-tech"
                 >
-                  <option value={0}>Auto from Kavadi ({prashnaResult.kavadiDigits.join('-')})</option>
+                  <option value={0}>Auto from Draw ({prashnaResult.kavadiDigits.join('-')})</option>
                   {Array.from({ length: 12 }, (_, i) => i + 1).map((h) => (
                     <option key={h} value={h}>
                       House {h} from Udaya
@@ -320,14 +329,14 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
               </div>
 
               <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-2.5">
-                <div className="text-[var(--ink-muted)]">Udaya / Arudha / Chhatra</div>
+                <div className="text-[var(--ink-muted)]">Rising / Question / Outcome Signs</div>
                 <div className="font-semibold text-[var(--ink-primary)] mt-0.5">
                   {prashnaResult.udayaLagnaName} / {prashnaResult.arudhaName} / {prashnaResult.chhatraName}
                 </div>
               </div>
 
               <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-2.5">
-                <div className="text-[var(--ink-muted)]">Karya Siddhi Score</div>
+                <div className="text-[var(--ink-muted)]">Success Likelihood (Karya Siddhi)</div>
                 <div className="font-mono-tech text-lg font-bold text-[var(--accent-peacock)]">
                   {prashnaResult.karyaSiddhi.score}/100
                 </div>
@@ -340,20 +349,23 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <div className="jyotish-card p-4 space-y-2 border-l-4 border-l-[var(--accent-brass)]">
               <h4 className="font-serif-display text-lg font-bold">
-                Mooka Prashna (Silent Question Inference)
+                Hidden Question Focus (Mooka Prashna)
               </h4>
+              <p className="text-xs text-[var(--ink-muted)]">
+                Reads what your subconscious concern centers on based on where the Arudha sign lands relative to the rising moment.
+              </p>
               <p className="text-xs text-[var(--ink-primary)] leading-relaxed">
                 {prashnaResult.mookaPrashnaInference}
               </p>
               <div className="text-xs text-[var(--ink-muted)]">
-                <strong>Ashtamangala Number:</strong> {prashnaResult.kavadiDigits.join(' – ')} ·{' '}
-                <strong>Gulika Rashi:</strong> {prashnaResult.gulikaName}
+                <strong>Draw Digits:</strong> {prashnaResult.kavadiDigits.join(' – ')} ·{' '}
+                <strong>Gulika Sign:</strong> {prashnaResult.gulikaName}
               </div>
             </div>
 
             <div className="jyotish-card p-4 space-y-2">
               <h4 className="font-serif-display text-lg font-bold">
-                Prashna Marga Siddhi Factors
+                Why This Outcome Score Was Given
               </h4>
               <ul className="space-y-1 text-xs text-[var(--ink-secondary)] list-disc pl-4">
                 {prashnaResult.karyaSiddhi.factors.map((f, i) => (
@@ -364,10 +376,15 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
           </div>
 
           {/* Keraleeya Sphutas */}
-          <div className="jyotish-card p-4">
-            <h4 className="font-serif-display text-lg font-bold mb-3">
-              Keraleeya Sphutas (Trisputa, Chatusputa, Panchasputa, Prana, Deha, Mrityu)
-            </h4>
+          <div className="jyotish-card p-4 space-y-2">
+            <div>
+              <h4 className="font-serif-display text-lg font-bold">
+                Keraleeya Vital Points (Sphutas)
+              </h4>
+              <p className="text-xs text-[var(--ink-muted)]">
+                Mathematical blend points of Lagna, Moon, Sun, and Gulika used in Kerala Prashna to pinpoint vitality, hidden hurdles, and timing.
+              </p>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
               {prashnaResult.sphutas.map((sp) => (
                 <div key={sp.name} className="rounded-lg bg-[var(--bg-subtle)]/50 p-3 space-y-1">
@@ -388,9 +405,14 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
 
           {/* Devaprasna Diagnostics */}
           <div className="jyotish-card p-4 space-y-3">
-            <h4 className="font-serif-display text-lg font-bold">
-              Devaprasna & Keraleeya Parihara Diagnostics
-            </h4>
+            <div>
+              <h4 className="font-serif-display text-lg font-bold">
+                Obstacle & Remedial Check (Devaprasna Diagnostics)
+              </h4>
+              <p className="text-xs text-[var(--ink-muted)]">
+                Checks for ancestral, nodal, or Badhaka friction in the question chart and suggests simple balancing practices.
+              </p>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
               {prashnaResult.devaprasnaDiagnostics.map((d) => (
                 <div key={d.indicator} className="rounded-lg border border-[var(--border-hairline)] p-3 space-y-1.5">
@@ -408,7 +430,7 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
                   </div>
                   <p className="text-[var(--ink-secondary)]">{d.detail}</p>
                   <p className="text-[var(--ink-muted)]">
-                    <strong>Parihara:</strong> {d.parihara}
+                    <strong>Suggested Practice:</strong> {d.parihara}
                   </p>
                 </div>
               ))}

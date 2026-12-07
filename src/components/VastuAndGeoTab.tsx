@@ -93,9 +93,14 @@ export const VastuAndGeoTab: React.FC<VastuAndGeoTabProps> = ({ chart }) => {
             </div>
 
             <div className="lg:col-span-7 jyotish-card p-5 space-y-3">
-              <h3 className="font-serif-display text-2xl font-bold">
-                Personalized Vastu Recommendations
-              </h3>
+              <div>
+                <h3 className="font-serif-display text-2xl font-bold">
+                  Personalized Vastu Recommendations
+                </h3>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  Matches the 8 traditional Vastu zones of your home or workspace to the strength of each direction’s ruling planet in your personal birth chart.
+                </p>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                 <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3">
                   <div className="text-[var(--ink-muted)]">Best Home / Entrance Facing</div>

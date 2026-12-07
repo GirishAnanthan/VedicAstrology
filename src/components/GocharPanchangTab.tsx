@@ -178,26 +178,29 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
 
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 border-t border-[var(--border-hairline)] text-xs">
               <div>
-                <div className="text-[10px] text-[var(--accent-peacock)] font-semibold">Brahma Muhurta</div>
+                <div className="text-[10px] text-[var(--accent-peacock)] font-semibold">Brahma Muhurta (Meditation)</div>
                 <div className="font-mono-tech">{p.brahmaMuhurta || '—'}</div>
               </div>
               <div>
-                <div className="text-[10px] text-[var(--accent-peacock)] font-semibold">Abhijit Muhurta</div>
+                <div className="text-[10px] text-[var(--accent-peacock)] font-semibold">Abhijit (Best Midday Slot)</div>
                 <div className="font-mono-tech">{p.abhijitMuhurta || '—'}</div>
               </div>
               <div>
-                <div className="text-[10px] text-[var(--accent-sindoor)] font-semibold">Rahu Kalam</div>
+                <div className="text-[10px] text-[var(--accent-sindoor)] font-semibold">Rahu Kalam (Avoid Starts)</div>
                 <div className="font-mono-tech">{p.rahuKalam || '—'}</div>
               </div>
               <div>
-                <div className="text-[10px] text-[var(--accent-sindoor)] font-semibold">Yamaganda</div>
+                <div className="text-[10px] text-[var(--accent-sindoor)] font-semibold">Yamaganda (Pause New Deals)</div>
                 <div className="font-mono-tech">{p.yamaganda || '—'}</div>
               </div>
               <div>
-                <div className="text-[10px] text-[var(--ink-muted)] font-semibold">Gulika Kalam</div>
+                <div className="text-[10px] text-[var(--ink-muted)] font-semibold">Gulika Kalam (Routine Work)</div>
                 <div className="font-mono-tech">{p.gulikaKalam || '—'}</div>
               </div>
             </div>
+            <p className="text-[11px] text-[var(--ink-muted)]">
+              <strong>How to use today’s Panchang:</strong> Schedule important calls or launches during <strong>Abhijit Muhurta</strong> or <strong>Amrit/Shubh Choghadiya</strong>; avoid starting new ventures during <strong>Rahu Kalam</strong> or traveling toward <strong>{extPanchang.dishaShool}</strong> if avoidable.
+            </p>
           </div>
 
           <div className="jyotish-card p-4 border-l-4 border-l-[var(--accent-indigo)] space-y-1.5">
