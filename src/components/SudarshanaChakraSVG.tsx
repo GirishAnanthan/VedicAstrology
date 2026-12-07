@@ -1,12 +1,14 @@
 import React from 'react';
 import type { KundaliChart } from '../engine/types';
-import { ALL_PLANETS, PLANET_META, SIGNS } from '../engine/constants';
+import { ALL_PLANETS, PLANET_META } from '../engine/constants';
+import { useLang } from '../i18n/LanguageContext';
 
 interface SudarshanaChakraSVGProps {
   chart: KundaliChart;
 }
 
 export const SudarshanaChakraSVG: React.FC<SudarshanaChakraSVGProps> = ({ chart }) => {
+  const { tPlanetAbbr, tSign } = useLang();
   const cx = 210;
   const cy = 210;
   const rInner = 46;
@@ -20,7 +22,7 @@ export const SudarshanaChakraSVG: React.FC<SudarshanaChakraSVGProps> = ({ chart 
 
   const planetsInSign = (signIdx: number) =>
     ALL_PLANETS.filter((p) => chart.planets[p].signIndex === signIdx)
-      .map((p) => chart.planets[p].abbr)
+      .map((p) => tPlanetAbbr(p))
       .join(' ');
 
   const renderRing = (
@@ -78,7 +80,7 @@ export const SudarshanaChakraSVG: React.FC<SudarshanaChakraSVGProps> = ({ chart 
             fill={houseIdx === 0 ? accentColor : 'var(--ink-muted)'}
             className="font-mono-tech"
           >
-            {houseIdx + 1}·{SIGNS[signIdx].sanskrit.slice(0, 3)}
+            {houseIdx + 1}·{tSign(signIdx).slice(0, 4)}
           </text>
           {occ && (
             <text

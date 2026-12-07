@@ -21,6 +21,8 @@ import { computeHinduCalendar, computeUpcomingEclipses } from '../calendar';
 import { parseFamilyVaultJSON } from '../../utils/familyVault';
 import { generatePrintableKundaliHTML, PDF_SECTIONS } from '../../utils/pdfReport';
 import { LANGUAGES, TAB_TRANSLATIONS } from '../../i18n/translations';
+import { NAKSHATRA_NAMES_I18N, localizePlanetName, localizeSignName } from '../../i18n/astroDictionaries';
+import { localizeAscendantParagraphs, localizeHouseReadingText } from '../../i18n/localizedNarrative';
 import { getHouseLordPlacementReading, getMDADPairReading } from '../../knowledge/rulebooks';
 import { SAMPLE_PROFILES } from '../../data/sampleCharts';
 import { getVargaSign } from '../vargas';
@@ -317,20 +319,20 @@ describe('Jyotish Astronomical & Vedic Engine', () => {
     });
 
     expect(fullHtml).toContain('<svg');
-    expect(fullHtml).toContain('1. Janma Kundali &amp; Natal Planetary Blueprint');
-    expect(fullHtml).toContain('2. Daily Alignment, Avakhada Chakra &amp; Life Predictions');
-    expect(fullHtml).toContain('3. Live Enquiry Q&amp;A &amp; 6-Year Breakthrough Roadmap');
+    expect(fullHtml).toContain('1. Janma Kundali');
+    expect(fullHtml).toContain('2. Predictions &amp; Reports');
+    expect(fullHtml).toContain('3. Live Enquiry &amp; AI');
     expect(fullHtml).toContain('When is my next career growth phase?');
-    expect(fullHtml).toContain('4. Planetary Periods (Dashas) &amp; Jaimini Chara Karakas');
-    expect(fullHtml).toContain('5. Varshaphala (Annual Solar Return');
-    expect(fullHtml).toContain('6. Planetary Strengths (Shadbala), Ashtakavarga &amp; Shodashvarga');
-    expect(fullHtml).toContain('7. Classical Yogas &amp; Doshas');
-    expect(fullHtml).toContain('8. Krishnamurti Paddhati (KP) &amp; Jaimini Sutras');
-    expect(fullHtml).toContain('9. Bhrigu Nandi Nadi, BCP &amp; Ashtamangala Prashna');
-    expect(fullHtml).toContain('10. Drik Panchang, Gochar Transits, Muhurta, Vrata Calendar &amp; Eclipses');
+    expect(fullHtml).toContain('4. Dashas &amp; Timing');
+    expect(fullHtml).toContain('5. Varshaphala &amp; Chakra');
+    expect(fullHtml).toContain('6. Shadbala &amp; Vargas');
+    expect(fullHtml).toContain('7. Yogas &amp; Doshas');
+    expect(fullHtml).toContain('8. KP &amp; Jaimini');
+    expect(fullHtml).toContain('9. Nadi &amp; Prashna');
+    expect(fullHtml).toContain('10. Panchang, Calendar &amp; Eclipses');
     expect(fullHtml).toContain('11. Kundali Milan &amp; Synastry');
-    expect(fullHtml).toContain('12. Personalized Vastu Shastra &amp; Global Astro-Cartography');
-    expect(fullHtml).toContain('13. Vedic Numerology, Lo Shu Grid &amp; Lal Kitab');
+    expect(fullHtml).toContain('12. Vastu &amp; World Map');
+    expect(fullHtml).toContain('13. Vault, Numerology &amp; PDF');
 
     // Individual option filter renders only that section
     const milanOnly = generatePrintableKundaliHTML(c1, {
@@ -339,6 +341,28 @@ describe('Jyotish Astronomical & Vedic Engine', () => {
       partnerChart: c2,
     });
     expect(milanOnly).toContain('11. Kundali Milan &amp; Synastry');
-    expect(milanOnly).not.toContain('13. Vedic Numerology, Lo Shu Grid &amp; Lal Kitab');
+    expect(milanOnly).not.toContain('13. Vault, Numerology &amp; PDF');
+
+    // Multilingual dictionaries, narratives, SVG charts, and localized PDF reports
+    for (const l of LANGUAGES) {
+      expect(NAKSHATRA_NAMES_I18N[l.code]).toHaveLength(27);
+      if (l.code !== 'en') {
+        expect(localizeSignName(8, l.code)).not.toBe('Sagittarius');
+        expect(localizePlanetName('Jupiter', l.code)).not.toBe('Jupiter');
+        const houseText = localizeHouseReadingText(c1, 1, 'fallback', l.code);
+        expect(houseText).not.toBe('fallback');
+        expect(localizeAscendantParagraphs(c1, { headline: 'h', p1: 'p', p2: 'p', p3: 'p', p4: 'p' }, l.code).headline).not.toBe('h');
+      }
+    }
+
+    const hindiHtml = generatePrintableKundaliHTML(c1, {
+      sections: ['overview', 'predictions'],
+      lang: 'hi',
+    });
+    expect(hindiHtml).toContain('<html lang="hi">');
+    expect(hindiHtml).toContain('जन्म कुंडली');
+    expect(hindiHtml).toContain('भविष्यफल');
+    expect(hindiHtml).toContain('धनु');
+    expect(hindiHtml).toContain('सूर्य');
   });
 });

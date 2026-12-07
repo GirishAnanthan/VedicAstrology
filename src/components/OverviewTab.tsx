@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import type { KundaliChart, VargaId } from '../engine/types';
-import { NAKSHATRAS, PLANET_META, SIGNS, VARGA_META } from '../engine/constants';
+import { NAKSHATRAS, PLANET_META, VARGA_META } from '../engine/constants';
 import { formatDMS } from '../engine/ephemeris';
-import { BHAVA_METADATA, LAGNA_PROFILES, getPlanetInHouseReading } from '../knowledge/interpretations';
+import { LAGNA_PROFILES, getPlanetInHouseReading } from '../knowledge/interpretations';
 import { getHouseLordPlacementReading } from '../knowledge/rulebooks';
+import { useLang } from '../i18n/LanguageContext';
+import { localizeHouseReadingText, localizePlanetConsiderationNarrative } from '../i18n/localizedNarrative';
 import { KundaliChartSVG, type ChartStyle } from './KundaliChartSVG';
 
 interface OverviewTabProps {
@@ -12,76 +14,76 @@ interface OverviewTabProps {
 }
 
 export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) => {
+  const { lang, tTerm, tSign, tPlanet, tNakshatra, tDignity, tHouse, tVerdict, tVara, tVarga } = useLang();
   const [secondaryVarga, setSecondaryVarga] = useState<VargaId>('D9');
   const [selectedHouse, setSelectedHouse] = useState<number>(1);
   const [showBhavaChalit, setShowBhavaChalit] = useState<boolean>(false);
 
   const selectedBhava = chart.bhavas[selectedHouse - 1];
-  const selectedMeta = BHAVA_METADATA[selectedHouse];
   const lagnaMeta = LAGNA_PROFILES[chart.ascendant.signIndex];
   const moonNak = NAKSHATRAS[chart.planets.Moon.nakshatraIndex];
   const secVargaMeta = VARGA_META.find((v) => v.id === secondaryVarga);
-  const secVargaAsc = SIGNS[chart.vargas[secondaryVarga].ascendantSignIndex];
 
-  const selectedHouseReading =
+  const englishHouseReading =
     getHouseLordPlacementReading(selectedHouse, selectedBhava.lordHouse, selectedBhava.lord) +
     (selectedBhava.occupants.length > 0
       ? ' ' + selectedBhava.occupants.map((p) => getPlanetInHouseReading(p, selectedHouse)).join(' ')
       : '');
+  const selectedHouseReading = localizeHouseReadingText(chart, selectedHouse, englishHouseReading, lang);
 
   return (
     <div className="space-y-6">
       {/* Top Hero Strip: Lagna, Moon, Sun, Panchang Snapshot */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="jyotish-card p-3.5">
-          <div className="text-[11px] font-medium text-[var(--ink-muted)]">Rising Sign (Lagna)</div>
+          <div className="text-[11px] font-medium text-[var(--ink-muted)]">{tTerm('risingSign')}</div>
           <div className="font-serif-display text-xl font-bold text-[var(--accent-sindoor)] mt-0.5">
-            {chart.ascendant.signName} · {chart.ascendant.signSanskrit}
+            {tSign(chart.ascendant.signIndex)} {lang === 'en' ? `· ${chart.ascendant.signSanskrit}` : ''}
           </div>
           <div className="font-mono-tech text-xs text-[var(--ink-secondary)] mt-0.5">
-            {formatDMS(chart.ascendant.degreeInSign)} · {chart.ascendant.nakshatraName} P{chart.ascendant.nakshatraPada}
+            {formatDMS(chart.ascendant.degreeInSign)} · {tNakshatra(chart.ascendant.nakshatraIndex)} P{chart.ascendant.nakshatraPada}
           </div>
           <div className="text-[11px] text-[var(--ink-muted)] mt-1">
-            {lagnaMeta.archetype}
+            {lang === 'en' ? lagnaMeta.archetype : `${tTerm('lord')}: ${tPlanet(chart.ascendant.lord)}`}
           </div>
         </div>
 
         <div className="jyotish-card p-3.5">
-          <div className="text-[11px] font-medium text-[var(--ink-muted)]">Moon Sign & Birth Star</div>
+          <div className="text-[11px] font-medium text-[var(--ink-muted)]">{tTerm('moonAndStar')}</div>
           <div className="font-serif-display text-xl font-bold text-[var(--ink-primary)] mt-0.5">
-            {chart.planets.Moon.signName} · {chart.planets.Moon.nakshatraName}
+            {tSign(chart.planets.Moon.signIndex)} · {tNakshatra(chart.planets.Moon.nakshatraIndex)}
           </div>
           <div className="font-mono-tech text-xs text-[var(--ink-secondary)] mt-0.5">
-            Quarter (Pada) {chart.planets.Moon.nakshatraPada} · Ruled by {chart.planets.Moon.nakshatraLord}
+            {tTerm('pada')} {chart.planets.Moon.nakshatraPada} · {tTerm('lord')}: {tPlanet(chart.planets.Moon.nakshatraLord)}
           </div>
           <div className="text-[11px] text-[var(--ink-muted)] mt-1">
-            Mind & Emotions: {moonNak.essence}
+            {lang === 'en' ? `Mind & Emotions: ${moonNak.essence}` : `${tSign(chart.planets.Moon.signIndex)} (${tDignity(chart.planets.Moon.dignity)})`}
           </div>
         </div>
 
         <div className="jyotish-card p-3.5">
-          <div className="text-[11px] font-medium text-[var(--ink-muted)]">Sun Sign & Soul Driver</div>
+          <div className="text-[11px] font-medium text-[var(--ink-muted)]">{tTerm('sunAndSoul')}</div>
           <div className="font-serif-display text-xl font-bold text-[var(--ink-primary)] mt-0.5">
-            {chart.planets.Sun.signName} · {chart.jaiminiKarakas[0].planet} (AK)
+            {tSign(chart.planets.Sun.signIndex)} · {tPlanet(chart.jaiminiKarakas[0].planet)} (AK)
           </div>
           <div className="font-mono-tech text-xs text-[var(--ink-secondary)] mt-0.5">
-            Public Image: {SIGNS[chart.specialLagnas.arudhaLagna].name} · Marriage: {SIGNS[chart.specialLagnas.upapadaLagna].name}
+            AL: {tSign(chart.specialLagnas.arudhaLagna)} · UL: {tSign(chart.specialLagnas.upapadaLagna)}
           </div>
           <div className="text-[11px] text-[var(--ink-muted)] mt-1">
-            Core life purpose guided by {chart.jaiminiKarakas[0].planet}.
+            {tTerm('lord')}: {tPlanet(chart.jaiminiKarakas[0].planet)}
           </div>
         </div>
 
         <div className="jyotish-card p-3.5">
-          <div className="text-[11px] font-medium text-[var(--ink-muted)]">Birth Day Almanac (Panchang)</div>
+          <div className="text-[11px] font-medium text-[var(--ink-muted)]">{tTerm('birthPanchang')}</div>
           <div className="font-serif-display text-xl font-bold text-[var(--ink-primary)] mt-0.5">
-            {chart.panchang.tithi.paksha} {chart.panchang.tithi.name}
+            {tVerdict(chart.panchang.tithi.paksha)} {chart.panchang.tithi.name}
           </div>
           <div className="font-mono-tech text-xs text-[var(--ink-secondary)] mt-0.5">
-            {chart.panchang.vara.name} · {chart.panchang.yoga.name} Yoga
+            {tVara(chart.panchang.vara.name)} · {chart.panchang.yoga.name}
           </div>
           <div className="text-[11px] text-[var(--ink-muted)] mt-1">
-            Yoga Quality: {chart.panchang.yoga.quality} · Karana: {chart.panchang.karana.name}
+            {tVerdict(chart.panchang.yoga.quality)} · {chart.panchang.karana.name}
           </div>
         </div>
       </div>
@@ -92,10 +94,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) =
           <div className="flex items-center justify-between">
             <div>
               <h3 className="font-serif-display text-lg font-bold text-[var(--ink-primary)]">
-                Main Birth Chart (D-1)
+                {tTerm('mainBirthChart')}
               </h3>
               <p className="text-xs text-[var(--ink-muted)]">
-                Your overall life blueprint — click any house to read what it means
+                {tTerm('clickHouseHint')}
               </p>
             </div>
             <span className="font-mono-tech text-[11px] px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--ink-secondary)]">
@@ -116,10 +118,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) =
           <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="font-serif-display text-lg font-bold text-[var(--ink-primary)]">
-                {secVargaMeta?.name} ({secondaryVarga})
+                {tVarga(secondaryVarga, secVargaMeta?.name || secondaryVarga)} ({secondaryVarga})
               </h3>
               <p className="text-xs text-[var(--ink-muted)]">
-                Focus: {secVargaMeta?.domain}
+                {secVargaMeta?.domain}
               </p>
             </div>
             <select
@@ -130,7 +132,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) =
             >
               {VARGA_META.map((v) => (
                 <option key={v.id} value={v.id}>
-                  {v.id} — {v.name}
+                  {v.id} — {tVarga(v.id, v.name)}
                 </option>
               ))}
             </select>
@@ -142,7 +144,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) =
             title={secondaryVarga}
           />
           <p className="text-[11px] text-[var(--ink-muted)] leading-relaxed">
-            <strong>How to read {secondaryVarga}:</strong> {secVargaAsc.name} rises here, coloring how {secVargaMeta?.domain.toLowerCase()} matures over your life. Planets repeated in the same sign as D-1 (marked ◈) act with extra consistency.
+            <strong>{secondaryVarga}:</strong> {tSign(chart.vargas[secondaryVarga].ascendantSignIndex)} · {secVargaMeta?.domain}
           </p>
         </div>
 
@@ -151,55 +153,55 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) =
           <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-2.5">
             <div>
               <span className="text-xs font-mono-tech text-[var(--accent-sindoor)] font-semibold">
-                House {selectedBhava.house} · {selectedMeta.name}
+                {tTerm('house')} {selectedBhava.house} · {tHouse(selectedBhava.house)}
               </span>
               <h3 className="font-serif-display text-xl font-bold text-[var(--ink-primary)]">
-                {SIGNS[selectedBhava.signIndex].name} ({SIGNS[selectedBhava.signIndex].sanskrit})
+                {tSign(selectedBhava.signIndex)}
               </h3>
             </div>
             <div className="text-right">
-              <div className="text-[11px] text-[var(--ink-muted)]">Support Score</div>
+              <div className="text-[11px] text-[var(--ink-muted)]">{tTerm('savPoints')}</div>
               <div className="font-mono-tech text-lg font-bold text-[var(--accent-peacock)]">
-                {selectedBhava.savBindus} <span className="text-[10px] font-normal">pts</span>
+                {selectedBhava.savBindus}
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2 text-xs">
             <div className="rounded-md bg-[var(--bg-subtle)]/55 p-2">
-              <span className="text-[var(--ink-muted)] block">Guiding Planet</span>
+              <span className="text-[var(--ink-muted)] block">{tTerm('lord')}</span>
               <span className="font-semibold text-[var(--ink-primary)]">
-                {selectedBhava.lord} in H{selectedBhava.lordHouse} ({chart.planets[selectedBhava.lord].dignity})
+                {tPlanet(selectedBhava.lord)} ({tTerm('house')} {selectedBhava.lordHouse} · {tDignity(chart.planets[selectedBhava.lord].dignity)})
               </span>
             </div>
             <div className="rounded-md bg-[var(--bg-subtle)]/55 p-2">
-              <span className="text-[var(--ink-muted)] block">House Strength</span>
+              <span className="text-[var(--ink-muted)] block">{tTerm('bhavabalaTitle')}</span>
               <span className="font-mono-tech font-semibold text-[var(--ink-primary)]">
-                {chart.bhavabala[selectedHouse - 1]?.totalRupas} Rupas · {selectedBhava.savBindus >= 29 ? 'Strong' : selectedBhava.savBindus >= 25 ? 'Balanced' : 'Gentle'}
+                {chart.bhavabala[selectedHouse - 1]?.totalRupas} Rupas · {selectedBhava.savBindus >= 29 ? tVerdict('Strong') : selectedBhava.savBindus >= 25 ? tVerdict('Balanced') : tVerdict('Developing')}
               </span>
             </div>
           </div>
 
           <div className="rounded-lg bg-[var(--bg-chart)] border border-[var(--border-hairline)] p-3 text-xs text-[var(--ink-secondary)] leading-relaxed">
             <strong className="text-[var(--ink-primary)] block mb-1">
-              What House {selectedHouse} Means For You:
+              {tTerm('houseDetails')} ({tTerm('house')} {selectedHouse}):
             </strong>
             {selectedHouseReading}
           </div>
 
           <div className="text-xs space-y-1">
             <div>
-              <span className="font-semibold text-[var(--ink-secondary)]">Planets inside: </span>
+              <span className="font-semibold text-[var(--ink-secondary)]">{tTerm('occupants')}: </span>
               <span className="text-[var(--ink-primary)]">
-                {selectedBhava.occupants.length > 0 ? selectedBhava.occupants.join(', ') : 'None (empty houses work through their guiding planet)'}
+                {selectedBhava.occupants.length > 0 ? selectedBhava.occupants.map((p) => tPlanet(p)).join(', ') : tTerm('noneUnoccupied')}
               </span>
             </div>
             <div>
-              <span className="font-semibold text-[var(--ink-secondary)]">Planets influencing from afar: </span>
+              <span className="font-semibold text-[var(--ink-secondary)]">Drishti: </span>
               <span className="text-[var(--ink-primary)]">
                 {selectedBhava.aspectingPlanets.length > 0
-                  ? selectedBhava.aspectingPlanets.join(', ')
-                  : 'None'}
+                  ? selectedBhava.aspectingPlanets.map((p) => tPlanet(p)).join(', ')
+                  : '—'}
               </span>
             </div>
           </div>
@@ -228,7 +230,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) =
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="font-serif-display text-xl font-bold text-[var(--ink-primary)]">
-              Planetary Placements & Plain-English Meanings
+              {tTerm('grahaTableTitle')}
             </h3>
             <p className="text-xs text-[var(--ink-muted)]">
               (R) Retrograde = inward/deep energy · (C) Combust = close to Sun · ◈ Vargottama = extra steady across charts · ★ Pushkara = fortunate degree
@@ -248,12 +250,12 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) =
         <table className="w-full text-left border-collapse text-xs">
           <thead>
             <tr className="border-b border-[var(--border-strong)] text-[var(--ink-muted)]">
-              <th className="py-2 pr-3 font-semibold">Planet</th>
-              <th className="py-2 pr-3 font-semibold">Sign & Degree</th>
-              <th className="py-2 pr-3 font-semibold">House</th>
-              <th className="py-2 pr-3 font-semibold">Birth Star / KP Sub</th>
-              <th className="py-2 pr-3 font-semibold">Strength & Role</th>
-              <th className="py-2 font-semibold">What It Brings</th>
+              <th className="py-2 pr-3 font-semibold">{tTerm('planet')}</th>
+              <th className="py-2 pr-3 font-semibold">{tTerm('sign')} &amp; {tTerm('degree')}</th>
+              <th className="py-2 pr-3 font-semibold">{tTerm('house')}</th>
+              <th className="py-2 pr-3 font-semibold">{tTerm('nakshatra')} / {tTerm('subLord')}</th>
+              <th className="py-2 pr-3 font-semibold">{tTerm('dignity')}</th>
+              <th className="py-2 font-semibold">{tTerm('summary')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border-hairline)]">
@@ -265,7 +267,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) =
                     <span style={{ color: PLANET_META[p.id].color }} className="mr-1.5">
                       {PLANET_META[p.id].symbol}
                     </span>
-                    {p.id}
+                    {tPlanet(p.id)}
                     {p.jaiminiKaraka && (
                       <span className="ml-1.5 font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--accent-brass)]">
                         {p.jaiminiKaraka}
@@ -279,7 +281,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) =
                     </div>
                   </td>
                   <td className="py-2.5 pr-3 whitespace-nowrap">
-                    <div>{p.signName}</div>
+                    <div>{tSign(p.signIndex)}</div>
                     <div className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
                       {formatDMS(p.degreeInSign)}
                     </div>
@@ -294,10 +296,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) =
                   </td>
                   <td className="py-2.5 pr-3 whitespace-nowrap">
                     <div>
-                      {p.nakshatraName} P{p.nakshatraPada}
+                      {tNakshatra(p.nakshatraIndex)} P{p.nakshatraPada}
                     </div>
                     <div className="font-mono-tech text-[10px] text-[var(--ink-muted)]">
-                      Star: {p.nakshatraLord} · Sub: {p.subLord}
+                      {tPlanet(p.nakshatraLord)} · {tPlanet(p.subLord)}
                     </div>
                   </td>
                   <td className="py-2.5 pr-3 whitespace-nowrap">
@@ -310,14 +312,19 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) =
                             : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
                       }`}
                     >
-                      {p.dignity}
+                      {tDignity(p.dignity)}
                     </span>
                     <div className="text-[10px] text-[var(--ink-muted)] mt-0.5">
                       {p.functionalNature} · {p.baladiAvastha}
                     </div>
                   </td>
                   <td className="py-2.5 text-[var(--ink-secondary)] leading-relaxed max-w-md">
-                    {getPlanetInHouseReading(p.id, p.houseWholeSign)}
+                    {localizePlanetConsiderationNarrative(
+                      chart,
+                      p.id,
+                      getPlanetInHouseReading(p.id, p.houseWholeSign),
+                      lang
+                    )}
                   </td>
                 </tr>
               );
@@ -330,17 +337,17 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) =
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="jyotish-card p-4 space-y-2">
           <h4 className="font-serif-display text-lg font-bold text-[var(--ink-primary)]">
-            Sensitive Shadow Points (Upagrahas & Gulika)
+            {tTerm('upagrahasTitle')}
           </h4>
           <p className="text-xs text-[var(--ink-muted)]">
-            Subtle mathematical points showing where extra care, humility, or mindful routines protect your energy.
+            {tTerm('birthPanchang')}
           </p>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
             {chart.upagrahas.map((u) => (
               <div key={u.name} className="rounded-md bg-[var(--bg-subtle)]/50 p-2">
                 <div className="font-semibold text-[var(--ink-primary)]">{u.name}</div>
                 <div className="font-mono-tech text-[11px] text-[var(--ink-secondary)]">
-                  {SIGNS[u.signIndex].name} · H{u.house}
+                  {tSign(u.signIndex)} · H{u.house}
                 </div>
               </div>
             ))}

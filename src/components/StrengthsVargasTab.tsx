@@ -3,6 +3,7 @@ import type { KundaliChart, SevenPlanetId } from '../engine/types';
 import { PLANET_META, SEVEN_PLANETS, SIGNS, VARGA_META } from '../engine/constants';
 import { BHAVA_METADATA } from '../knowledge/interpretations';
 import { KundaliChartSVG, type ChartStyle } from './KundaliChartSVG';
+import { useLang } from '../i18n/LanguageContext';
 
 interface StrengthsVargasTabProps {
   chart: KundaliChart;
@@ -10,6 +11,7 @@ interface StrengthsVargasTabProps {
 }
 
 export const StrengthsVargasTab: React.FC<StrengthsVargasTabProps> = ({ chart, chartStyle }) => {
+  const { lang, tTerm, tPlanet, tSign, tHouse, tVerdict, tVarga } = useLang();
   const [section, setSection] = useState<'shadbala' | 'ashtakavarga' | 'vargas'>('shadbala');
   const [selectedBAVPlanet, setSelectedBAVPlanet] = useState<SevenPlanetId>('Jupiter');
 
@@ -44,9 +46,9 @@ export const StrengthsVargasTab: React.FC<StrengthsVargasTabProps> = ({ chart, c
     <div className="space-y-5">
       <div className="jyotish-card p-3 flex flex-wrap gap-2">
         {[
-          { id: 'shadbala', label: 'Planetary & House Strength (Shadbala)' },
-          { id: 'ashtakavarga', label: 'House Support Points (Ashtakavarga 337)' },
-          { id: 'vargas', label: 'All 16 Specialized Charts (D-1 to D-60)' },
+          { id: 'shadbala', label: tTerm('shadbalaTitle') },
+          { id: 'ashtakavarga', label: tTerm('ashtakavargaTitle') },
+          { id: 'vargas', label: tTerm('shodashvargaTitle') },
         ].map((item) => (
           <button
             key={item.id}
@@ -85,15 +87,15 @@ export const StrengthsVargasTab: React.FC<StrengthsVargasTabProps> = ({ chart, c
           {/* Shadbala Table */}
           <div className="jyotish-card p-4 overflow-x-auto">
             <h3 className="font-serif-display text-xl font-bold mb-1">
-              Shadbala — Six-Fold Planetary Strength
+              {tTerm('shadbalaTitle')}
             </h3>
             <p className="text-xs text-[var(--ink-muted)] mb-3">
-              A Ratio of 1.00× or higher means the planet meets or exceeds classical full strength.
+              {tPlanet(shadbalaSummary.strongest[0])}, {tPlanet(shadbalaSummary.strongest[1])} — {tTerm('house')} {shadbalaSummary.topHouse.house} ({tHouse(shadbalaSummary.topHouse.house)})
             </p>
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-[var(--border-strong)] text-[var(--ink-muted)]">
-                  <th className="py-2 pr-3">Planet</th>
+                  <th className="py-2 pr-3">{tTerm('planet')}</th>
                   <th className="py-2 pr-2">Sthana</th>
                   <th className="py-2 pr-2">Dig</th>
                   <th className="py-2 pr-2">Kala</th>
@@ -158,22 +160,22 @@ export const StrengthsVargasTab: React.FC<StrengthsVargasTabProps> = ({ chart, c
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <div className="jyotish-card p-4 space-y-2">
               <h4 className="font-serif-display text-lg font-bold">
-                12-House Strength (Bhava Bala)
+                {tTerm('bhavabalaTitle')}
               </h4>
               <p className="text-xs text-[var(--ink-muted)]">
-                Higher Rupas mean that area of life delivers steadier, more visible support.
+                Rupas
               </p>
               <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 text-xs">
                 {chart.bhavabala.map((b) => (
                   <div key={b.house} className="rounded-lg bg-[var(--bg-subtle)]/55 p-2.5">
                     <div className="text-[var(--ink-muted)]">
-                      H{b.house} · {BHAVA_METADATA[b.house].themes[0].split(' ')[0]}
+                      H{b.house} · {lang === 'en' ? BHAVA_METADATA[b.house].themes[0].split(' ')[0] : tHouse(b.house).split(' ')[0]}
                     </div>
                     <div className="font-mono-tech text-base font-bold text-[var(--ink-primary)]">
                       {b.totalRupas}R
                     </div>
                     <div className="font-mono-tech text-[10px] text-[var(--ink-muted)]">
-                      {b.totalRupas >= 8 ? 'Strong' : b.totalRupas >= 6.5 ? 'Balanced' : 'Gentle'}
+                      {b.totalRupas >= 8 ? tVerdict('Strong') : b.totalRupas >= 6.5 ? tVerdict('Balanced') : tVerdict('Developing')}
                     </div>
                   </div>
                 ))}
@@ -182,19 +184,19 @@ export const StrengthsVargasTab: React.FC<StrengthsVargasTabProps> = ({ chart, c
 
             <div className="jyotish-card p-4 space-y-2">
               <h4 className="font-serif-display text-lg font-bold">
-                Divisional Consistency (Vimshopaka Score / 20)
+                {tTerm('vimshopakaTitle')}
               </h4>
               <p className="text-xs text-[var(--ink-muted)]">
-                Measures how well each planet holds its dignity across all 16 divisional charts (≥ 14/20 is very strong).
+                Shodashvarga (/20)
               </p>
               <table className="w-full text-left text-xs font-mono-tech">
                 <thead>
                   <tr className="border-b border-[var(--border-hairline)] text-[var(--ink-muted)] font-sans">
-                    <th className="py-1.5">Planet</th>
-                    <th className="py-1.5">6-Chart</th>
-                    <th className="py-1.5">7-Chart</th>
-                    <th className="py-1.5">10-Chart</th>
-                    <th className="py-1.5">All 16</th>
+                    <th className="py-1.5">{tTerm('planet')}</th>
+                    <th className="py-1.5">6</th>
+                    <th className="py-1.5">7</th>
+                    <th className="py-1.5">10</th>
+                    <th className="py-1.5">16</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-hairline)]">
@@ -202,7 +204,7 @@ export const StrengthsVargasTab: React.FC<StrengthsVargasTabProps> = ({ chart, c
                     const v = chart.vimshopaka[p];
                     return (
                       <tr key={p}>
-                        <td className="py-1.5 font-sans font-semibold">{p}</td>
+                        <td className="py-1.5 font-sans font-semibold">{tPlanet(p)}</td>
                         <td className="py-1.5">{v.shadvarga}</td>
                         <td className="py-1.5">{v.saptavarga}</td>
                         <td className="py-1.5">{v.dashavarga}</td>
@@ -241,18 +243,18 @@ export const StrengthsVargasTab: React.FC<StrengthsVargasTabProps> = ({ chart, c
 
           <div className="jyotish-card p-4 overflow-x-auto">
             <h3 className="font-serif-display text-xl font-bold mb-1">
-              Sarvashtakavarga (SAV) & Bhinna Ashtakavarga
+              {tTerm('ashtakavargaTitle')}
             </h3>
             <p className="text-xs text-[var(--ink-muted)] mb-3">
-              Teal numbers (≥ 30 SAV or ≥ 5 BAV) indicate strong planetary support in that sign/house.
+              SAV ≥ 30 / BAV ≥ 5
             </p>
             <table className="w-full text-center border-collapse text-xs font-mono-tech">
               <thead>
                 <tr className="border-b border-[var(--border-strong)] text-[var(--ink-muted)]">
-                  <th className="py-2 text-left pr-3 font-sans">Planet / Total</th>
+                  <th className="py-2 text-left pr-3 font-sans">{tTerm('planet')}</th>
                   {SIGNS.map((s) => (
                     <th key={s.index} className="py-2 px-1">
-                      <div>{s.sanskrit.slice(0, 3)}</div>
+                      <div>{tSign(s.index).slice(0, 4)}</div>
                       <div className="text-[10px] font-normal">
                         H{((s.index - chart.ascendant.signIndex + 12) % 12) + 1}
                       </div>
@@ -387,13 +389,13 @@ export const StrengthsVargasTab: React.FC<StrengthsVargasTabProps> = ({ chart, c
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {VARGA_META.map((v) => {
               const vc = chart.vargas[v.id];
-              const ascSignName = SIGNS[vc.ascendantSignIndex].name;
-              const ascLord = SIGNS[vc.ascendantSignIndex].lord;
+              const ascSignName = tSign(vc.ascendantSignIndex);
+              const ascLord = tPlanet(SIGNS[vc.ascendantSignIndex].lord);
               return (
                 <div key={v.id} className="jyotish-card p-3 space-y-2">
                   <div>
                     <div className="font-serif-display text-base font-bold text-[var(--ink-primary)]">
-                      {v.id} · {v.name}
+                      {v.id} · {tVarga(v.id, v.name)}
                     </div>
                     <div className="text-[11px] text-[var(--ink-muted)]">
                       {v.domain}
@@ -407,7 +409,7 @@ export const StrengthsVargasTab: React.FC<StrengthsVargasTabProps> = ({ chart, c
                     compact
                   />
                   <div className="text-[11px] text-[var(--ink-secondary)] pt-1 border-t border-[var(--border-hairline)]">
-                    Rising: <strong>{ascSignName}</strong> (guided by {ascLord})
+                    {tTerm('sign')}: <strong>{ascSignName}</strong> ({tTerm('lord')}: {ascLord})
                   </div>
                 </div>
               );

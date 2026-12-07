@@ -1,5 +1,28 @@
 import type { KundaliChart, PlanetId, VargaId } from '../engine/types';
-import type { TabKey } from '../i18n/translations';
+import { BRAND_TITLES, TAB_TRANSLATIONS, type LangCode, type TabKey } from '../i18n/translations';
+import {
+  localizeDignity,
+  localizeHouseTheme,
+  localizeNakshatraName,
+  localizePlanetAbbr,
+  localizePlanetName,
+  localizeSignName,
+  localizeTerm,
+  localizeVara,
+  localizeVerdict,
+} from '../i18n/astroDictionaries';
+import {
+  localizeAscendantParagraphs,
+  localizeDailyCosmicSummary,
+  localizeDashaChapterSummary,
+  localizeDomainNarrative,
+  localizeDomainTitle,
+  localizeHouseReadingText,
+  localizeMilanSummary,
+  localizeMoonParagraphs,
+  localizePlanetConsiderationNarrative,
+  localizeVarshaSummary,
+} from '../i18n/localizedNarrative';
 import { ALL_PLANETS, PLANET_META, SEVEN_PLANETS, SIGNS, VARGA_META } from '../engine/constants';
 import { birthInputToUTCDate, formatDMS, norm360 } from '../engine/ephemeris';
 import { buildKundaliChart } from '../engine/chartBuilder';
@@ -61,6 +84,7 @@ export interface EnquiryHistorySnapshot {
 export interface PDFExportOptions {
   sections?: PDFSectionId[] | 'all';
   chartStyle?: 'north' | 'south' | 'east' | 'wheel';
+  lang?: LangCode;
   partnerChart?: KundaliChart | null;
   varshaYear?: number;
   kpHoraryNum?: number;
@@ -100,7 +124,8 @@ function renderChartSVGString(
   chart: KundaliChart,
   varga: VargaId = 'D1',
   style: 'north' | 'south' | 'east' | 'wheel' = 'north',
-  title?: string
+  title?: string,
+  lang: LangCode = 'en'
 ): string {
   const vChart = chart.vargas[varga];
   const ascSign = vChart.ascendantSignIndex;
@@ -120,7 +145,7 @@ function renderChartSVGString(
       varga === 'D1' && p.dignity === 'Exalted' ? '↑' : '',
       varga === 'D1' && p.dignity === 'Debilitated' ? '↓' : '',
     ].join('');
-    tokensBySign.get(signIdx)!.push(`${p.abbr}${marks} ${String(degVal).padStart(2, '0')}°`);
+    tokensBySign.get(signIdx)!.push(`${localizePlanetAbbr(pid, lang)}${marks} ${String(degVal).padStart(2, '0')}°`);
   }
 
   const label = escapeHtml(title || `${varga} · ${vChart.name}`);
@@ -147,7 +172,7 @@ function renderChartSVGString(
           .join('');
         return `
           <rect x="${x}" y="${y}" width="96" height="96" fill="${isAsc ? '#fffbeb' : '#ffffff'}" stroke="#b45309" stroke-width="1"/>
-          <text x="${x + 6}" y="${y + 14}" font-size="9" font-weight="700" fill="#92400e">${escapeHtml(SIGNS[sIdx].name.slice(0, 3))}${isAsc ? ' · Asc' : ''}</text>
+          <text x="${x + 6}" y="${y + 14}" font-size="9" font-weight="700" fill="#92400e">${escapeHtml(localizeSignName(sIdx, lang).slice(0, 4))}${isAsc ? ' · Asc' : ''}</text>
           ${lines}
         `;
       })
@@ -156,7 +181,7 @@ function renderChartSVGString(
       <svg viewBox="0 0 400 400" width="290" height="290" xmlns="http://www.w3.org/2000/svg" style="background:#fffdf8;border:1px solid #d6cbb5;border-radius:8px;">
         ${cells}
         <text x="200" y="194" text-anchor="middle" font-size="12" font-weight="700" fill="#78350f">${label}</text>
-        <text x="200" y="212" text-anchor="middle" font-size="10" fill="#64748b">Lagna: ${escapeHtml(SIGNS[ascSign].name)} (South Indian)</text>
+        <text x="200" y="212" text-anchor="middle" font-size="10" fill="#64748b">${escapeHtml(localizeSignName(ascSign, lang))}</text>
       </svg>
     `;
   }
@@ -198,7 +223,7 @@ function renderChartSVGString(
     <svg viewBox="0 0 400 400" width="290" height="290" xmlns="http://www.w3.org/2000/svg" style="background:#fffdf8;border:1px solid #d6cbb5;border-radius:8px;">
       <rect x="12" y="12" width="376" height="376" fill="#fffdf8" stroke="#92400e" stroke-width="1.6"/>
       ${polys}
-      <text x="200" y="398" text-anchor="middle" font-size="9.5" font-weight="700" fill="#78350f">${label} (${escapeHtml(SIGNS[ascSign].name)} Lagna)</text>
+      <text x="200" y="398" text-anchor="middle" font-size="9.5" font-weight="700" fill="#78350f">${label} (${escapeHtml(localizeSignName(ascSign, lang))})</text>
     </svg>
   `;
 }
@@ -220,6 +245,7 @@ export function generatePrintableKundaliHTML(
       : ['overview']
   );
 
+  const lang: LangCode = options.lang ?? 'en';
   const chartStyle = options.chartStyle ?? 'north';
   const avakhada = computeAvakhadaChakra(chart);
   const report = buildCommercialHoroscopeReport(chart);
@@ -233,14 +259,14 @@ export function generatePrintableKundaliHTML(
       .map(
         (p) => `
       <tr>
-        <td><strong>${escapeHtml(p.id)}</strong>${p.isRetrograde && p.id !== 'Rahu' && p.id !== 'Ketu' ? ' (R)' : ''}${p.isCombust ? ' (Combust)' : ''}${p.isVargottama ? ' [Vargottama]' : ''}</td>
-        <td>${escapeHtml(p.signName)}</td>
+        <td><strong>${escapeHtml(localizePlanetName(p.id, lang))}</strong>${p.isRetrograde && p.id !== 'Rahu' && p.id !== 'Ketu' ? ' (R)' : ''}${p.isCombust ? ' (C)' : ''}${p.isVargottama ? ' [◈]' : ''}</td>
+        <td>${escapeHtml(localizeSignName(p.signIndex, lang))}</td>
         <td>${escapeHtml(formatDMS(p.degreeInSign))}</td>
         <td>H${p.houseWholeSign}</td>
-        <td>${escapeHtml(p.nakshatraName)} (P${p.nakshatraPada})</td>
-        <td>${escapeHtml(p.dignity)}</td>
+        <td>${escapeHtml(localizeNakshatraName(p.nakshatraIndex, lang))} (P${p.nakshatraPada})</td>
+        <td>${escapeHtml(localizeDignity(p.dignity, lang))}</td>
         <td>${escapeHtml(p.baladiAvastha)} · ${escapeHtml(p.jagradadiAvastha)}</td>
-        <td>${escapeHtml(p.subLord)}</td>
+        <td>${escapeHtml(localizePlanetName(p.subLord, lang))}</td>
       </tr>`
       )
       .join('');
@@ -250,54 +276,58 @@ export function generatePrintableKundaliHTML(
         (u) => `
       <tr>
         <td><strong>${escapeHtml(u.name)}</strong> (${escapeHtml(u.sanskritName)})</td>
-        <td>${escapeHtml(SIGNS[u.signIndex].name)}</td>
+        <td>${escapeHtml(localizeSignName(u.signIndex, lang))}</td>
         <td>${escapeHtml(formatDMS(u.degreeInSign))}</td>
-        <td>House ${u.house}</td>
-        <td>Nakshatra: ${escapeHtml(u.nakshatraName)}</td>
+        <td>${escapeHtml(localizeTerm('house', lang))} ${u.house}</td>
+        <td>${escapeHtml(localizeTerm('nakshatra', lang))}: ${escapeHtml(localizeNakshatraName(u.nakshatraName, lang))}</td>
       </tr>`
       )
       .join('');
 
     chunks.push(`
       <section class="chapter">
-        <h2>1. Janma Kundali &amp; Natal Planetary Blueprint</h2>
-        ${explainerBox(
-          'How to read your Birth Chart',
-          'Your D-1 Rashi chart maps your core life areas across the 12 houses starting from your Rising Sign (Lagna), while your D-9 Navamsha chart shows inner planetary strength, marriage harmony, and how your chart matures over time.'
-        )}
+        <h2>1. ${escapeHtml(TAB_TRANSLATIONS.overview[lang])}</h2>
+        ${
+          lang === 'en'
+            ? explainerBox(
+                'How to read your Birth Chart',
+                'Your D-1 Rashi chart maps your core life areas across the 12 houses starting from your Rising Sign (Lagna), while your D-9 Navamsha chart shows inner planetary strength, marriage harmony, and how your chart matures over time.'
+              )
+            : ''
+        }
         <div class="svg-pair">
           <div class="svg-card">
-            ${renderChartSVGString(chart, 'D1', chartStyle, 'D-1 Rashi (Birth Chart)')}
+            ${renderChartSVGString(chart, 'D1', chartStyle, `D-1 · ${localizeTerm('mainBirthChart', lang)}`, lang)}
           </div>
           <div class="svg-card">
-            ${renderChartSVGString(chart, 'D9', chartStyle, 'D-9 Navamsha (Inner Strength & Marriage)')}
+            ${renderChartSVGString(chart, 'D9', chartStyle, 'D-9', lang)}
           </div>
         </div>
 
         <div class="card">
-          <h3>Natal Panchang &amp; Special Lagnas</h3>
+          <h3>${escapeHtml(localizeTerm('birthPanchang', lang))}</h3>
           <table>
             <tbody>
-              <tr><th>Tithi</th><td>${escapeHtml(chart.panchang.tithi.paksha)} ${escapeHtml(chart.panchang.tithi.name)}</td><th>Yoga / Karana</th><td>${escapeHtml(chart.panchang.yoga.name)} / ${escapeHtml(chart.panchang.karana.name)}</td></tr>
-              <tr><th>Vara (Weekday)</th><td>${escapeHtml(chart.panchang.vara.name)}</td><th>Sun / Moon Sign</th><td>${escapeHtml(chart.panchang.sunSign)} / ${escapeHtml(chart.panchang.moonSign)}</td></tr>
-              <tr><th>Arudha Lagna (AL)</th><td>${escapeHtml(SIGNS[chart.specialLagnas.arudhaLagna].name)}</td><th>Upapada Lagna (UL)</th><td>${escapeHtml(SIGNS[chart.specialLagnas.upapadaLagna].name)}</td></tr>
+              <tr><th>Tithi</th><td>${escapeHtml(localizeVerdict(chart.panchang.tithi.paksha, lang))} ${escapeHtml(chart.panchang.tithi.name)}</td><th>Yoga / Karana</th><td>${escapeHtml(chart.panchang.yoga.name)} / ${escapeHtml(chart.panchang.karana.name)}</td></tr>
+              <tr><th>Vara</th><td>${escapeHtml(localizeVara(chart.panchang.vara.name, lang))}</td><th>${escapeHtml(localizePlanetName('Sun', lang))} / ${escapeHtml(localizePlanetName('Moon', lang))}</th><td>${escapeHtml(localizeSignName(chart.panchang.sunSign, lang))} / ${escapeHtml(localizeSignName(chart.panchang.moonSign, lang))}</td></tr>
+              <tr><th>Arudha Lagna (AL)</th><td>${escapeHtml(localizeSignName(chart.specialLagnas.arudhaLagna, lang))}</td><th>Upapada Lagna (UL)</th><td>${escapeHtml(localizeSignName(chart.specialLagnas.upapadaLagna, lang))}</td></tr>
               <tr><th>Sunrise / Sunset</th><td>${escapeHtml(chart.panchang.sunrise || '—')} / ${escapeHtml(chart.panchang.sunset || '—')}</td><th>Ayanamsha</th><td>${escapeHtml(chart.ayanamshaName)} (${chart.ayanamshaValue.toFixed(4)}°)</td></tr>
             </tbody>
           </table>
         </div>
 
         <div class="card">
-          <h3>Graha Sphuta (9 Planetary Longitudes)</h3>
+          <h3>${escapeHtml(localizeTerm('grahaTableTitle', lang))}</h3>
           <table>
-            <thead><tr><th>Planet</th><th>Sign</th><th>Degree</th><th>House</th><th>Nakshatra</th><th>Dignity</th><th>Avastha</th><th>KP Sub</th></tr></thead>
+            <thead><tr><th>${escapeHtml(localizeTerm('planet', lang))}</th><th>${escapeHtml(localizeTerm('sign', lang))}</th><th>${escapeHtml(localizeTerm('degree', lang))}</th><th>${escapeHtml(localizeTerm('house', lang))}</th><th>${escapeHtml(localizeTerm('nakshatra', lang))}</th><th>${escapeHtml(localizeTerm('dignity', lang))}</th><th>${escapeHtml(localizeTerm('avastha', lang))}</th><th>${escapeHtml(localizeTerm('subLord', lang))}</th></tr></thead>
             <tbody>${planetRows}</tbody>
           </table>
         </div>
 
         <div class="card">
-          <h3>Upagrahas (Gulika, Mandi, Dhuma &amp; Shadow Points)</h3>
+          <h3>${escapeHtml(localizeTerm('upagrahasTitle', lang))}</h3>
           <table>
-            <thead><tr><th>Point</th><th>Sign</th><th>Degree</th><th>House</th><th>Meaning</th></tr></thead>
+            <thead><tr><th>${escapeHtml(localizeTerm('point', lang))}</th><th>${escapeHtml(localizeTerm('sign', lang))}</th><th>${escapeHtml(localizeTerm('degree', lang))}</th><th>${escapeHtml(localizeTerm('house', lang))}</th><th>${escapeHtml(localizeTerm('nakshatra', lang))}</th></tr></thead>
             <tbody>${upagrahaRows}</tbody>
           </table>
         </div>
@@ -308,15 +338,37 @@ export function generatePrintableKundaliHTML(
   // ── 2. PREDICTIONS & DAILY ALIGNMENT ─────────────────────────────────────
   if (activeSet.has('predictions')) {
     const daily = computeDailyCosmicAlignment(chart);
+    const locDaily = localizeDailyCosmicSummary(daily, lang);
+    const locAsc = localizeAscendantParagraphs(
+      chart,
+      {
+        headline: report.ascendantReport.headline,
+        p1: report.ascendantReport.personalityParagraph,
+        p2: report.ascendantReport.workAndAmbitionParagraph,
+        p3: report.ascendantReport.loveAndFamilyParagraph,
+        p4: report.ascendantReport.healthAndWellbeingParagraph,
+      },
+      lang
+    );
+    const locMoon = localizeMoonParagraphs(
+      chart,
+      {
+        headline: report.moonAndStarReport.headline,
+        p1: report.moonAndStarReport.emotionalNatureParagraph,
+        p2: report.moonAndStarReport.birthStarParagraph,
+        p3: report.moonAndStarReport.padaInsightParagraph,
+      },
+      lang
+    );
 
     const avakhadaRows = [
       ['Varna', avakhada.varna, 'Vashya', avakhada.vashya],
       ['Yoni', avakhada.yoni, 'Gana', avakhada.gana],
-      ['Nadi', avakhada.nadi, 'Tatva (Element)', avakhada.tatva],
-      ['Sign Lord', avakhada.signLord, 'Star Lord', avakhada.nakshatraLord],
-      ['Paya (Foot)', avakhada.paya, 'Birth Syllable', `${avakhada.namakshar} (${avakhada.allPadaSyllables.join(', ')})`],
-      ['Lucky Numbers', avakhada.luckyNumbers.join(', '), 'Lucky Colors', avakhada.luckyColors.join(', ')],
-      ['Favorable Days', avakhada.luckyDays.join(', '), 'Paya Meaning', avakhada.payaMeaning],
+      ['Nadi', avakhada.nadi, 'Tatva', avakhada.tatva],
+      [localizeTerm('lord', lang), localizePlanetName(avakhada.signLord, lang), localizeTerm('nakshatra', lang), localizePlanetName(avakhada.nakshatraLord, lang)],
+      ['Paya', avakhada.paya, 'Namakshar', `${avakhada.namakshar} (${avakhada.allPadaSyllables.join(', ')})`],
+      ['Lucky #', avakhada.luckyNumbers.join(', '), 'Lucky Colors', avakhada.luckyColors.join(', ')],
+      ['Lucky Days', avakhada.luckyDays.join(', '), 'Paya', avakhada.payaMeaning],
     ]
       .map(([k1, v1, k2, v2]) => `<tr><th>${escapeHtml(k1)}</th><td>${escapeHtml(v1)}</td><th>${escapeHtml(k2)}</th><td>${escapeHtml(v2)}</td></tr>`)
       .join('');
@@ -325,9 +377,8 @@ export function generatePrintableKundaliHTML(
       .map(
         (pc) => `
       <div class="card avoid-break">
-        <div class="card-head"><strong>${escapeHtml(pc.headline)}</strong> <span class="badge">${escapeHtml(pc.statusTag)}</span></div>
-        <div class="muted">${escapeHtml(pc.signAndArea)}</div>
-        <p>${escapeHtml(pc.narrative)}</p>
+        <div class="card-head"><strong>${escapeHtml(localizePlanetName(pc.planet, lang))} · ${escapeHtml(localizeSignName(chart.planets[pc.planet].signIndex, lang))} (H${chart.planets[pc.planet].houseWholeSign})</strong> <span class="badge">${escapeHtml(localizeVerdict(pc.statusTag, lang))}</span></div>
+        <p>${escapeHtml(localizePlanetConsiderationNarrative(chart, pc.planet, pc.narrative, lang))}</p>
       </div>`
       )
       .join('');
@@ -336,10 +387,14 @@ export function generatePrintableKundaliHTML(
       .map(
         (d) => `
       <div class="card avoid-break">
-        <div class="card-head"><strong>${escapeHtml(d.title)}</strong> <span class="badge">${escapeHtml(d.rating)}</span></div>
+        <div class="card-head"><strong>${escapeHtml(localizeDomainTitle(d.id, d.title, lang))}</strong> <span class="badge">${escapeHtml(localizeVerdict(d.rating, lang))}</span></div>
         <div class="muted">${escapeHtml(d.subtitle)}</div>
-        ${d.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}
-        ${d.highlights.length > 0 ? `<ul>${d.highlights.map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul>` : ''}
+        ${
+          lang === 'en'
+            ? d.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')
+            : `<p>${escapeHtml(localizeDomainNarrative(d.id, d.rating, d.paragraphs[0], lang))}</p>`
+        }
+        ${lang === 'en' && d.highlights.length > 0 ? `<ul>${d.highlights.map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul>` : ''}
       </div>`
       )
       .join('');
@@ -348,10 +403,10 @@ export function generatePrintableKundaliHTML(
       .map(
         (b) => `
       <tr>
-        <td><strong>H${b.house}: ${escapeHtml(b.title)}</strong></td>
-        <td>${escapeHtml(b.signName)} (Lord: ${escapeHtml(b.lord)} in H${b.lordHouse})</td>
-        <td>SAV ${b.savBindus} · ${b.bhavaRupas.toFixed(2)} R (${escapeHtml(b.strengthLabel)})</td>
-        <td>${escapeHtml(b.synthesis)}</td>
+        <td><strong>H${b.house}: ${escapeHtml(localizeHouseTheme(b.house, lang))}</strong></td>
+        <td>${escapeHtml(localizeSignName(b.signName, lang))} (${escapeHtml(localizePlanetName(b.lord, lang))} · H${b.lordHouse})</td>
+        <td>SAV ${b.savBindus} · ${b.bhavaRupas.toFixed(2)} R (${escapeHtml(localizeVerdict(b.strengthLabel, lang))})</td>
+        <td>${escapeHtml(localizeHouseReadingText(chart, b.house, b.synthesis, lang))}</td>
       </tr>`
       )
       .join('');
@@ -360,8 +415,8 @@ export function generatePrintableKundaliHTML(
       .map(
         (u) => `
       <tr>
-        <td><strong>${escapeHtml(u.planet)}</strong><div class="muted">${escapeHtml(u.reason)}</div></td>
-        <td>${escapeHtml(u.remedy.beejMantra)}<div class="muted">Gemstone: ${u.gemstoneAllowed ? escapeHtml(u.remedy.gemstone) : 'Caution'} — ${escapeHtml(u.gemstoneNote)}</div></td>
+        <td><strong>${escapeHtml(localizePlanetName(u.planet, lang))}</strong><div class="muted">${escapeHtml(u.reason)}</div></td>
+        <td>${escapeHtml(u.remedy.beejMantra)}<div class="muted">${escapeHtml(localizeTerm('gemstone', lang))}: ${u.gemstoneAllowed ? escapeHtml(u.remedy.gemstone) : 'Caution'} — ${escapeHtml(u.gemstoneNote)}</div></td>
         <td>${escapeHtml(u.remedy.daan)} · ${escapeHtml(u.remedy.lifestyle)}</td>
       </tr>`
       )
@@ -369,51 +424,55 @@ export function generatePrintableKundaliHTML(
 
     chunks.push(`
       <section class="chapter">
-        <h2>2. Daily Alignment, Avakhada Chakra &amp; Life Predictions</h2>
-        ${explainerBox(
-          'How to use these Predictions',
-          'Your Ascendant sets your overall path, your Moon sign reflects emotional rhythms, Planetary Considerations show how each of the 9 planets expresses itself in plain English, and Life Domains summarize career, finances, relationships, health, education, and spiritual growth.'
-        )}
+        <h2>2. ${escapeHtml(TAB_TRANSLATIONS.predictions[lang])}</h2>
+        ${
+          lang === 'en'
+            ? explainerBox(
+                'How to use these Predictions',
+                'Your Ascendant sets your overall path, your Moon sign reflects emotional rhythms, Planetary Considerations show how each of the 9 planets expresses itself in plain English, and Life Domains summarize career, finances, relationships, health, education, and spiritual growth.'
+              )
+            : ''
+        }
 
         <div class="card avoid-break">
-          <div class="card-head"><strong>Current Cosmic Alignment (${escapeHtml(daily.dateLabel)})</strong> <span class="badge">${daily.score}/100 · ${escapeHtml(daily.dayRating)}</span></div>
-          <p><strong>Today's Moon:</strong> ${escapeHtml(daily.todayMoonSign)} · ${escapeHtml(daily.todayNakshatra)} | <strong>Tara Bala:</strong> ${escapeHtml(daily.taraBala.name)} (${escapeHtml(daily.taraBala.quality)}) — ${escapeHtml(daily.taraBala.meaning)} | <strong>Chandrabala:</strong> House ${daily.chandrabala.houseFromNatalMoon} (${escapeHtml(daily.chandrabala.meaning)})</p>
-          <p><strong>Best Window:</strong> ${escapeHtml(daily.powerWindow)} &nbsp;|&nbsp; <strong>Mindful Window:</strong> ${escapeHtml(daily.cautionWindow)}</p>
-          <p><strong>Supportive Today:</strong> ${escapeHtml(daily.dos.join('; '))}</p>
-          <p><strong>Avoid Overextending:</strong> ${escapeHtml(daily.donts.join('; '))}</p>
-          <p><strong>Daily Practice:</strong> ${escapeHtml(daily.dailyRitual)}</p>
+          <div class="card-head"><strong>${escapeHtml(localizeTerm('dailyAlignment', lang))} (${escapeHtml(daily.dateLabel)})</strong> <span class="badge">${escapeHtml(locDaily.headline)}</span></div>
+          <p>${escapeHtml(locDaily.guidance)}</p>
+          <p><strong>${escapeHtml(localizeTerm('powerWindow', lang))}:</strong> ${escapeHtml(daily.powerWindow)} &nbsp;|&nbsp; <strong>${escapeHtml(localizeTerm('cautionWindow', lang))}:</strong> ${escapeHtml(daily.cautionWindow)}</p>
+          <p><strong>${escapeHtml(localizeTerm('todaysDos', lang))}:</strong> ${escapeHtml(daily.dos.join('; '))}</p>
+          <p><strong>${escapeHtml(localizeTerm('todaysDonts', lang))}:</strong> ${escapeHtml(daily.donts.join('; '))}</p>
+          <p><strong>${escapeHtml(localizeTerm('dailyRitual', lang))}:</strong> ${escapeHtml(daily.dailyRitual)}</p>
         </div>
 
         <div class="card">
-          <h3>Avakhada Chakra (Personal Astrological Identity)</h3>
+          <h3>${escapeHtml(localizeTerm('avakhadaTitle', lang))}</h3>
           <table><tbody>${avakhadaRows}</tbody></table>
         </div>
 
         <div class="card avoid-break">
-          <h3>${escapeHtml(report.ascendantReport.headline)}</h3>
-          <p>${escapeHtml(report.ascendantReport.personalityParagraph)}</p>
-          <p>${escapeHtml(report.ascendantReport.workAndAmbitionParagraph)}</p>
-          <p>${escapeHtml(report.ascendantReport.loveAndFamilyParagraph)}</p>
-          <p>${escapeHtml(report.ascendantReport.healthAndWellbeingParagraph)}</p>
+          <h3>${escapeHtml(locAsc.headline)}</h3>
+          <p>${escapeHtml(locAsc.p1)}</p>
+          <p>${escapeHtml(locAsc.p2)}</p>
+          <p>${escapeHtml(locAsc.p3)}</p>
+          <p>${escapeHtml(locAsc.p4)}</p>
         </div>
 
         <div class="card avoid-break">
-          <h3>${escapeHtml(report.moonAndStarReport.headline)}</h3>
-          <p>${escapeHtml(report.moonAndStarReport.emotionalNatureParagraph)}</p>
-          <p>${escapeHtml(report.moonAndStarReport.birthStarParagraph)}</p>
-          <p>${escapeHtml(report.moonAndStarReport.padaInsightParagraph)}</p>
+          <h3>${escapeHtml(locMoon.headline)}</h3>
+          <p>${escapeHtml(locMoon.p1)}</p>
+          <p>${escapeHtml(locMoon.p2)}</p>
+          <p>${escapeHtml(locMoon.p3)}</p>
         </div>
 
-        <h3>Planetary Considerations (All 9 Grahas)</h3>
+        <h3>${escapeHtml(localizeTerm('planetaryConsiderationsTitle', lang))}</h3>
         ${planetConsiderations}
 
-        <h3>Detailed Life Domain Reports</h3>
+        <h3>${escapeHtml(localizeTerm('lifeDomainsTitle', lang))}</h3>
         ${domainCards}
 
         <div class="card">
-          <h3>12 Houses (Bhava-by-Bhava Reading)</h3>
+          <h3>${escapeHtml(localizeTerm('bhavaByBhavaTitle', lang))}</h3>
           <table>
-            <thead><tr><th>House</th><th>Sign &amp; Lord</th><th>Strength</th><th>Plain-English Interpretation</th></tr></thead>
+            <thead><tr><th>${escapeHtml(localizeTerm('house', lang))}</th><th>${escapeHtml(localizeTerm('sign', lang))} &amp; ${escapeHtml(localizeTerm('lord', lang))}</th><th>${escapeHtml(localizeTerm('score', lang))}</th><th>${escapeHtml(localizeTerm('summary', lang))}</th></tr></thead>
             <tbody>${houseRows}</tbody>
           </table>
         </div>
@@ -421,9 +480,9 @@ export function generatePrintableKundaliHTML(
         ${
           fullReading.upayas.length > 0
             ? `<div class="card">
-                <h3>Personalized Remedies &amp; Practical Guidance (Upayas)</h3>
+                <h3>${escapeHtml(localizeTerm('remediesTitle', lang))}</h3>
                 <table>
-                  <thead><tr><th>Planet &amp; Reason</th><th>Mantra &amp; Gemstone Guidance</th><th>Charity &amp; Everyday Action</th></tr></thead>
+                  <thead><tr><th>${escapeHtml(localizeTerm('planet', lang))}</th><th>${escapeHtml(localizeTerm('mantra', lang))} &amp; ${escapeHtml(localizeTerm('gemstone', lang))}</th><th>${escapeHtml(localizeTerm('charity', lang))} &amp; ${escapeHtml(localizeTerm('lifestyle', lang))}</th></tr></thead>
                   <tbody>${remedyRows}</tbody>
                 </table>
               </div>`
@@ -471,7 +530,7 @@ export function generatePrintableKundaliHTML(
 
     chunks.push(`
       <section class="chapter">
-        <h2>3. Live Enquiry Q&amp;A &amp; 6-Year Breakthrough Roadmap</h2>
+        <h2>3. ${escapeHtml(TAB_TRANSLATIONS.enquiry[lang])}</h2>
         ${explainerBox(
           'How this Roadmap works',
           'Upcoming life milestones combine your running Vimshottari Mahadasha and Antardasha lords with slow-moving Jupiter and Saturn transits to highlight key growth chapters over the next 6 years.'
@@ -570,10 +629,10 @@ export function generatePrintableKundaliHTML(
 
     chunks.push(`
       <section class="chapter">
-        <h2>4. Planetary Periods (Dashas) &amp; Jaimini Chara Karakas</h2>
+        <h2>4. ${escapeHtml(TAB_TRANSLATIONS.dashas[lang])}</h2>
         ${explainerBox(
-          'Current Chapter Overview',
-          report.dashaReport.currentChapterHeadline + ' — ' + report.dashaReport.practicalTakeaway
+          localizeTerm('runningChapter', lang),
+          localizeDashaChapterSummary(chart, report.dashaReport.currentChapterHeadline + ' — ' + report.dashaReport.practicalTakeaway, lang)
         )}
         <div class="card avoid-break">
           <p><strong>Major Chapter:</strong> ${escapeHtml(report.dashaReport.mahadashaParagraph)}</p>
@@ -641,22 +700,26 @@ export function generatePrintableKundaliHTML(
 
     chunks.push(`
       <section class="chapter">
-        <h2>5. Varshaphala (Annual Solar Return · Year ${varsha.targetYear}, Age ${varsha.ageAtReturn})</h2>
-        ${explainerBox(
-          'What Varshaphala shows',
-          'Calculated for the exact minute each year when the Sun returns to your exact birth degree. Muntha acts like your moving yearly spotlight house, and Varshesha is the planet steering that 12-month chapter.'
-        )}
+        <h2>5. ${escapeHtml(TAB_TRANSLATIONS.varshaphala[lang])} (${varsha.targetYear})</h2>
+        ${
+          lang === 'en'
+            ? explainerBox(
+                'What Varshaphala shows',
+                'Calculated for the exact minute each year when the Sun returns to your exact birth degree. Muntha acts like your moving yearly spotlight house, and Varshesha is the planet steering that 12-month chapter.'
+              )
+            : ''
+        }
         <div class="two-col">
           <div class="card">
-            <h3>Annual Header Summary</h3>
-            <p><strong>Solar Return Moment:</strong> ${escapeHtml(varsha.solarReturnDate)} at ${escapeHtml(varsha.solarReturnTime)}</p>
-            <p><strong>Annual Ascendant:</strong> ${escapeHtml(varsha.varshaChart.ascendant.signName)} (${varsha.varshaChart.ascendant.degreeInSign.toFixed(2)}°)</p>
-            <p><strong>Muntha:</strong> ${escapeHtml(varsha.muntha.signName)} in House ${varsha.muntha.houseInVarsha} (Lord: ${escapeHtml(varsha.muntha.lord)}) — ${escapeHtml(varsha.muntha.interpretation)}</p>
-            <p><strong>Varshesha (Year Lord):</strong> ${escapeHtml(varsha.varshesha.planet)} (${escapeHtml(varsha.varshesha.reason)}) — ${escapeHtml(varsha.varshesha.outlook)}</p>
-            <p><strong>Year Overview:</strong> ${escapeHtml(varsha.annualSummary)}</p>
+            <h3>${escapeHtml(localizeTerm('varshaphalaTitle', lang))}</h3>
+            <p><strong>${escapeHtml(localizeTerm('solarReturn', lang))}:</strong> ${escapeHtml(varsha.solarReturnDate)} · ${escapeHtml(varsha.solarReturnTime)}</p>
+            <p><strong>Ascendant:</strong> ${escapeHtml(localizeSignName(varsha.varshaChart.ascendant.signIndex, lang))} (${varsha.varshaChart.ascendant.degreeInSign.toFixed(2)}°)</p>
+            <p><strong>${escapeHtml(localizeTerm('muntha', lang))}:</strong> ${escapeHtml(localizeSignName(varsha.muntha.signIndex, lang))} · H${varsha.muntha.houseInVarsha} (${escapeHtml(localizePlanetName(varsha.muntha.lord, lang))})</p>
+            <p><strong>${escapeHtml(localizeTerm('varshesha', lang))}:</strong> ${escapeHtml(localizePlanetName(varsha.varshesha.planet, lang))}</p>
+            <p><strong>${escapeHtml(localizeTerm('summary', lang))}:</strong> ${escapeHtml(localizeVarshaSummary(varsha, lang))}</p>
           </div>
           <div class="svg-card">
-            ${renderChartSVGString(varsha.varshaChart, 'D1', chartStyle, `Varsha Chart ${varsha.targetYear}`)}
+            ${renderChartSVGString(varsha.varshaChart, 'D1', chartStyle, `Varsha ${varsha.targetYear}`, lang)}
           </div>
         </div>
 
@@ -711,7 +774,7 @@ export function generatePrintableKundaliHTML(
 
     chunks.push(`
       <section class="chapter">
-        <h2>6. Planetary Strengths (Shadbala), Ashtakavarga &amp; Shodashvarga</h2>
+        <h2>6. ${escapeHtml(TAB_TRANSLATIONS.strengths[lang])}</h2>
         ${explainerBox(
           'What Strength & Points measure',
           'Shadbala scores each planet’s 6-fold muscular power in Rupas (ratio >= 100% means the planet reliably delivers results). Sarvashtakavarga distributes 337 total points across the 12 signs—signs with 28+ points bring supportive transits and abundance.'
@@ -767,7 +830,7 @@ export function generatePrintableKundaliHTML(
 
     chunks.push(`
       <section class="chapter">
-        <h2>7. Classical Yogas &amp; Doshas (${chart.yogas.length} Detected)</h2>
+        <h2>7. ${escapeHtml(TAB_TRANSLATIONS.yogas[lang])} (${chart.yogas.length})</h2>
         ${explainerBox(
           'How Yogas & Doshas work',
           'Yogas are special planetary combinations (like Raja Yoga for leadership or Dhana Yoga for wealth). Doshas highlight areas asking for conscious care—always check cancellation notes (Bhanga) before worrying!'
@@ -818,7 +881,7 @@ export function generatePrintableKundaliHTML(
 
     chunks.push(`
       <section class="chapter">
-        <h2>8. Krishnamurti Paddhati (KP) &amp; Jaimini Sutras</h2>
+        <h2>8. ${escapeHtml(TAB_TRANSLATIONS.kp_jaimini[lang])}</h2>
         ${explainerBox(
           'Why KP & Jaimini are loved for timing',
           'KP divides each zodiac sign down to the Star Lord and Sub-Lord using Placidus houses—if the Sub-Lord of a house connects to supportive houses, the event is promised. Jaimini uses Arudha Padas to show how the outer world perceives your wealth, career, and relationships.'
@@ -876,7 +939,7 @@ export function generatePrintableKundaliHTML(
 
     chunks.push(`
       <section class="chapter">
-        <h2>9. Bhrigu Nandi Nadi, BCP &amp; Ashtamangala Prashna</h2>
+        <h2>9. ${escapeHtml(TAB_TRANSLATIONS.nadi_prashna[lang])}</h2>
         ${explainerBox(
           'Nadi & Prashna explained',
           'Bhrigu Nandi Nadi reads planets along 1-5-9 directional trines (Jupiter = self, Saturn = career), BCP maps each year of age cleanly onto houses 1–12 in repeating 12-year cycles, and Keraleeya Ashtamangala uses 3 cowrie stacks + classical Sphutas to weigh outcomes.'
@@ -947,7 +1010,7 @@ export function generatePrintableKundaliHTML(
 
     chunks.push(`
       <section class="chapter">
-        <h2>10. Drik Panchang, Gochar Transits, Muhurta, Vrata Calendar &amp; Eclipses</h2>
+        <h2>10. ${escapeHtml(TAB_TRANSLATIONS.gochar[lang])}</h2>
         ${explainerBox(
           'Daily Timing & Transit Guide',
           'Gochar tracks where today’s planets sit relative to your Moon and Lagna (plus Sade Sati check), while Drik Panchang, Choghadiya, Shubha Muhurtas, Hindu Vrata dates, and Eclipses help plan important days cleanly.'
@@ -1023,19 +1086,15 @@ export function generatePrintableKundaliHTML(
 
       chunks.push(`
         <section class="chapter">
-          <h2>11. Kundali Milan &amp; Synastry: ${escapeHtml(chart.input.name)} &amp; ${escapeHtml(p2.input.name)}</h2>
-          ${explainerBox(
-            'Compatibility Guide',
-            'Ashtakoota scores 8 foundational relationship dimensions out of 36, Dashakoota adds South Indian compatibility checks, Manglik & Papa Samya check energy balance, and the Synastry Timeline shows how both partners’ planetary chapters harmonize year by year.'
-          )}
+          <h2>11. ${escapeHtml(TAB_TRANSLATIONS.milan[lang])}: ${escapeHtml(chart.input.name)} &amp; ${escapeHtml(p2.input.name)}</h2>
           <div class="card avoid-break">
-            <div class="card-head"><strong>Overall Milan Verdict: ${milan.totalPoints} / 36</strong> <span class="badge">${escapeHtml(milan.verdict)}</span></div>
-            <p>${escapeHtml(milan.overallSummary)}</p>
-            <p><strong>Manglik Check:</strong> ${escapeHtml(milan.manglikCheck.note)} | <strong>Papa Samya:</strong> ${escapeHtml(milan.papaSamya.note)} | <strong>Dashakoota:</strong> ${milan.dashakoota.score}/${milan.dashakoota.maxScore}</p>
+            <div class="card-head"><strong>${escapeHtml(localizeTerm('totalScore', lang))}: ${milan.totalPoints} / 36</strong> <span class="badge">${escapeHtml(localizeVerdict(milan.verdict, lang))}</span></div>
+            <p>${escapeHtml(localizeMilanSummary(milan, chart.input.name, p2.input.name, lang))}</p>
+            <p><strong>${escapeHtml(localizeTerm('manglikCheck', lang))}:</strong> ${escapeHtml(milan.manglikCheck.note)} | <strong>Papa Samya:</strong> ${escapeHtml(milan.papaSamya.note)} | <strong>${escapeHtml(localizeTerm('dashakoota', lang))}:</strong> ${milan.dashakoota.score}/${milan.dashakoota.maxScore}</p>
           </div>
           <div class="svg-pair">
-            <div class="svg-card">${renderChartSVGString(chart, 'D1', chartStyle, `${chart.input.name} (D-1)`)}</div>
-            <div class="svg-card">${renderChartSVGString(p2, 'D1', chartStyle, `${p2.input.name} (D-1)`)}</div>
+            <div class="svg-card">${renderChartSVGString(chart, 'D1', chartStyle, `${chart.input.name} (D-1)`, lang)}</div>
+            <div class="svg-card">${renderChartSVGString(p2, 'D1', chartStyle, `${p2.input.name} (D-1)`, lang)}</div>
           </div>
           <div class="card">
             <h3>Ashtakoota Guna Milan (36-Point Matrix)</h3>
@@ -1050,7 +1109,7 @@ export function generatePrintableKundaliHTML(
     } else {
       chunks.push(`
         <section class="chapter">
-          <h2>11. Kundali Milan &amp; Relationship Synastry</h2>
+          <h2>11. ${escapeHtml(TAB_TRANSLATIONS.milan[lang])}</h2>
           <div class="card">
             <p>To include the full 36-point Ashtakoota comparison and 16-year Synastry timeline, select a Partner chart inside the <strong>Kundali Milan tab</strong> or in the <strong>PDF Export dialog</strong> before generating the PDF.</p>
           </div>
@@ -1090,7 +1149,7 @@ export function generatePrintableKundaliHTML(
 
     chunks.push(`
       <section class="chapter">
-        <h2>12. Personalized Vastu Shastra &amp; Global Astro-Cartography</h2>
+        <h2>12. ${escapeHtml(TAB_TRANSLATIONS.vastu_geo[lang])}</h2>
         ${explainerBox(
           'Space & Relocation Alignment',
           'Vastu tailors the 8 classical directions to the dignity of each directional planet in your birth chart. Astro-Cartography recalculates where your planets land on the 1st/4th/7th/10th angles across major global cities.'
@@ -1133,7 +1192,7 @@ export function generatePrintableKundaliHTML(
 
     chunks.push(`
       <section class="chapter">
-        <h2>13. Vedic Numerology, Lo Shu Grid &amp; Lal Kitab</h2>
+        <h2>13. ${escapeHtml(TAB_TRANSLATIONS.tools[lang])}</h2>
         ${explainerBox(
           'Numbers & Karmic Remedies',
           'Mulank (Psychic #) comes from your birth day, Bhagyank (Destiny #) from your full date of birth, Name # maps your Chaldean name vibration, the 3x3 Lo Shu grid reveals missing vs amplified planes, and Lal Kitab inspects Pakka Ghar & ancestral Rins (debts).'
@@ -1164,17 +1223,18 @@ export function generatePrintableKundaliHTML(
     `);
   }
 
-  const selectedLabels = PDF_SECTIONS.filter((s) => activeSet.has(s.id)).map((s) => s.label);
+  const selectedLabels = PDF_SECTIONS.filter((s) => activeSet.has(s.id)).map((s) => TAB_TRANSLATIONS[s.id][lang]);
   const subtitleScope =
     selectedLabels.length === PDF_SECTIONS.length
-      ? 'Complete All-Options Vedic Astrology Master Dossier'
+      ? localizeTerm('allOptionsPdf', lang)
       : selectedLabels.join(' · ');
 
+  const activeMD = chart.vimshottariDashas.find((d) => d.isCurrent);
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${lang}">
 <head>
   <meta charset="utf-8" />
-  <title>Jyotish Siddhanta — ${escapeHtml(chart.input.name)} Kundali PDF Report</title>
+  <title>${escapeHtml(BRAND_TITLES[lang])} — ${escapeHtml(chart.input.name)}</title>
   <style>
     @page { size: A4; margin: 13mm; }
     * { box-sizing: border-box; }
@@ -1341,15 +1401,15 @@ export function generatePrintableKundaliHTML(
   </div>
 
   <div class="header">
-    <div class="brand">Jyotish Siddhanta · ${escapeHtml(subtitleScope)}</div>
+    <div class="brand">${escapeHtml(BRAND_TITLES[lang])} · ${escapeHtml(subtitleScope)}</div>
     <h1>${escapeHtml(chart.input.name)}</h1>
     <div class="meta-grid">
-      <div><strong>Date &amp; Time:</strong> ${escapeHtml(chart.input.date)} at ${escapeHtml(chart.input.time)}</div>
+      <div><strong>Date &amp; Time:</strong> ${escapeHtml(chart.input.date)} · ${escapeHtml(chart.input.time)}</div>
       <div><strong>Place:</strong> ${escapeHtml(chart.input.placeName)} (${chart.input.latitude.toFixed(3)}°, ${chart.input.longitude.toFixed(3)}°)</div>
       <div><strong>Ayanamsha:</strong> ${escapeHtml(chart.ayanamshaName)} (${chart.ayanamshaValue.toFixed(4)}°)</div>
-      <div><strong>Ascendant (Lagna):</strong> ${escapeHtml(chart.ascendant.signName)} (${chart.ascendant.degreeInSign.toFixed(2)}°)</div>
-      <div><strong>Moon Sign (Rashi):</strong> ${escapeHtml(chart.planets.Moon.signName)} · ${escapeHtml(chart.planets.Moon.nakshatraName)} (P${chart.planets.Moon.nakshatraPada})</div>
-      <div><strong>Running Vimshottari:</strong> ${escapeHtml(chart.vimshottariDashas.find((d) => d.isCurrent)?.planet || '—')}</div>
+      <div><strong>${escapeHtml(localizeTerm('risingSign', lang))}:</strong> ${escapeHtml(localizeSignName(chart.ascendant.signIndex, lang))} (${chart.ascendant.degreeInSign.toFixed(2)}°)</div>
+      <div><strong>${escapeHtml(localizeTerm('moonAndStar', lang))}:</strong> ${escapeHtml(localizeSignName(chart.planets.Moon.signIndex, lang))} · ${escapeHtml(localizeNakshatraName(chart.planets.Moon.nakshatraIndex, lang))} (P${chart.planets.Moon.nakshatraPada})</div>
+      <div><strong>${escapeHtml(localizeTerm('runningChapter', lang))}:</strong> ${activeMD ? escapeHtml(localizePlanetName(activeMD.planet, lang)) : '—'}</div>
     </div>
   </div>
 

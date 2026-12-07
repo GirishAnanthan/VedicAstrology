@@ -2,6 +2,7 @@ import React from 'react';
 import type { KundaliChart, PlanetId, VargaId } from '../engine/types';
 import { ALL_PLANETS, NAKSHATRAS, PLANET_META, SIGNS } from '../engine/constants';
 import { norm360 } from '../engine/ephemeris';
+import { useLang } from '../i18n/LanguageContext';
 
 export type ChartStyle = 'north' | 'south' | 'east' | 'wheel';
 
@@ -28,6 +29,7 @@ interface ChartToken {
 function getTokensBySign(
   chart: KundaliChart,
   varga: VargaId,
+  tPlanetAbbr: (p: PlanetId) => string,
   transitChart?: KundaliChart | null
 ): Map<number, ChartToken[]> {
   const map = new Map<number, ChartToken[]>();
@@ -47,9 +49,10 @@ function getTokensBySign(
     if (p.isVargottama) markers.push('◈');
 
     const degVal = varga === 'D1' ? Math.floor(p.degreeInSign) : Math.floor((norm360(p.siderealLongitude) * Number(varga.slice(1))) % 30);
+    const localAbbr = tPlanetAbbr(pid);
     map.get(signIdx)!.push({
       id: pid,
-      abbr: p.abbr,
+      abbr: localAbbr,
       color: PLANET_META[pid].color,
       degLabel: `${String(degVal).padStart(2, '0')}°`,
       markers: markers.join(''),
@@ -61,7 +64,7 @@ function getTokensBySign(
       const tp = transitChart.planets[pid];
       map.get(tp.signIndex)!.push({
         id: pid,
-        abbr: `T·${tp.abbr}`,
+        abbr: `T·${tPlanetAbbr(pid)}`,
         color: 'var(--accent-peacock)',
         degLabel: `${String(Math.floor(tp.degreeInSign)).padStart(2, '0')}°`,
         markers: tp.isRetrograde && pid !== 'Rahu' && pid !== 'Ketu' ? 'R' : '',
@@ -122,9 +125,10 @@ export const KundaliChartSVG: React.FC<KundaliChartSVGProps> = ({
   title,
   compact = false,
 }) => {
+  const { tPlanetAbbr, tSign } = useLang();
   const vChart = chart.vargas[varga];
   const ascSign = vChart.ascendantSignIndex;
-  const tokensBySign = getTokensBySign(chart, varga, transitChart);
+  const tokensBySign = getTokensBySign(chart, varga, tPlanetAbbr, transitChart);
 
   const renderTokenLines = (
     tokens: ChartToken[],
@@ -344,7 +348,7 @@ export const KundaliChartSVG: React.FC<KundaliChartSVGProps> = ({
                 fill={isAsc ? 'var(--accent-sindoor)' : 'var(--ink-muted)'}
                 className="font-mono-tech pointer-events-none"
               >
-                {SIGNS[signIdx].sanskrit.slice(0, 3)} · H{house}
+                {tSign(signIdx).slice(0, 4)} · H{house}
               </text>
               {renderTokenLines(tokens, x + cell / 2, y + cell / 2 + 8, 1, compact ? 9.5 : 10.5)}
             </g>
@@ -381,7 +385,7 @@ export const KundaliChartSVG: React.FC<KundaliChartSVGProps> = ({
           fontWeight="600"
           fill="var(--accent-sindoor)"
         >
-          Lagna: {SIGNS[ascSign].name} ({SIGNS[ascSign].sanskrit})
+          {tSign(ascSign)} ({SIGNS[ascSign].sanskrit})
         </text>
         <text
           x={200}
@@ -468,7 +472,7 @@ export const KundaliChartSVG: React.FC<KundaliChartSVGProps> = ({
                 fill={isAsc ? 'var(--accent-sindoor)' : 'var(--ink-muted)'}
                 className="font-mono-tech pointer-events-none"
               >
-                {SIGNS[b.signIdx].sanskrit.slice(0, 3)}
+                {tSign(b.signIdx).slice(0, 4)}
               </text>
               {renderTokenLines(tokens, b.cx, b.cy, 1, 9.5)}
             </g>
@@ -479,7 +483,7 @@ export const KundaliChartSVG: React.FC<KundaliChartSVGProps> = ({
           {vChart.id}
         </text>
         <text x={200} y={209} textAnchor="middle" fontSize="10.5" fill="var(--accent-sindoor)" fontWeight="600">
-          {SIGNS[ascSign].sanskrit} Lagna
+          {tSign(ascSign)}
         </text>
       </svg>
     );
@@ -656,7 +660,7 @@ export const KundaliChartSVG: React.FC<KundaliChartSVGProps> = ({
               fill={PLANET_META[pt.id].color}
               className="font-mono-tech"
             >
-              {p.abbr}
+              {tPlanetAbbr(pt.id)}
               {p.isRetrograde && pt.id !== 'Rahu' && pt.id !== 'Ketu' ? 'R' : ''}
             </text>
           </g>
@@ -665,7 +669,7 @@ export const KundaliChartSVG: React.FC<KundaliChartSVGProps> = ({
 
       {/* Center Info */}
       <text x={cx} y={cy - 10} textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--ink-primary)" className="font-serif-display">
-        {SIGNS[ascSign].sanskrit}
+        {tSign(ascSign)}
       </text>
       <text x={cx} y={cy + 6} textAnchor="middle" fontSize="9.5" fill="var(--accent-sindoor)" className="font-mono-tech">
         Asc {Math.floor(chart.ascendant.degreeInSign)}°{String(Math.floor((chart.ascendant.degreeInSign % 1) * 60)).padStart(2, '0')}&apos;

@@ -1,12 +1,14 @@
 import type { KundaliChart } from './types';
 import { computeKPAnalysis } from './kp';
 import { computeDailyCosmicAlignment } from './dailyCosmic';
+import { LANGUAGES, type LangCode } from '../i18n/translations';
 
 export type AIProvider = 'gemini' | 'openai';
 
 export interface AICopilotConfig {
   provider: AIProvider;
   apiKey: string;
+  lang?: LangCode;
 }
 
 export function buildGroundedChartContext(chart: KundaliChart): string {
@@ -66,9 +68,10 @@ export async function askAICopilot(
   }
 
   const chartContext = buildGroundedChartContext(chart);
+  const langLabel = LANGUAGES.find((l) => l.code === (config.lang ?? 'en'))?.label || 'English';
   const systemPrompt =
     `You are an expert, empathetic Indian Vedic Astrologer (versed in Parashari, KP, Jaimini, Nadi, and Panchang). ` +
-    `Answer the user's question in warm, clear, everyday plain English (avoid overwhelming Sanskrit jargon; explain concepts naturally). ` +
+    `Answer the user's question in ${langLabel} in warm, clear, everyday language (avoid overwhelming jargon; explain concepts naturally). ` +
     `Base every astrological statement strictly on the verified computed horoscope JSON below — never invent planetary placements or dates.\n\n` +
     `COMPUTED HOROSCOPE DATA:\n${chartContext}`;
 

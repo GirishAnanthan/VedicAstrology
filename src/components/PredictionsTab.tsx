@@ -6,12 +6,24 @@ import { synthesizeChartReading } from '../engine/predictions';
 import { getUpcomingTimelineForecast } from '../engine/enquiry';
 import { computeAvakhadaChakra, computeDailyCosmicAlignment } from '../engine/dailyCosmic';
 import { buildCommercialHoroscopeReport } from '../engine/commercialReports';
+import { useLang } from '../i18n/LanguageContext';
+import {
+  localizeAscendantParagraphs,
+  localizeDailyCosmicSummary,
+  localizeDashaChapterSummary,
+  localizeDomainNarrative,
+  localizeDomainTitle,
+  localizeHouseReadingText,
+  localizeMoonParagraphs,
+  localizePlanetConsiderationNarrative,
+} from '../i18n/localizedNarrative';
 
 interface PredictionsTabProps {
   chart: KundaliChart;
 }
 
 export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
+  const { lang, tTerm, tSign, tPlanet, tNakshatra, tHouse, tVerdict } = useLang();
   const reading = useMemo(() => synthesizeChartReading(chart), [chart]);
   const commercial = useMemo(() => buildCommercialHoroscopeReport(chart), [chart]);
   const avakhada = useMemo(() => computeAvakhadaChakra(chart), [chart]);
@@ -24,6 +36,30 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
   const activePlanetReport =
     commercial.planetaryConsiderations.find((p) => p.planet === selectedPlanet) ??
     commercial.planetaryConsiderations[0];
+
+  const locDaily = localizeDailyCosmicSummary(daily, lang);
+  const locAsc = localizeAscendantParagraphs(
+    chart,
+    {
+      headline: commercial.ascendantReport.headline,
+      p1: commercial.ascendantReport.personalityParagraph,
+      p2: commercial.ascendantReport.workAndAmbitionParagraph,
+      p3: commercial.ascendantReport.loveAndFamilyParagraph,
+      p4: commercial.ascendantReport.healthAndWellbeingParagraph,
+    },
+    lang
+  );
+  const locMoon = localizeMoonParagraphs(
+    chart,
+    {
+      headline: commercial.moonAndStarReport.headline,
+      p1: commercial.moonAndStarReport.emotionalNatureParagraph,
+      p2: commercial.moonAndStarReport.birthStarParagraph,
+      p3: commercial.moonAndStarReport.padaInsightParagraph,
+    },
+    lang
+  );
+  const locDashaSummary = localizeDashaChapterSummary(chart, commercial.dashaReport.mahadashaParagraph, lang);
 
   const dayBadgeClass =
     daily.dayRating === 'Green (Peak Day)'
@@ -40,30 +76,29 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
           <div>
             <div className="text-xs font-semibold text-[var(--accent-peacock)] flex items-center gap-1.5">
               <Sun className="w-4 h-4" />
-              Today’s Personalized Alignment ({daily.dateLabel})
+              {tTerm('dailyAlignment')} ({daily.dateLabel})
             </div>
             <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)] mt-0.5">
-              {daily.dayRating} · Alignment Score {daily.score}/100
+              {locDaily.headline}
             </h3>
             <p className="text-xs text-[var(--ink-muted)]">
-              Today’s Moon is in {daily.todayMoonSign} ({daily.todayNakshatra} star) — {daily.taraBala.name} Star Cycle
+              {tPlanet('Moon')}: {tSign(daily.todayMoonSign)} ({tNakshatra(daily.todayNakshatra)}) · {daily.taraBala.name}
             </p>
           </div>
           <span className={`px-3 py-1 rounded-full text-xs font-semibold ${dayBadgeClass}`}>
-            {daily.taraBala.quality}
+            {tVerdict(daily.taraBala.quality)}
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
           <div className="space-y-2">
-            <p className="text-[var(--ink-primary)] leading-relaxed">{daily.taraBala.meaning}</p>
-            <p className="text-[var(--ink-secondary)] leading-relaxed">{daily.chandrabala.meaning}</p>
+            <p className="text-[var(--ink-primary)] leading-relaxed">{locDaily.guidance}</p>
             <div className="flex flex-wrap gap-3 pt-1 font-mono-tech text-[11px]">
               <span className="px-2 py-1 rounded bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)] inline-flex items-center gap-1">
-                <Clock className="w-3 h-3" /> Power Window: {daily.powerWindow}
+                <Clock className="w-3 h-3" /> {tTerm('powerWindow')}: {daily.powerWindow}
               </span>
               <span className="px-2 py-1 rounded bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]">
-                Caution Window: {daily.cautionWindow}
+                {tTerm('cautionWindow')}: {daily.cautionWindow}
               </span>
             </div>
           </div>
@@ -71,7 +106,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="rounded-lg bg-[var(--bg-subtle)]/50 p-3 space-y-1.5">
               <div className="font-semibold text-[var(--accent-peacock)] flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Today’s Do’s
+                <CheckCircle2 className="w-3.5 h-3.5" /> {tTerm('todaysDos')}
               </div>
               <ul className="space-y-1 text-[var(--ink-secondary)] list-disc pl-4">
                 {daily.dos.map((d, i) => (
@@ -81,7 +116,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
             </div>
             <div className="rounded-lg bg-[var(--bg-subtle)]/50 p-3 space-y-1.5">
               <div className="font-semibold text-[var(--accent-sindoor)] flex items-center gap-1">
-                <XCircle className="w-3.5 h-3.5" /> Today’s Don’ts
+                <XCircle className="w-3.5 h-3.5" /> {tTerm('todaysDonts')}
               </div>
               <ul className="space-y-1 text-[var(--ink-secondary)] list-disc pl-4">
                 {daily.donts.map((d, i) => (
@@ -93,7 +128,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
         </div>
 
         <div className="rounded-lg bg-[var(--bg-chart)] border border-[var(--border-hairline)] p-3 text-xs text-[var(--ink-secondary)]">
-          <strong className="text-[var(--ink-primary)]">Daily Ritual & Focus: </strong>
+          <strong className="text-[var(--ink-primary)]">{tTerm('dailyRitual')}: </strong>
           {daily.dailyRitual}
         </div>
       </div>
@@ -103,7 +138,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
-              Avakhada Chakra & Lucky Birth Profile
+              {tTerm('avakhadaTitle')}
             </h3>
             <p className="text-xs text-[var(--ink-muted)]">
               Traditional personal attributes, naming syllables (Namakshar), and favorable colors, numbers, and days
@@ -122,8 +157,8 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
             ['Yoni (Instinct)', avakhada.yoni],
             ['Varna / Vashya', `${avakhada.varna} / ${avakhada.vashya}`],
             ['Tatva (Element)', avakhada.tatva],
-            ['Moon Sign Lord', avakhada.signLord],
-            ['Birth Star Lord', avakhada.nakshatraLord],
+            ['Moon Sign Lord', tPlanet(avakhada.signLord)],
+            ['Birth Star Lord', tPlanet(avakhada.nakshatraLord)],
             ['Lucky Numbers', avakhada.luckyNumbers.join(', ')],
             ['Lucky Days', avakhada.luckyDays.join(', ')],
             ['Lucky Colors', avakhada.luckyColors.join(', ')],
@@ -143,33 +178,33 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
         <div className="jyotish-card p-5 space-y-3">
           <div className="border-b border-[var(--border-hairline)] pb-2">
             <div className="text-xs font-semibold text-[var(--accent-sindoor)]">
-              Ascendant Personality Report
+              {tTerm('ascendantReportTitle')}
             </div>
             <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
-              {commercial.ascendantReport.headline}
+              {locAsc.headline}
             </h3>
           </div>
           <div className="space-y-2.5 text-xs sm:text-[13px] text-[var(--ink-secondary)] leading-relaxed">
-            <p>{commercial.ascendantReport.personalityParagraph}</p>
-            <p>{commercial.ascendantReport.workAndAmbitionParagraph}</p>
-            <p>{commercial.ascendantReport.loveAndFamilyParagraph}</p>
-            <p>{commercial.ascendantReport.healthAndWellbeingParagraph}</p>
+            <p>{locAsc.p1}</p>
+            <p>{locAsc.p2}</p>
+            <p>{locAsc.p3}</p>
+            <p>{locAsc.p4}</p>
           </div>
         </div>
 
         <div className="jyotish-card p-5 space-y-3">
           <div className="border-b border-[var(--border-hairline)] pb-2">
             <div className="text-xs font-semibold text-[var(--accent-brass)]">
-              Moon Sign & Birth Star Report
+              {tTerm('moonReportTitle')}
             </div>
             <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
-              {commercial.moonAndStarReport.headline}
+              {locMoon.headline}
             </h3>
           </div>
           <div className="space-y-2.5 text-xs sm:text-[13px] text-[var(--ink-secondary)] leading-relaxed">
-            <p>{commercial.moonAndStarReport.emotionalNatureParagraph}</p>
-            <p>{commercial.moonAndStarReport.birthStarParagraph}</p>
-            <p>{commercial.moonAndStarReport.padaInsightParagraph}</p>
+            <p>{locMoon.p1}</p>
+            <p>{locMoon.p2}</p>
+            <p>{locMoon.p3}</p>
           </div>
 
           {/* Current Life Chapter Narrative */}
@@ -177,19 +212,19 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[var(--accent-peacock)] flex items-center gap-1">
                 <Sparkles className="w-3.5 h-3.5" />
-                Current Life Chapter: {commercial.dashaReport.currentChapterHeadline}
+                {tTerm('runningChapter')}: {commercial.dashaReport.currentChapterHeadline}
               </span>
             </div>
             <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-              {commercial.dashaReport.mahadashaParagraph}
+              {locDashaSummary}
             </p>
-            {commercial.dashaReport.antardashaParagraph && (
+            {lang === 'en' && commercial.dashaReport.antardashaParagraph && (
               <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
                 {commercial.dashaReport.antardashaParagraph}
               </p>
             )}
             <div className="rounded-md bg-[var(--bg-subtle)]/65 p-2.5 text-xs text-[var(--ink-primary)]">
-              <strong>Takeaway: </strong>
+              <strong>{tTerm('summary')}: </strong>
               {commercial.dashaReport.practicalTakeaway}
             </div>
           </div>
@@ -201,7 +236,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
-              Planetary Considerations (All 9 Planets in Your Chart)
+              {tTerm('planetaryConsiderationsTitle')}
             </h3>
             <p className="text-xs text-[var(--ink-muted)]">
               Select any planet to read what its sign, house, and condition mean for your life
@@ -219,7 +254,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
                     : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--border-hairline)]'
                 }`}
               >
-                {PLANET_META[p].symbol} {p}
+                {PLANET_META[p].symbol} {tPlanet(p)}
               </button>
             ))}
           </div>
@@ -228,7 +263,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
         <div className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-chart)] p-4 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="font-serif-display text-xl font-bold text-[var(--ink-primary)]">
-              {activePlanetReport.headline}
+              {tPlanet(activePlanetReport.planet)} · {tSign(chart.planets[activePlanetReport.planet].signIndex)} ({tTerm('house')} {chart.planets[activePlanetReport.planet].houseWholeSign})
             </h4>
             <span
               className={`px-2.5 py-0.5 rounded text-xs font-semibold ${
@@ -240,11 +275,16 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
                     : 'bg-[var(--badge-malefic-bg)] text-[var(--badge-malefic-ink)]'
               }`}
             >
-              {activePlanetReport.statusTag}
+              {tVerdict(activePlanetReport.statusTag)}
             </span>
           </div>
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            {activePlanetReport.narrative}
+            {localizePlanetConsiderationNarrative(
+              chart,
+              activePlanetReport.planet,
+              activePlanetReport.narrative,
+              lang
+            )}
           </p>
         </div>
       </div>
@@ -252,7 +292,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
       {/* 5. Detailed Multi-Paragraph Life Reports */}
       <div>
         <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)] mb-3">
-          In-Depth Life Predictions by Area
+          {tTerm('lifeDomainsTitle')}
         </h3>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {commercial.domainReports.map((rep) => (
@@ -261,7 +301,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
                 <div className="flex items-start justify-between gap-2 border-b border-[var(--border-hairline)] pb-2">
                   <div>
                     <h4 className="font-serif-display text-xl font-bold text-[var(--ink-primary)]">
-                      {rep.title}
+                      {localizeDomainTitle(rep.id, rep.title, lang)}
                     </h4>
                     <div className="text-xs text-[var(--ink-muted)]">{rep.subtitle}</div>
                   </div>
@@ -274,14 +314,20 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
                           : 'bg-[var(--badge-malefic-bg)] text-[var(--badge-malefic-ink)]'
                     }`}
                   >
-                    {rep.rating}
+                    {tVerdict(rep.rating)}
                   </span>
                 </div>
-                {rep.paragraphs.map((para, i) => (
-                  <p key={i} className="text-xs sm:text-[13px] text-[var(--ink-secondary)] leading-relaxed">
-                    {para}
+                {lang === 'en' ? (
+                  rep.paragraphs.map((para, i) => (
+                    <p key={i} className="text-xs sm:text-[13px] text-[var(--ink-secondary)] leading-relaxed">
+                      {para}
+                    </p>
+                  ))
+                ) : (
+                  <p className="text-xs sm:text-[13px] text-[var(--ink-secondary)] leading-relaxed">
+                    {localizeDomainNarrative(rep.id, rep.rating, rep.paragraphs[0], lang)}
                   </p>
-                ))}
+                )}
               </div>
               <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-wrap gap-1.5">
                 {rep.highlights.map((hl, i) => (
@@ -303,7 +349,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
         <div className="jyotish-card p-5 space-y-3">
           <div>
             <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
-              What’s Ahead: Next 6 Years Timeline
+              {tTerm('timelineTitle')}
             </h3>
             <p className="text-xs text-[var(--ink-muted)]">
               Upcoming life phases and the themes they bring into focus
@@ -326,7 +372,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
                           : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
                     }`}
                   >
-                    {m.outlook}
+                    {tVerdict(m.outlook)}
                   </span>
                 </div>
                 <div className="font-mono-tech text-[11px] text-[var(--ink-primary)]">
@@ -344,7 +390,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
-              12 Areas of Life — House-by-House Report
+              {tTerm('bhavaByBhavaTitle')}
             </h3>
             <p className="text-xs text-[var(--ink-muted)]">
               Select any house below to read what your chart shapes in that area
@@ -372,18 +418,18 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <span className="text-xs font-mono-tech text-[var(--accent-sindoor)] font-semibold">
-                {currentBhava.sanskrit} · {currentBhava.signName} Sign
+                {tTerm('house')} {currentBhava.house} · {tSign(currentBhava.signName)}
               </span>
               <h4 className="font-serif-display text-xl font-bold text-[var(--ink-primary)]">
-                {currentBhava.title}
+                {tHouse(currentBhava.house)}
               </h4>
             </div>
             <span className="px-2.5 py-0.5 rounded bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)] text-xs font-semibold">
-              {currentBhava.strengthLabel}
+              {tVerdict(currentBhava.strengthLabel)}
             </span>
           </div>
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-            {currentBhava.synthesis}
+            {localizeHouseReadingText(chart, currentBhava.house, currentBhava.synthesis, lang)}
           </p>
         </div>
       </div>
@@ -392,7 +438,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
       <div className="jyotish-card p-5 space-y-3">
         <div>
           <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
-            Personalized Remedies, Gemstones & Daily Habits
+            {tTerm('remediesTitle')}
           </h3>
           <p className="text-xs text-[var(--ink-muted)]">
             Safe, chart-verified suggestions to strengthen your supportive planets and ease difficult chapters
@@ -404,7 +450,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
             <div key={u.planet} className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-4 space-y-2.5 text-xs">
               <div className="flex items-center justify-between">
                 <span className="font-serif-display text-lg font-bold text-[var(--ink-primary)]">
-                  Aligning with {u.planet}
+                  {tPlanet(u.planet)}
                 </span>
                 <span
                   className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
@@ -418,10 +464,10 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
               </div>
               <p className="text-[var(--ink-muted)]">{u.reason}</p>
               <div className="space-y-1 text-[var(--ink-secondary)]">
-                <div><strong>Daily Habit:</strong> {u.remedy.lifestyle}</div>
-                <div><strong>Kindness / Charity:</strong> {u.remedy.daan}</div>
-                <div><strong>Prayer / Mantra:</strong> <span className="italic">{u.remedy.beejMantra}</span></div>
-                <div><strong>Gemstone Guidance:</strong> {u.gemstoneNote}</div>
+                <div><strong>{tTerm('lifestyle')}:</strong> {u.remedy.lifestyle}</div>
+                <div><strong>{tTerm('charity')}:</strong> {u.remedy.daan}</div>
+                <div><strong>{tTerm('mantra')}:</strong> <span className="italic">{u.remedy.beejMantra}</span></div>
+                <div><strong>{tTerm('gemstone')}:</strong> {u.gemstoneNote}</div>
               </div>
             </div>
           ))}

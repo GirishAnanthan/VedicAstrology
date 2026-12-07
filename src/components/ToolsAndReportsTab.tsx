@@ -13,6 +13,7 @@ import {
   parseFamilyVaultJSON,
   triggerBrowserDailyAlert,
 } from '../utils/familyVault';
+import { useLang } from '../i18n/LanguageContext';
 
 interface ToolsAndReportsTabProps {
   chart: KundaliChart;
@@ -43,6 +44,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
   onSelectProfile,
   onApplyRectifiedTime,
 }) => {
+  const { lang, tTerm, tPlanet } = useLang();
   const [section, setSection] = useState<'vault' | 'numerology' | 'lalkitab' | 'btr'>('vault');
   const [alertStatus, setAlertStatus] = useState<string | null>(null);
   const [vaultStatus, setVaultStatus] = useState<string | null>(null);
@@ -80,10 +82,10 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
         <div className="flex flex-wrap gap-2">
           {(
             [
-              ['vault', 'Family Vault & Alerts'],
-              ['numerology', 'Vedic Numerology & Lo Shu Grid'],
-              ['lalkitab', 'Lal Kitab & Karmic Debts (Rins)'],
-              ['btr', 'Birth Time Rectification (BTR)'],
+              ['vault', tTerm('vaultTitle')],
+              ['numerology', `${tTerm('numerologyTitle')} & ${tTerm('loShuTitle')}`],
+              ['lalkitab', tTerm('lalKitabTitle')],
+              ['btr', tTerm('btrTitle')],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -104,7 +106,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => exportPrintableKundaliReport(chart, { sections: ['tools'] })}
+            onClick={() => exportPrintableKundaliReport(chart, { sections: ['tools'], lang })}
             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:opacity-90 cursor-pointer"
           >
             <FileDown className="w-3.5 h-3.5 text-[var(--accent-brass)]" />
@@ -112,22 +114,22 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => exportPrintableKundaliReport(chart, { sections: 'all' })}
+            onClick={() => exportPrintableKundaliReport(chart, { sections: 'all', lang })}
             className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-peacock)] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 cursor-pointer"
           >
             <FileDown className="w-4 h-4" />
-            Complete All-Options PDF Booklet
+            {tTerm('allOptionsPdf')}
           </button>
           <button
             type="button"
             onClick={() =>
-              exportPrintableKundaliReport(chart, { sections: 'all', mode: 'download_html' })
+              exportPrintableKundaliReport(chart, { sections: 'all', mode: 'download_html', lang })
             }
             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] px-3 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
             title="Download self-contained printable HTML file"
           >
             <Download className="w-3.5 h-3.5" />
-            Save Offline HTML
+            {tTerm('downloadHtml')}
           </button>
         </div>
       </div>
@@ -258,7 +260,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
             <div className="lg:col-span-7 jyotish-card p-5 space-y-4">
               <div>
                 <h3 className="font-serif-display text-2xl font-bold">
-                  Vedic & Chaldean Numerology (Anka Jyotish)
+                  {tTerm('numerologyTitle')}
                 </h3>
                 <p className="text-xs text-[var(--ink-muted)]">
                   Numbers reveal the daily personality you show (Mulank), your lifelong destiny path (Bhagyank), and the vibration carried by your name.
@@ -271,7 +273,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
                 <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3 space-y-1">
                   <div className="text-[var(--ink-muted)]">Mulank (Day Number)</div>
                   <div className="font-mono-tech text-2xl font-bold text-[var(--accent-sindoor)]">
-                    {numerology.mulank} · {numerology.mulankPlanet}
+                    {numerology.mulank} · {tPlanet(numerology.mulankPlanet)}
                   </div>
                   <div className="text-[11px] text-[var(--ink-secondary)]">
                     {LO_SHU_MEANINGS[numerology.mulank].meaning}
@@ -280,7 +282,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
                 <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3 space-y-1">
                   <div className="text-[var(--ink-muted)]">Bhagyank (Destiny No.)</div>
                   <div className="font-mono-tech text-2xl font-bold text-[var(--accent-peacock)]">
-                    {numerology.bhagyank} · {numerology.bhagyankPlanet}
+                    {numerology.bhagyank} · {tPlanet(numerology.bhagyankPlanet)}
                   </div>
                   <div className="text-[11px] text-[var(--ink-secondary)]">
                     {LO_SHU_MEANINGS[numerology.bhagyank].meaning}
@@ -289,7 +291,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
                 <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3 space-y-1">
                   <div className="text-[var(--ink-muted)]">Name Vibration</div>
                   <div className="font-mono-tech text-2xl font-bold text-[var(--accent-brass)]">
-                    {numerology.nameNumber} · {numerology.namePlanet}
+                    {numerology.nameNumber} · {tPlanet(numerology.namePlanet)}
                   </div>
                   <div className="text-[11px] text-[var(--ink-secondary)]">
                     {LO_SHU_MEANINGS[numerology.nameNumber].meaning}
@@ -300,7 +302,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
 
             <div className="lg:col-span-5 jyotish-card p-5 space-y-3">
               <div>
-                <h4 className="font-serif-display text-xl font-bold">Lo Shu Birth Grid</h4>
+                <h4 className="font-serif-display text-xl font-bold">{tTerm('loShuTitle')}</h4>
                 <p className="text-xs text-[var(--ink-muted)]">
                   Top row = Mind/Thinking ({mentalPlane}/3) · Middle row = Heart/Intuition ({emotionalPlane}/3) · Bottom row = Action/Practical ({practicalPlane}/3).
                 </p>

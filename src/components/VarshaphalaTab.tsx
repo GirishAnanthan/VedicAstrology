@@ -7,6 +7,8 @@ import { BHAVA_METADATA, getPlanetInHouseReading } from '../knowledge/interpreta
 import { KundaliChartSVG, type ChartStyle } from './KundaliChartSVG';
 import { SudarshanaChakraSVG } from './SudarshanaChakraSVG';
 import { exportPrintableKundaliReport } from '../utils/pdfReport';
+import { useLang } from '../i18n/LanguageContext';
+import { localizeVarshaSummary } from '../i18n/localizedNarrative';
 
 interface VarshaphalaTabProps {
   chart: KundaliChart;
@@ -14,6 +16,7 @@ interface VarshaphalaTabProps {
 }
 
 export const VarshaphalaTab: React.FC<VarshaphalaTabProps> = ({ chart, chartStyle }) => {
+  const { lang, tTerm, tSign, tPlanet, tHouse, tDignity } = useLang();
   const birthYear = Number(chart.input.date.split('-')[0]) || 2000;
   const currentYear = new Date().getFullYear();
   const [targetYear, setTargetYear] = useState<number>(Math.max(birthYear, currentYear));
@@ -22,6 +25,9 @@ export const VarshaphalaTab: React.FC<VarshaphalaTabProps> = ({ chart, chartStyl
 
   const muddaExplanation = (planet: keyof KundaliChart['planets']) => {
     const pos = varsha.varshaChart.planets[planet];
+    if (lang !== 'en') {
+      return `${tHouse(pos.houseWholeSign)} · ${tSign(pos.signIndex)} (${tDignity(pos.dignity)})`;
+    }
     return `Focuses on ${BHAVA_METADATA[pos.houseWholeSign].themes.slice(0, 2).join(' and ').toLowerCase()} (${pos.dignity.toLowerCase()} in House ${pos.houseWholeSign}).`;
   };
 
@@ -32,10 +38,10 @@ export const VarshaphalaTab: React.FC<VarshaphalaTabProps> = ({ chart, chartStyl
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-3">
           <div>
             <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
-              Annual Solar Return (Varshaphala) & Sudarshana Chakra
+              {tTerm('varshaphalaTitle')} ({targetYear})
             </h3>
             <p className="text-xs text-[var(--ink-muted)]">
-              Cast for the exact moment the Sun returns to your birth degree ({formatDMS(chart.planets.Sun.degreeInSign)} {chart.planets.Sun.signName}) to reveal your year-by-year forecast.
+              {tSign(chart.planets.Sun.signIndex)} {formatDMS(chart.planets.Sun.degreeInSign)}
             </p>
           </div>
           <div className="flex items-center gap-2 text-xs">
@@ -68,6 +74,7 @@ export const VarshaphalaTab: React.FC<VarshaphalaTabProps> = ({ chart, chartStyl
                   sections: ['varshaphala'],
                   varshaYear: targetYear,
                   chartStyle,
+                  lang,
                 })
               }
               className="inline-flex items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 font-semibold text-[var(--ink-primary)] hover:opacity-90 cursor-pointer"
@@ -78,31 +85,31 @@ export const VarshaphalaTab: React.FC<VarshaphalaTabProps> = ({ chart, chartStyl
           </div>
         </div>
 
-        <p className="text-sm text-[var(--ink-primary)] leading-relaxed">{varsha.annualSummary}</p>
+        <p className="text-sm text-[var(--ink-primary)] leading-relaxed">{localizeVarshaSummary(varsha, lang)}</p>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
           <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3">
-            <div className="text-[var(--ink-muted)]">Exact Solar Return Moment</div>
+            <div className="text-[var(--ink-muted)]">{tTerm('solarReturn')}</div>
             <div className="font-mono-tech font-bold text-sm mt-0.5">
               {varsha.solarReturnDate} · {varsha.solarReturnTime}
             </div>
-            <div className="text-[11px] text-[var(--ink-muted)]">Age {varsha.ageAtReturn} Solar Year</div>
+            <div className="text-[11px] text-[var(--ink-muted)]">Age {varsha.ageAtReturn}</div>
           </div>
 
           <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3">
-            <div className="text-[var(--ink-muted)]">Muntha (Annual Focal Point)</div>
+            <div className="text-[var(--ink-muted)]">{tTerm('muntha')}</div>
             <div className="font-semibold text-sm text-[var(--accent-sindoor)] mt-0.5">
-              {varsha.muntha.signName} · House {varsha.muntha.houseInVarsha}
+              {tSign(varsha.muntha.signIndex)} · {tTerm('house')} {varsha.muntha.houseInVarsha}
             </div>
             <div className="text-[11px] text-[var(--ink-secondary)] mt-0.5">
-              Shows which life house carries the year’s spotlight (guided by {varsha.muntha.lord}).
+              {tTerm('lord')}: {tPlanet(varsha.muntha.lord)}
             </div>
           </div>
 
           <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3">
-            <div className="text-[var(--ink-muted)]">Varshesha (Year Ruler)</div>
+            <div className="text-[var(--ink-muted)]">{tTerm('varshesha')}</div>
             <div className="font-semibold text-sm text-[var(--accent-peacock)] mt-0.5">
-              {varsha.varshesha.planet}
+              {tPlanet(varsha.varshesha.planet)}
             </div>
             <div className="text-[11px] text-[var(--ink-secondary)] mt-0.5">
               {varsha.varshesha.reason}
@@ -153,7 +160,7 @@ export const VarshaphalaTab: React.FC<VarshaphalaTabProps> = ({ chart, chartStyl
         <div className="lg:col-span-5 jyotish-card p-4 space-y-2.5">
           <div>
             <h4 className="font-serif-display text-lg font-bold">
-              Mudda Dasha (365-Day Sub-Periods)
+              {tTerm('muddaDasha')}
             </h4>
             <p className="text-xs text-[var(--ink-muted)]">
               Breaks your {targetYear} solar year into 9 shorter chapters with exact themes.
@@ -171,7 +178,7 @@ export const VarshaphalaTab: React.FC<VarshaphalaTabProps> = ({ chart, chartStyl
               >
                 <div className="flex items-center justify-between">
                   <div>
-                    <span className="font-semibold">{m.planet}</span>
+                    <span className="font-semibold">{tPlanet(m.planet)}</span>
                     <span className="ml-2 font-mono-tech text-[11px] text-[var(--ink-muted)]">
                       ({m.days}d)
                     </span>
@@ -191,7 +198,7 @@ export const VarshaphalaTab: React.FC<VarshaphalaTabProps> = ({ chart, chartStyl
         <div className="lg:col-span-7 jyotish-card p-4 space-y-3">
           <div>
             <h4 className="font-serif-display text-lg font-bold">
-              Tajika Sahams (Annual Sensitive Points) & Yogas
+              {tTerm('tajikaSahams')}
             </h4>
             <p className="text-xs text-[var(--ink-muted)]">
               Sensitive points calculated for {targetYear} showing which house areas activate fortune, work, wealth, marriage, and reputation.
@@ -203,7 +210,7 @@ export const VarshaphalaTab: React.FC<VarshaphalaTabProps> = ({ chart, chartStyl
                 <div className="flex items-center justify-between font-semibold">
                   <span>{s.name}</span>
                   <span className="font-mono-tech text-[var(--accent-sindoor)]">
-                    {s.signName} · H{s.houseInVarsha}
+                    {tSign(s.signName)} · H{s.houseInVarsha}
                   </span>
                 </div>
                 <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">{s.meaning}</p>

@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import type { KundaliChart, YogaMatch } from '../engine/types';
+import { useLang } from '../i18n/LanguageContext';
 
 interface YogasTabProps {
   chart: KundaliChart;
 }
 
 export const YogasTab: React.FC<YogasTabProps> = ({ chart }) => {
+  const { lang, tTerm, tVerdict, tPlanet } = useLang();
   const [filter, setFilter] = useState<'All' | 'Benefic' | 'Dosha' | 'Raja'>('All');
 
   const summary = useMemo(() => {
@@ -39,7 +41,7 @@ export const YogasTab: React.FC<YogasTabProps> = ({ chart }) => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
-              Planetary Combinations & Dosha Check ({chart.yogas.length} Found)
+              {tTerm('yogasTitle')} ({chart.yogas.length})
             </h3>
             <p className="text-xs text-[var(--ink-muted)]">
               Yogas are special planetary partnerships that amplify talent, success, or life lessons during their Dasha periods.
@@ -90,13 +92,18 @@ export const YogasTab: React.FC<YogasTabProps> = ({ chart }) => {
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${badgeStyle(y)}`}>
-                  {y.polarity === 'Benefic' ? 'Supportive' : y.polarity === 'Cancelled' ? 'Cancelled' : y.polarity}
+                  {tVerdict(y.polarity)}
                 </span>
                 <span className="px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--ink-secondary)] text-[11px] font-mono-tech">
-                  {y.strength}
+                  {tVerdict(y.strength)}
                 </span>
               </div>
             </div>
+            {lang !== 'en' && (
+              <div className="text-[11px] font-medium text-[var(--accent-peacock)]">
+                {y.planets.map((p) => tPlanet(p)).join(' · ')}
+              </div>
+            )}
 
             <div className="text-xs font-mono-tech text-[var(--ink-muted)] bg-[var(--bg-subtle)]/45 rounded px-2.5 py-1.5">
               Why it formed: {y.classicalRule}

@@ -8,12 +8,14 @@ import { createRightNowPrashna } from '../data/sampleCharts';
 import { formatDMS } from '../engine/ephemeris';
 import { BHAVA_METADATA } from '../knowledge/interpretations';
 import { exportPrintableKundaliReport } from '../utils/pdfReport';
+import { useLang } from '../i18n/LanguageContext';
 
 interface NadiAndPrashnaTabProps {
   chart: KundaliChart;
 }
 
 export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) => {
+  const { lang, tTerm, tSign, tPlanet } = useLang();
   const [section, setSection] = useState<'nadi' | 'prashna'>('nadi');
 
   const defaultAge = useMemo(() => {
@@ -81,6 +83,7 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
               sections: ['nadi_prashna'],
               kavadiStacks: kavadi,
               bcpAge: selectedAge,
+              lang,
             })
           }
           className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] hover:opacity-90 cursor-pointer"
@@ -96,7 +99,7 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <div className="lg:col-span-7 jyotish-card p-4 space-y-3">
               <h3 className="font-serif-display text-xl font-bold">
-                Bhrigu Nandi Nadi — How Your Life & Career Unfold Over Time
+                {tTerm('nadiTitle')}
               </h3>
               <p className="text-xs text-[var(--ink-muted)]">
                 Nadi astrology tracks your <strong>Jeeva (Jupiter — personal growth & wisdom)</strong> and <strong>Karma (Saturn — work & duty)</strong> along trines and degree order: lower-degree planets describe earlier influences, while higher-degree planets describe what you grow into.
@@ -133,7 +136,7 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
                         {na.point} · {na.amsaName} Nadi (#{na.amsaNumber}/150)
                       </div>
                       <div className="text-[11px] text-[var(--ink-muted)]">
-                        {na.signName} {formatDMS(na.degreeInSign)} · {na.elementalQuality}
+                        {tSign(na.signName)} {formatDMS(na.degreeInSign)} · {na.elementalQuality}
                       </div>
                     </div>
                   </div>
@@ -156,9 +159,9 @@ export const NadiAndPrashnaTab: React.FC<NadiAndPrashnaTabProps> = ({ chart }) =
                       key={p.planet}
                       className="rounded bg-[var(--bg-subtle)]/50 px-2 py-1 text-xs flex items-center justify-between"
                     >
-                      <span className="font-semibold">{p.planet}</span>
+                      <span className="font-semibold">{tPlanet(p.planet)}</span>
                       <span className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
-                        {p.signName.slice(0, 3)} {p.degreeInSign.toFixed(1)}°
+                        {tSign(p.signName).slice(0, 4)} {p.degreeInSign.toFixed(1)}°
                       </span>
                     </div>
                   ))}

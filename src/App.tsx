@@ -39,6 +39,7 @@ import { VarshaphalaTab } from './components/VarshaphalaTab';
 import { VastuAndGeoTab } from './components/VastuAndGeoTab';
 import { ToolsAndReportsTab } from './components/ToolsAndReportsTab';
 import { PDFExportModal } from './components/PDFExportModal';
+import { LanguageProvider } from './i18n/LanguageContext';
 import {
   BRAND_TITLES,
   LANGUAGES,
@@ -95,7 +96,14 @@ export default function App() {
   const [chartStyle, setChartStyle] = useState<ChartStyle>('north');
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [theme, setTheme] = useState<'almanac' | 'observatory'>('almanac');
-  const [lang, setLang] = useState<LangCode>('en');
+  const [lang, setLang] = useState<LangCode>(() => {
+    try {
+      const saved = localStorage.getItem('jyotish_lang_v1') as LangCode | null;
+      return saved && LANGUAGES.some((l) => l.code === saved) ? saved : 'en';
+    } catch {
+      return 'en';
+    }
+  });
   const [copiedShare, setCopiedShare] = useState(false);
   const [modalMode, setModalMode] = useState<'closed' | 'new' | 'edit'>('closed');
   const [showPdfModal, setShowPdfModal] = useState(false);
@@ -103,6 +111,14 @@ export default function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme === 'observatory' ? 'observatory' : '');
   }, [theme]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('jyotish_lang_v1', lang);
+    } catch {
+      // ignore storage errors
+    }
+  }, [lang]);
 
   useEffect(() => {
     try {
@@ -199,6 +215,7 @@ export default function App() {
   const localizedMoon = SIGN_NAMES_I18N[lang][chart.planets.Moon.signIndex];
 
   return (
+    <LanguageProvider lang={lang}>
     <div className="min-h-screen flex flex-col">
       {/* Observatory Header */}
       <header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-sm">
@@ -456,9 +473,11 @@ export default function App() {
           currentTab={activeTab}
           allProfiles={allProfiles}
           chartStyle={chartStyle}
+          lang={lang}
           onClose={() => setShowPdfModal(false)}
         />
       )}
     </div>
+    </LanguageProvider>
   );
 }

@@ -4,6 +4,8 @@ import type { KundaliChart } from '../engine/types';
 import { answerLiveEnquiry, type EnquiryResponse } from '../engine/enquiry';
 import { askAICopilot, type AIProvider } from '../engine/aiCopilot';
 import { exportPrintableKundaliReport } from '../utils/pdfReport';
+import { useLang } from '../i18n/LanguageContext';
+import { localizeEnquiryAnswer } from '../i18n/localizedNarrative';
 
 interface LiveEnquiryTabProps {
   chart: KundaliChart;
@@ -27,6 +29,7 @@ interface ExtendedEnquiry extends EnquiryResponse {
 }
 
 export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
+  const { lang, tTerm, tSign, tPlanet } = useLang();
   const profileKey = `${ENQUIRY_STORAGE_PREFIX}${chart.input.id || chart.input.name}`;
 
   const [history, setHistory] = useState<ExtendedEnquiry[]>(() => {
@@ -123,6 +126,7 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
         const aiText = await askAICopilot(chart, trimmed, priorTurns, {
           provider: aiProvider,
           apiKey: aiKey,
+          lang,
         });
         entry.aiNarrative = aiText;
       } catch (err) {
@@ -176,7 +180,7 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
           <div>
             <h2 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)] flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-[var(--accent-sindoor)]" />
-              Ask About Your Horoscope
+              {tTerm('enquiryTitle')}
             </h2>
             <p className="text-xs text-[var(--ink-muted)]">
               Works 100% offline with zero API key needed — plus optional AI Copilot mode if you choose to connect your own Gemini or OpenAI key.
@@ -184,10 +188,10 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
           </div>
           <div className="text-right text-xs text-[var(--ink-secondary)] space-y-1">
             <div>
-              {chart.ascendant.signName} Rising · {chart.planets.Moon.signName} Moon
+              {tSign(chart.ascendant.signIndex)} · {tSign(chart.planets.Moon.signIndex)}
             </div>
             <div className="text-[var(--accent-peacock)] font-semibold">
-              Current Chapter: {activeMD?.planet} / {activeAD?.planet}
+              {tTerm('runningChapter')}: {tPlanet(activeMD?.planet || 'Sun')} / {tPlanet(activeAD?.planet || 'Sun')}
             </div>
             <button
               type="button"
@@ -195,6 +199,7 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
                 exportPrintableKundaliReport(chart, {
                   sections: ['enquiry'],
                   enquiryHistory: history,
+                  lang,
                 })
               }
               className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 font-semibold text-[var(--ink-primary)] hover:opacity-90 cursor-pointer"
@@ -211,7 +216,7 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
               type="text"
               value={questionInput}
               onChange={(e) => setQuestionInput(e.target.value)}
-              placeholder={`Ask about ${chart.input.name}'s career, marriage, finances, health, travel, or timing...`}
+              placeholder={tTerm('askPlaceholder')}
               className="flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-chart)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-sindoor)]"
             />
             <button
@@ -220,7 +225,7 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
               className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--accent-sindoor)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
             >
               <Send className="w-4 h-4" />
-              {aiLoading ? 'Consulting AI...' : 'Get Reading'}
+              {aiLoading ? '...' : tTerm('getReading')}
             </button>
           </div>
 
@@ -347,6 +352,7 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
         <div className="space-y-4">
           {history.map((item) => {
             const showDetails = expandedEvidence[item.id] ?? true;
+            const locItem = localizeEnquiryAnswer(item, chart, lang);
             return (
               <div key={item.id} className="jyotish-card p-5 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--border-hairline)] pb-3">
@@ -372,14 +378,14 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
                       item.verdict
                     )}`}
                   >
-                    {item.verdict}
+                    {locItem.verdict}
                   </span>
                 </div>
 
                 {item.aiNarrative && (
                   <div className="rounded-lg border border-[var(--accent-peacock)]/40 bg-[var(--badge-benefic-bg)]/35 p-3.5 space-y-1.5">
                     <div className="text-xs font-semibold text-[var(--accent-peacock)] flex items-center gap-1">
-                      <Bot className="w-3.5 h-3.5" /> AI Copilot Conversational Reading
+                      <Bot className="w-3.5 h-3.5" /> AI Copilot
                     </div>
                     <p className="text-sm text-[var(--ink-primary)] leading-relaxed whitespace-pre-line">
                       {item.aiNarrative}
@@ -389,7 +395,7 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
 
                 {/* Clear Direct Answer */}
                 <p className="text-sm text-[var(--ink-primary)] leading-relaxed">
-                  {item.directAnswer}
+                  {locItem.directAnswer}
                 </p>
 
                 {/* Upcoming Timing Windows */}

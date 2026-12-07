@@ -5,6 +5,8 @@ import { buildKundaliChart } from '../engine/chartBuilder';
 import { computeKundaliMilan } from '../engine/compatibility';
 import { computeSynastryTimeline } from '../engine/synastryTimeline';
 import { exportPrintableKundaliReport } from '../utils/pdfReport';
+import { useLang } from '../i18n/LanguageContext';
+import { localizeMilanSummary } from '../i18n/localizedNarrative';
 
 interface KundaliMilanTabProps {
   profiles: BirthInput[];
@@ -15,6 +17,7 @@ export const KundaliMilanTab: React.FC<KundaliMilanTabProps> = ({
   profiles,
   activeChart,
 }) => {
+  const { lang, tTerm, tSign, tNakshatra, tVerdict } = useLang();
   const [partner1Id, setPartner1Id] = useState<string>(activeChart.input.id || profiles[0].id!);
   const [partner2Id, setPartner2Id] = useState<string>(
     profiles.find((p) => p.id !== (activeChart.input.id || profiles[0].id))?.id || profiles[0].id!
@@ -40,7 +43,7 @@ export const KundaliMilanTab: React.FC<KundaliMilanTabProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
-              Ashtakoota Kundali Milan (36-Guna Compatibility)
+              {tTerm('milanTitle')}
             </h3>
             <p className="text-xs text-[var(--ink-muted)]">
               Compares Moon Nakshatra, Rashi, Nadi, Bhakoot, Graha Maitri, and Mangal Dosha symmetry between any two saved profiles
@@ -50,7 +53,7 @@ export const KundaliMilanTab: React.FC<KundaliMilanTabProps> = ({
             <div className="font-mono-tech text-3xl font-bold text-[var(--accent-sindoor)]">
               {milan.totalPoints} <span className="text-base text-[var(--ink-muted)]">/ 36</span>
             </div>
-            <div className="text-xs font-semibold text-[var(--accent-peacock)]">{milan.verdict}</div>
+            <div className="text-xs font-semibold text-[var(--accent-peacock)]">{tVerdict(milan.verdict)}</div>
             <div className="text-[11px] text-[var(--ink-muted)]">18+ is considered workable · 25+ is strong</div>
             <button
               type="button"
@@ -58,6 +61,7 @@ export const KundaliMilanTab: React.FC<KundaliMilanTabProps> = ({
                 exportPrintableKundaliReport(chart1, {
                   sections: ['milan'],
                   partnerChart: chart2,
+                  lang,
                 })
               }
               className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]/80 cursor-pointer"
@@ -85,7 +89,7 @@ export const KundaliMilanTab: React.FC<KundaliMilanTabProps> = ({
               ))}
             </select>
             <div className="text-xs text-[var(--ink-muted)] mt-1.5 font-mono-tech">
-              Lagna: {chart1.ascendant.signName} · Moon: {chart1.planets.Moon.signName} ({chart1.planets.Moon.nakshatraName})
+              {tSign(chart1.ascendant.signIndex)} · {tSign(chart1.planets.Moon.signIndex)} ({tNakshatra(chart1.planets.Moon.nakshatraIndex)})
             </div>
           </div>
 
@@ -105,7 +109,7 @@ export const KundaliMilanTab: React.FC<KundaliMilanTabProps> = ({
               ))}
             </select>
             <div className="text-xs text-[var(--ink-muted)] mt-1.5 font-mono-tech">
-              Lagna: {chart2.ascendant.signName} · Moon: {chart2.planets.Moon.signName} ({chart2.planets.Moon.nakshatraName})
+              {tSign(chart2.ascendant.signIndex)} · {tSign(chart2.planets.Moon.signIndex)} ({tNakshatra(chart2.planets.Moon.nakshatraIndex)})
             </div>
           </div>
         </div>
@@ -119,9 +123,9 @@ export const KundaliMilanTab: React.FC<KundaliMilanTabProps> = ({
               <th className="py-2 pr-3">Koota</th>
               <th className="py-2 pr-3">{chart1.input.name}</th>
               <th className="py-2 pr-3">{chart2.input.name}</th>
-              <th className="py-2 pr-3">Score</th>
-              <th className="py-2 pr-3">Status</th>
-              <th className="py-2">Interpretation</th>
+              <th className="py-2 pr-3">{tTerm('score')}</th>
+              <th className="py-2 pr-3">{tTerm('status')}</th>
+              <th className="py-2">{tTerm('summary')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border-hairline)]">
@@ -158,16 +162,16 @@ export const KundaliMilanTab: React.FC<KundaliMilanTabProps> = ({
       {/* Mangal Dosha, Papa Samya & Summary */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="jyotish-card p-4 space-y-1.5">
-          <h4 className="font-serif-display text-lg font-bold">Kuja / Mangal Dosha Symmetry</h4>
+          <h4 className="font-serif-display text-lg font-bold">{tTerm('manglikCheck')}</h4>
           <p className="text-xs text-[var(--ink-secondary)]">{milan.manglikCheck.note}</p>
         </div>
         <div className="jyotish-card p-4 space-y-1.5">
-          <h4 className="font-serif-display text-lg font-bold">Papa Samya (Malefic Balance)</h4>
+          <h4 className="font-serif-display text-lg font-bold">Papa Samya</h4>
           <p className="text-xs text-[var(--ink-secondary)]">{milan.papaSamya.note}</p>
         </div>
         <div className="jyotish-card p-4 space-y-1.5">
-          <h4 className="font-serif-display text-lg font-bold">Overall Synthesis</h4>
-          <p className="text-xs text-[var(--ink-secondary)]">{milan.overallSummary}</p>
+          <h4 className="font-serif-display text-lg font-bold">{tTerm('summary')}</h4>
+          <p className="text-xs text-[var(--ink-secondary)]">{localizeMilanSummary(milan, chart1.input.name, chart2.input.name, lang)}</p>
         </div>
       </div>
 
@@ -175,7 +179,7 @@ export const KundaliMilanTab: React.FC<KundaliMilanTabProps> = ({
       <div className="jyotish-card p-4 space-y-3">
         <div className="flex items-center justify-between">
           <h4 className="font-serif-display text-xl font-bold">
-            South Indian Dashakoota (10 Porutham)
+            {tTerm('dashakoota')}
           </h4>
           <span className="font-mono-tech text-sm font-bold text-[var(--accent-peacock)]">
             {milan.dashakoota.score} / {milan.dashakoota.maxScore} Matched

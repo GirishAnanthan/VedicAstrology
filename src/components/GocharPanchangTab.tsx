@@ -11,6 +11,7 @@ import {
 } from '../engine/muhurta';
 import { computeHinduCalendar, computeUpcomingEclipses } from '../engine/calendar';
 import { KundaliChartSVG, type ChartStyle } from './KundaliChartSVG';
+import { useLang } from '../i18n/LanguageContext';
 
 interface GocharPanchangTabProps {
   natalChart: KundaliChart;
@@ -21,6 +22,7 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
   natalChart,
   chartStyle,
 }) => {
+  const { tTerm, tSign, tPlanet, tNakshatra, tVara, tVerdict } = useLang();
   const nowLocal = useMemo(() => {
     const offset = natalChart.input.timezoneOffsetMinutes;
     const d = new Date(Date.now() + offset * 60 * 1000);
@@ -74,10 +76,10 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
         <div className="lg:col-span-5 jyotish-card p-4 space-y-3">
           <div>
             <h3 className="font-serif-display text-xl font-bold">
-              Gochar Overlay (Transits on Natal D-1)
+              {tTerm('gocharTitle')}
             </h3>
             <p className="text-xs text-[var(--ink-muted)]">
-              Teal T· markers show transiting planets over your natal chart
+              {tSign(natalChart.ascendant.signIndex)} · {tSign(natalChart.planets.Moon.signIndex)}
             </p>
           </div>
 
@@ -134,28 +136,28 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
               <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-2.5">
                 <div className="text-[var(--ink-muted)]">Vara (Weekday)</div>
-                <div className="font-semibold text-sm">{p.vara.name} ({p.vara.sanskrit})</div>
-                <div className="text-[11px] text-[var(--ink-muted)]">Lord: {p.vara.lord}</div>
+                <div className="font-semibold text-sm">{tVara(p.vara.name)}</div>
+                <div className="text-[11px] text-[var(--ink-muted)]">{tTerm('lord')}: {tPlanet(p.vara.lord)}</div>
               </div>
               <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-2.5">
-                <div className="text-[var(--ink-muted)]">Tithi (Lunar Day)</div>
-                <div className="font-semibold text-sm">{p.tithi.paksha} {p.tithi.name}</div>
+                <div className="text-[var(--ink-muted)]">Tithi</div>
+                <div className="font-semibold text-sm">{tVerdict(p.tithi.paksha)} {p.tithi.name}</div>
                 <div className="font-mono-tech text-[11px] text-[var(--accent-peacock)] font-semibold">
-                  Ends at {extPanchang.tithiEndsAt}
+                  {tTerm('end')}: {extPanchang.tithiEndsAt}
                 </div>
               </div>
               <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-2.5">
-                <div className="text-[var(--ink-muted)]">Nakshatra</div>
-                <div className="font-semibold text-sm">{p.nakshatra.name} P{p.nakshatra.pada}</div>
+                <div className="text-[var(--ink-muted)]">{tTerm('nakshatra')}</div>
+                <div className="font-semibold text-sm">{tNakshatra(p.nakshatra.index)} P{p.nakshatra.pada}</div>
                 <div className="font-mono-tech text-[11px] text-[var(--accent-peacock)] font-semibold">
-                  Ends at {extPanchang.nakshatraEndsAt}
+                  {tTerm('end')}: {extPanchang.nakshatraEndsAt}
                 </div>
               </div>
               <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-2.5">
                 <div className="text-[var(--ink-muted)]">Nitya Yoga</div>
                 <div className="font-semibold text-sm">{p.yoga.name}</div>
                 <div className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
-                  {p.yoga.quality} · Ends {extPanchang.yogaEndsAt}
+                  {tVerdict(p.yoga.quality)} · {extPanchang.yogaEndsAt}
                 </div>
               </div>
               <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-2.5">

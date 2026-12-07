@@ -2,12 +2,14 @@ import React, { useMemo, useState } from 'react';
 import { Compass, Globe2 } from 'lucide-react';
 import type { KundaliChart } from '../engine/types';
 import { computeAstroCartography, computeVastuReport } from '../engine/vastuAndGeo';
+import { useLang } from '../i18n/LanguageContext';
 
 interface VastuAndGeoTabProps {
   chart: KundaliChart;
 }
 
 export const VastuAndGeoTab: React.FC<VastuAndGeoTabProps> = ({ chart }) => {
+  const { tTerm, tSign, tPlanet, tPlanetAbbr } = useLang();
   const [section, setSection] = useState<'vastu' | 'cartography'>('vastu');
   const vastu = useMemo(() => computeVastuReport(chart), [chart]);
   const cities = useMemo(() => computeAstroCartography(chart), [chart]);
@@ -36,7 +38,7 @@ export const VastuAndGeoTab: React.FC<VastuAndGeoTabProps> = ({ chart }) => {
           }`}
         >
           <Compass className="w-3.5 h-3.5" />
-          Vastu Shastra (8-Direction Mandala)
+          {tTerm('vastuTitle')}
         </button>
         <button
           type="button"
@@ -48,7 +50,7 @@ export const VastuAndGeoTab: React.FC<VastuAndGeoTabProps> = ({ chart }) => {
           }`}
         >
           <Globe2 className="w-3.5 h-3.5" />
-          Astro-Cartography (Best Global Cities)
+          {tTerm('astroGeoTitle')}
         </button>
       </div>
 
@@ -78,7 +80,7 @@ export const VastuAndGeoTab: React.FC<VastuAndGeoTabProps> = ({ chart }) => {
                         {d.short}
                       </text>
                       <text x={x} y={y + 8} textAnchor="middle" fontSize="7" fill="var(--ink-muted)">
-                        {d.ruler.slice(0, 3)}
+                        {tPlanetAbbr(d.ruler)}
                       </text>
                     </g>
                   );
@@ -87,15 +89,15 @@ export const VastuAndGeoTab: React.FC<VastuAndGeoTabProps> = ({ chart }) => {
                   Vastu Purusha
                 </text>
                 <text x="160" y="170" textAnchor="middle" fontSize="8.5" fill="var(--ink-muted)">
-                  {chart.ascendant.signName} Lagna
+                  {tSign(chart.ascendant.signIndex)}
                 </text>
               </svg>
             </div>
 
             <div className="lg:col-span-7 jyotish-card p-5 space-y-3">
               <div>
-                <h3 className="font-serif-display text-2xl font-bold">
-                  Personalized Vastu Recommendations
+                  <h3 className="font-serif-display text-2xl font-bold">
+                  {tTerm('vastuTitle')}
                 </h3>
                 <p className="text-xs text-[var(--ink-muted)]">
                   Matches the 8 traditional Vastu zones of your home or workspace to the strength of each direction’s ruling planet in your personal birth chart.
@@ -103,19 +105,19 @@ export const VastuAndGeoTab: React.FC<VastuAndGeoTabProps> = ({ chart }) => {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                 <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3">
-                  <div className="text-[var(--ink-muted)]">Best Home / Entrance Facing</div>
+                  <div className="text-[var(--ink-muted)]">{tTerm('bestFacing')}</div>
                   <div className="font-semibold text-sm text-[var(--accent-peacock)] mt-0.5">
                     {vastu.bestFacingDirection}
                   </div>
                 </div>
                 <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3">
-                  <div className="text-[var(--ink-muted)]">Best Work / Study Desk</div>
+                  <div className="text-[var(--ink-muted)]">{tTerm('bestDesk')}</div>
                   <div className="font-semibold text-sm text-[var(--accent-brass)] mt-0.5">
                     {vastu.bestWorkDeskFacing}
                   </div>
                 </div>
                 <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3">
-                  <div className="text-[var(--ink-muted)]">Sleeping Head Alignment</div>
+                  <div className="text-[var(--ink-muted)]">{tTerm('bestSleep')}</div>
                   <div className="font-semibold text-sm mt-0.5">
                     {vastu.bestSleepingHeadDirection}
                   </div>
@@ -126,7 +128,7 @@ export const VastuAndGeoTab: React.FC<VastuAndGeoTabProps> = ({ chart }) => {
                 {vastu.directions.map((d) => (
                   <div key={d.direction} className="rounded-lg border border-[var(--border-hairline)] p-2.5 space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold">{d.direction} ({d.ruler})</span>
+                      <span className="font-semibold">{d.direction} ({tPlanet(d.ruler)})</span>
                       <span
                         className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
                           d.personalAffinity === 'Highly Auspicious'
@@ -155,7 +157,7 @@ export const VastuAndGeoTab: React.FC<VastuAndGeoTabProps> = ({ chart }) => {
           <div className="jyotish-card p-5 space-y-3">
             <div>
               <h3 className="font-serif-display text-2xl font-bold">
-                Vedic Astro-Cartography — Global Relocation Resonance
+                {tTerm('astroGeoTitle')}
               </h3>
               <p className="text-xs text-[var(--ink-muted)]">
                 Casts your birth moment’s horizon and midheaven across 20 major cities to highlight supportive locations for career, wealth, and peace.

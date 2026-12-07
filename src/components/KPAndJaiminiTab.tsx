@@ -7,12 +7,14 @@ import { computeKPAnalysis, getKPHorary249Longitude } from '../engine/kp';
 import { computeJaiminiAnalysis } from '../engine/jaimini';
 import { BHAVA_METADATA } from '../knowledge/interpretations';
 import { exportPrintableKundaliReport } from '../utils/pdfReport';
+import { useLang } from '../i18n/LanguageContext';
 
 interface KPAndJaiminiTabProps {
   chart: KundaliChart;
 }
 
 export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
+  const { lang, tTerm, tSign, tPlanet } = useLang();
   const [tradition, setTradition] = useState<'kp' | 'jaimini'>('kp');
   const [useHorary, setUseHorary] = useState(false);
   const [horaryNum, setHoraryNum] = useState<number>(108);
@@ -60,6 +62,7 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
               exportPrintableKundaliReport(chart, {
                 sections: ['kp_jaimini'],
                 kpHoraryNum: useHorary ? horaryNum : undefined,
+                lang,
               })
             }
             className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] hover:opacity-90 cursor-pointer"
@@ -93,7 +96,7 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
                   className="w-16 rounded border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-2 py-1 font-mono-tech text-xs"
                 />
                 <span className="font-mono-tech text-[11px] text-[var(--accent-peacock)]">
-                  #{horaryMeta.number}: {horaryMeta.signName} · {horaryMeta.starLord}/{horaryMeta.subLord}
+                  #{horaryMeta.number}: {tSign(horaryMeta.signName)} · {tPlanet(horaryMeta.starLord)}/{tPlanet(horaryMeta.subLord)}
                 </span>
               </div>
             )}
@@ -107,32 +110,32 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <div className="lg:col-span-4 jyotish-card p-4 space-y-3">
               <h3 className="font-serif-display text-xl font-bold">
-                KP Ruling Planets (RP)
+                {tTerm('rulingPlanets')}
               </h3>
               <p className="text-xs text-[var(--ink-muted)]">
                 In KP Astrology, an event happens when your Dasha planets match both the house’s Significators and these Ruling Planets of the moment.
               </p>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="rounded bg-[var(--bg-subtle)]/55 p-2">
-                  <span className="text-[var(--ink-muted)] block">Day Lord</span>
-                  <span className="font-semibold">{kp.rulingPlanets.dayLord}</span>
+                  <span className="text-[var(--ink-muted)] block">{tTerm('lord')}</span>
+                  <span className="font-semibold">{tPlanet(kp.rulingPlanets.dayLord)}</span>
                 </div>
                 <div className="rounded bg-[var(--bg-subtle)]/55 p-2">
-                  <span className="text-[var(--ink-muted)] block">Lagna Sign / Star / Sub</span>
+                  <span className="text-[var(--ink-muted)] block">Lagna</span>
                   <span className="font-mono-tech font-semibold">
-                    {kp.rulingPlanets.lagnaSignLord} / {kp.rulingPlanets.lagnaStarLord} / {kp.rulingPlanets.lagnaSubLord}
+                    {tPlanet(kp.rulingPlanets.lagnaSignLord)} / {tPlanet(kp.rulingPlanets.lagnaStarLord)} / {tPlanet(kp.rulingPlanets.lagnaSubLord)}
                   </span>
                 </div>
                 <div className="col-span-2 rounded bg-[var(--bg-subtle)]/55 p-2">
-                  <span className="text-[var(--ink-muted)] block">Moon Sign / Star / Sub</span>
+                  <span className="text-[var(--ink-muted)] block">{tPlanet('Moon')}</span>
                   <span className="font-mono-tech font-semibold">
-                    {kp.rulingPlanets.moonSignLord} / {kp.rulingPlanets.moonStarLord} / {kp.rulingPlanets.moonSubLord}
+                    {tPlanet(kp.rulingPlanets.moonSignLord)} / {tPlanet(kp.rulingPlanets.moonStarLord)} / {tPlanet(kp.rulingPlanets.moonSubLord)}
                   </span>
                 </div>
               </div>
               <div className="pt-1">
                 <div className="text-[11px] text-[var(--ink-muted)] mb-1">
-                  Key Ruling Planets to watch in upcoming Dashas:
+                  {tTerm('rulingPlanets')}:
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {kp.rulingPlanets.uniqueStrongRPs.map((rp) => (
@@ -140,7 +143,7 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
                       key={rp}
                       className="px-2 py-0.5 rounded bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)] text-xs font-semibold"
                     >
-                      {rp}
+                      {tPlanet(rp)}
                     </span>
                   ))}
                 </div>
@@ -150,7 +153,7 @@ export const KPAndJaiminiTab: React.FC<KPAndJaiminiTabProps> = ({ chart }) => {
             <div className="lg:col-span-8 jyotish-card p-4 space-y-3">
               <div>
                 <h3 className="font-serif-display text-xl font-bold">
-                  KP Event Promise Summary (Cuspal Sub-Lords)
+                  {tTerm('eventPromises')}
                 </h3>
                 <p className="text-xs text-[var(--ink-muted)]">
                   KP checks the “Sub-Lord” of each house cusp to judge whether a goal is naturally promised and which houses activate it.

@@ -8,12 +8,15 @@ import {
   type PDFSectionId,
 } from '../utils/pdfReport';
 import type { ChartStyle } from './KundaliChartSVG';
+import { TAB_TRANSLATIONS, type LangCode } from '../i18n/translations';
+import { useLang } from '../i18n/LanguageContext';
 
 interface PDFExportModalProps {
   chart: KundaliChart;
   currentTab: PDFSectionId;
   allProfiles: BirthInput[];
   chartStyle: ChartStyle;
+  lang: LangCode;
   onClose: () => void;
 }
 
@@ -22,8 +25,10 @@ export const PDFExportModal: React.FC<PDFExportModalProps> = ({
   currentTab,
   allProfiles,
   chartStyle,
+  lang,
   onClose,
 }) => {
+  const { tTerm } = useLang();
   const [selected, setSelected] = useState<Set<PDFSectionId>>(
     () => new Set<PDFSectionId>([currentTab])
   );
@@ -62,6 +67,7 @@ export const PDFExportModal: React.FC<PDFExportModalProps> = ({
     exportPrintableKundaliReport(chart, {
       sections,
       chartStyle,
+      lang,
       partnerChart: hasMilan ? partnerChart : null,
       varshaYear,
       mode,
@@ -80,7 +86,7 @@ export const PDFExportModal: React.FC<PDFExportModalProps> = ({
           <div>
             <h2 className="text-lg font-semibold text-[var(--ink-primary)] flex items-center gap-2">
               <FileDown className="w-5 h-5 text-[var(--accent-brass)]" />
-              Download / Print PDF Report
+              {tTerm('pdfModalTitle')}
             </h2>
             <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
               Choose a single option, custom sections, or the complete 13-chapter All-Options Master Dossier for{' '}
@@ -107,10 +113,10 @@ export const PDFExportModal: React.FC<PDFExportModalProps> = ({
             >
               <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink-primary)]">
                 <Printer className="w-4 h-4 text-[var(--accent-brass)]" />
-                Current Option PDF
+                {tTerm('currentOptionPdf')}
               </span>
               <span className="text-xs text-[var(--ink-secondary)] mt-1">
-                {currentSectionMeta?.label || currentTab} only
+                {TAB_TRANSLATIONS[currentTab][lang]} · {currentSectionMeta?.label || currentTab}
               </span>
             </button>
 
@@ -121,7 +127,7 @@ export const PDFExportModal: React.FC<PDFExportModalProps> = ({
             >
               <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink-primary)]">
                 <FileDown className="w-4 h-4 text-[var(--accent-peacock)]" />
-                Complete All-Options PDF
+                {tTerm('allOptionsPdf')}
               </span>
               <span className="text-xs text-[var(--ink-secondary)] mt-1">
                 All 13 options + D-1/D-9 charts in one full booklet
@@ -180,7 +186,7 @@ export const PDFExportModal: React.FC<PDFExportModalProps> = ({
                     )}
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-[var(--ink-primary)] flex items-center gap-1.5">
-                        <span className="truncate">{sec.label}</span>
+                        <span className="truncate">{TAB_TRANSLATIONS[sec.id][lang]}</span>
                         {isCurrent && (
                           <span className="rounded bg-[var(--accent-peacock)]/15 px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-peacock)]">
                             Active
@@ -254,7 +260,7 @@ export const PDFExportModal: React.FC<PDFExportModalProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]/80 disabled:opacity-40 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                Download Printable HTML
+                {tTerm('downloadHtml')}
               </button>
               <button
                 type="button"
@@ -263,7 +269,7 @@ export const PDFExportModal: React.FC<PDFExportModalProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--ink-primary)] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-40 cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" />
-                Export Selected ({selected.size}) PDF
+                {tTerm('exportSelectedPdf')} ({selected.size})
               </button>
             </div>
           </div>
