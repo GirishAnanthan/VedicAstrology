@@ -4,9 +4,12 @@ import type { VarshaphalaResult } from '../engine/varshaphala';
 import type { MilanResult } from '../engine/compatibility';
 import type { EnquiryResponse } from '../engine/enquiry';
 import type {
+  YearlyAstronomicalAlert,
   YearlyCategoryScore,
   YearlyHoroscopeReport,
+  YearlyMajorTransit,
   YearlyMonthForecast,
+  YearlyQuarterlyOutlook,
 } from '../engine/yearlyPredictions';
 import type { LangCode } from './translations';
 import {
@@ -491,48 +494,62 @@ export function localizeYearlyExecutive(
 export function localizeYearlyCategory(
   cat: YearlyCategoryScore,
   lang: LangCode
-): { title: string; headline: string; verdict: string; detailedReading: string } {
+): { title: string; headline: string; verdict: string; detailedReading: string; tips: string[] } {
   if (lang === 'en') {
     return {
       title: cat.title,
       headline: cat.headline,
       verdict: cat.verdict,
       detailedReading: cat.detailedReading,
+      tips: cat.tips,
     };
   }
   const title = DOMAIN_NAMES_I18N[lang]?.[cat.id] ?? cat.title;
   const verdict = localizeYearlyVerdict(cat.verdict, lang);
-  const T: Record<Exclude<LangCode, 'en'>, { headline: string; reading: string }> = {
+  const T: Record<Exclude<LangCode, 'en'>, { headline: string; reading: string; tip: string }> = {
     hi: {
       headline: `${title} — ${verdict} (${cat.score}/100)`,
-      reading: `${title} क्षेत्र में इस वर्ष ${verdict} स्तर का प्रभाव है (${cat.score}/100)। मुख्य सुझाव: ${cat.tips[0] ?? ''}`,
+      reading: `${title} क्षेत्र में इस वर्ष ${verdict} स्तर का प्रभाव है (${cat.score}/100)। संतुलित योजना और शुभ महीनों के उपयोग से श्रेष्ठ लाभ मिलेगा।`,
+      tip: `सलाह: ${title} के महत्वपूर्ण निर्णय शुभ माहों में लें और नियमित अनुशासन बनाए रखें।`,
     },
     ta: {
       headline: `${title} — ${verdict} (${cat.score}/100)`,
-      reading: `${title} பிரிவில் இந்த ஆண்டு ${verdict} பலன் கிடைக்கும் (${cat.score}/100). முக்கிய ஆலோசனை: ${cat.tips[0] ?? ''}`,
+      reading: `${title} பிரிவில் இந்த ஆண்டு ${verdict} பலன் கிடைக்கும் (${cat.score}/100). சரியான திட்டமிடலுடன் செயல்படுவது சிறந்தது.`,
+      tip: `ஆலோசனை: ${title} தொடர்பான முக்கிய முடிவுகளை சுப மாதங்களில் மேற்கொள்ளுங்கள்.`,
     },
     te: {
       headline: `${title} — ${verdict} (${cat.score}/100)`,
-      reading: `${title} రంగంలో ఈ సంవత్సరం ${verdict} ఫలితం ఉంది (${cat.score}/100). ముఖ్య సూచన: ${cat.tips[0] ?? ''}`,
+      reading: `${title} రంగంలో ఈ సంవత్సరం ${verdict} ఫలితం ఉంది (${cat.score}/100). శుభ నెలల్లో తీసుకునే నిర్ణయాలు మంచి ఫలితాలిస్తాయి.`,
+      tip: `సూచన: ${title} విషయంలో క్రమబద్ధమైన ప్రణాళికతో ముందుకు సాగండి.`,
     },
     kn: {
       headline: `${title} — ${verdict} (${cat.score}/100)`,
-      reading: `${title} ಕ್ಷೇತ್ರದಲ್ಲಿ ಈ ವರ್ಷ ${verdict} ಫಲಿತಾಂಶವಿದೆ (${cat.score}/100). ಮುಖ್ಯ ಸಲಹೆ: ${cat.tips[0] ?? ''}`,
+      reading: `${title} ಕ್ಷೇತ್ರದಲ್ಲಿ ಈ ವರ್ಷ ${verdict} ಫಲಿತಾಂಶವಿದೆ (${cat.score}/100). ಶುಭ ತಿಂಗಳುಗಳಲ್ಲಿ ಪ್ರಯತ್ನಿಸಿದರೆ ಉತ್ತಮ ಫಲ ಸಿಗುತ್ತದೆ.`,
+      tip: `ಸಲಹೆ: ${title} ಕುರಿತ ಪ್ರಮುಖ ನಿರ್ಧಾರಗಳನ್ನು ಅನುಕೂಲಕರ ತಿಂಗಳುಗಳಲ್ಲಿ ತೆಗೆದುಕೊಳ್ಳಿ.`,
     },
     ml: {
       headline: `${title} — ${verdict} (${cat.score}/100)`,
-      reading: `${title} മേഖലയിൽ ഈ വർഷം ${verdict} ഫലം ലഭിക്കും (${cat.score}/100). പ്രധാന നിർദ്ദേശം: ${cat.tips[0] ?? ''}`,
+      reading: `${title} മേഖലയിൽ ഈ വർഷം ${verdict} ഫലം ലഭിക്കും (${cat.score}/100). ശുഭ മാസങ്ങളിൽ പുതിയ തുടക്കങ്ങൾ ഗുണകരമാകും.`,
+      tip: `നിർദ്ദേശം: ${title} മേഖലയിൽ സ്ഥിരതയും ആസൂത്രണവും പാലിക്കുക.`,
     },
     bn: {
       headline: `${title} — ${verdict} (${cat.score}/100)`,
-      reading: `${title} ক্ষেত্রে এই বছর ${verdict} ফল দেখা যাচ্ছে (${cat.score}/100)। মূল পরামর্শ: ${cat.tips[0] ?? ''}`,
+      reading: `${title} ক্ষেত্রে এই বছর ${verdict} ফল দেখা যাচ্ছে (${cat.score}/100)। অনুকূল মাসে পরিকল্পিত পদক্ষেপ নিলে সাফল্য আসবে।`,
+      tip: `পরামর্শ: ${title} সংক্রান্ত বড় সিদ্ধান্ত শুভ মাসগুলোতে গ্রহণ করুন।`,
     },
     mr: {
       headline: `${title} — ${verdict} (${cat.score}/100)`,
-      reading: `${title} क्षेत्रात या वर्षी ${verdict} प्रभाव राहील (${cat.score}/100). मुख्य सल्ला: ${cat.tips[0] ?? ''}`,
+      reading: `${title} क्षेत्रात या वर्षी ${verdict} प्रभाव राहील (${cat.score}/100). शुभ महिन्यांत घेतलेले निर्णय अधिक लाभदायक ठरतील.`,
+      tip: `सल्ला: ${title} बाबतचे महत्त्वाचे निर्णय अनुकूल कालावधीत घ्या.`,
     },
   };
-  return { title, headline: T[lang].headline, verdict, detailedReading: T[lang].reading };
+  return {
+    title,
+    headline: T[lang].headline,
+    verdict,
+    detailedReading: T[lang].reading,
+    tips: [T[lang].tip],
+  };
 }
 
 export function localizeYearlyMonthSummary(
@@ -560,4 +577,139 @@ export function localizeYearlyMonthSummary(
     mr: `${monthName} मध्ये ${md}/${ad}/${pd} दशा आणि चंद्रापासून गुरू (स्थान ${m.jupiterHouseMoon}) व शनी (स्थान ${m.saturnHouseMoon}) गोचरामुळे गुण ${m.score}/100 (${rating}). मुख्य भर: ${m.focusArea}.`,
   };
   return { monthTitle, rating, summary: T[lang] };
+}
+
+export function localizeYearlyTransit(
+  mt: YearlyMajorTransit,
+  lang: LangCode
+): { headline: string; reading: string; remedyNote: string } {
+  if (lang === 'en') {
+    return { headline: mt.headline, reading: mt.reading, remedyNote: mt.remedyNote };
+  }
+  const pName = localizePlanetName(mt.planet, lang);
+  const first = mt.spans[0];
+  const signNames = mt.spans.map((s) => localizeSignName(s.signIndex, lang)).join(' -> ');
+  const hTheme = localizeHouseTheme(first.houseFromLagna, lang);
+  const fav = mt.spans.some((s) => s.isFavorableFromMoon);
+
+  const T: Record<Exclude<LangCode, 'en'>, { headline: string; reading: string; remedy: string }> = {
+    hi: {
+      headline: `${pName}: ${signNames} (भाव ${first.houseFromLagna} / चंद्र से ${first.houseFromMoon})`,
+      reading: `${pName} का गोचर ${signNames} से होते हुए ${hTheme} को प्रभावित करेगा। SAV बल ${first.savBindus} बिंदु है${fav ? ' और यह चंद्र से शुभ स्थिति में है।' : ' — धैर्य और नियमित प्रयास लाभ देंगे।'}`,
+      remedy: `${pName} की शांति और शुभ फलों के लिए नियमित उपासना व दान करें।`,
+    },
+    ta: {
+      headline: `${pName}: ${signNames} (பாவம் ${first.houseFromLagna} / ராசியிலிருந்து ${first.houseFromMoon})`,
+      reading: `${pName} பெயர்ச்சி ${signNames} வழியாக ${hTheme} பகுதியை இயக்கும். SAV வலிமை ${first.savBindus} புள்ளிகள்${fav ? ' — சந்திரனில் இருந்து சாதகமான காலம்.' : ' — நிதானமும் முயற்சியும் வெற்றி தரும்.'}`,
+      remedy: `${pName} கிரக அருளுக்காக வழிபாடும் நற்செயல்களும் உதவும்.`,
+    },
+    te: {
+      headline: `${pName}: ${signNames} (స్థానం ${first.houseFromLagna} / రాశి నుండి ${first.houseFromMoon})`,
+      reading: `${pName} గోచారం ${signNames} లో ${hTheme} అంశాలను ప్రభావితం చేస్తుంది. SAV బలం ${first.savBindus}${fav ? ' — చంద్రుని నుండి అనుకూల ఫలితాలు ఉన్నాయి.' : ' — ఓర్పుతో వ్యవహరించడం మంచిది.'}`,
+      remedy: `${pName} శుభ ఫలితాల కోసం ప్రార్థన మరియు సేవాభావం పాటించండి.`,
+    },
+    kn: {
+      headline: `${pName}: ${signNames} (ಭಾವ ${first.houseFromLagna} / ಚಂದ್ರನಿಂದ ${first.houseFromMoon})`,
+      reading: `${pName} ಗೋಚಾರ ${signNames} ಮೂಲಕ ${hTheme} ಕ್ಷೇತ್ರವನ್ನು ಪ್ರಭಾವಿಸುತ್ತದೆ. SAV ಬಿಂದುಗಳು ${first.savBindus}${fav ? ' — ಚಂದ್ರನಿಂದ ಶುಭ ಫಲವಿದೆ.' : ' — ತಾಳ್ಮೆ ಮತ್ತು ಯೋಜನೆ ಅಗತ್ಯ.'}`,
+      remedy: `${pName} ಅನುಗ್ರಹಕ್ಕಾಗಿ ನಿಯಮಿತ ಪ್ರಾರ್ಥನೆ ಮತ್ತು ಸತ್ಕರ್ಮ ಮಾಡಿ.`,
+    },
+    ml: {
+      headline: `${pName}: ${signNames} (ഭാവം ${first.houseFromLagna} / ചന്ദ്രനിൽ നിന്ന് ${first.houseFromMoon})`,
+      reading: `${pName} ചാരം ${signNames} വഴി ${hTheme} മേഖലയിൽ ഫലങ്ങൾ നൽകും. SAV ബലം ${first.savBindus}${fav ? ' — ചന്ദ്രനിൽ നിന്ന് അനുകൂലമാണ്.' : ' — ശ്രദ്ധയും ആസൂത്രണവും വേണം.'}`,
+      remedy: `${pName} പ്രീതിക്കായി പ്രാർത്ഥനയും സത്പ്രവൃത്തികളും ശീലിക്കുക.`,
+    },
+    bn: {
+      headline: `${pName}: ${signNames} (ভাব ${first.houseFromLagna} / চন্দ্র থেকে ${first.houseFromMoon})`,
+      reading: `${pName}-এর গোচর ${signNames} রাশিতে ${hTheme} ক্ষেত্রকে সক্রিয় করবে। SAV শক্তি ${first.savBindus}${fav ? ' — চন্দ্র থেকে শুভ ফলদায়ক।' : ' — ধৈর্য ও পরিকল্পিত পরিশ্রম প্রয়োজন।'}`,
+      remedy: `${pName}-এর শুভ প্রভাব বাড়াতে নিয়মিত প্রার্থনা ও দান করুন।`,
+    },
+    mr: {
+      headline: `${pName}: ${signNames} (स्थान ${first.houseFromLagna} / चंद्रापासून ${first.houseFromMoon})`,
+      reading: `${pName} चे ${signNames} मधील गोचर ${hTheme} क्षेत्रावर प्रभाव टाकेल. SAV बिंदू ${first.savBindus}${fav ? ' असून चंद्रापासून अनुकूल स्थिती आहे.' : ' असून संयमाने प्रगती साधता येईल.'}`,
+      remedy: `${pName} च्या शुभ फळासाठी नियमित उपासना व सत्कार्य करावे.`,
+    },
+  };
+  return { headline: T[lang].headline, reading: T[lang].reading, remedyNote: T[lang].remedy };
+}
+
+export function localizeYearlyQuarter(
+  q: YearlyQuarterlyOutlook,
+  lang: LangCode
+): { theme: string; summary: string; bestFor: string } {
+  if (lang === 'en') {
+    return { theme: q.theme, summary: q.summary, bestFor: q.bestFor };
+  }
+  const expandLabel: Record<Exclude<LangCode, 'en'>, string> = {
+    hi: q.score >= 70 ? 'उन्नति व विस्तार' : q.score >= 58 ? 'स्थिर प्रगति' : 'संयोजन व देखभाल',
+    ta: q.score >= 70 ? 'வளர்ச்சி & செயல்பாடு' : q.score >= 58 ? 'சீரான முன்னேற்றம்' : 'கவனம் & நிலைத்தன்மை',
+    te: q.score >= 70 ? 'వృద్ధి & విస్తరణ' : q.score >= 58 ? 'స్థిరమైన పురోగతి' : 'జాగ్రత్త & స్థిరత్వం',
+    kn: q.score >= 70 ? 'ಅಭಿವೃದ್ಧಿ ಮತ್ತು ಕಾರ್ಯ' : q.score >= 58 ? 'ಸ್ಥಿರ ಪ್ರಗತಿ' : 'ಎಚ್ಚರಿಕೆ ಮತ್ತು ಸಂಯೋಜನೆ',
+    ml: q.score >= 70 ? 'വളർച്ചയും മുന്നേറ്റവും' : q.score >= 58 ? 'സ്ഥിരമായ പുരോഗതി' : 'ശ്രദ്ധയും ഏകോപനവും',
+    bn: q.score >= 70 ? 'সম্প্রসারণ ও সাফল্য' : q.score >= 58 ? 'ধারাবাহিক অগ্রগতি' : 'সতর্কতা ও সংহতি',
+    mr: q.score >= 70 ? 'विस्तार व प्रगती' : q.score >= 58 ? 'स्थिर वाटचाल' : 'संयम व दृढीकरण',
+  };
+  const sumLabel: Record<Exclude<LangCode, 'en'>, string> = {
+    hi: `इस तिमाही का औसत संरेखण ${q.score}/100 है। श्रेष्ठ समय: ${q.bestFor}।`,
+    ta: `இந்த காலாண்டின் சராசரி மதிப்பெண் ${q.score}/100. சிறந்த மாதம்: ${q.bestFor}.`,
+    te: `ఈ త్రైమాసిక సగటు స్కోరు ${q.score}/100. ఉత్తమ సమయం: ${q.bestFor}.`,
+    kn: `ಈ ತ್ರೈಮಾಸಿಕದ ಸರಾಸರಿ ಅಂಕ ${q.score}/100. ಉತ್ತಮ ಅವಧಿ: ${q.bestFor}.`,
+    ml: `ഈ പാദത്തിലെ ശരാശരി സ്കോർ ${q.score}/100. മികച്ച സമയം: ${q.bestFor}.`,
+    bn: `এই ত্রৈমাসিকের গড় স্কোর ${q.score}/100। সেরা সময়: ${q.bestFor}।`,
+    mr: `या तिमाहीचा सरासरी गुणांक ${q.score}/100 आहे. उत्तम काळ: ${q.bestFor}.`,
+  };
+  return { theme: expandLabel[lang], summary: sumLabel[lang], bestFor: q.bestFor };
+}
+
+export function localizeYearlyAlert(
+  al: YearlyAstronomicalAlert,
+  lang: LangCode
+): { kind: string; advice: string } {
+  if (lang === 'en') return { kind: al.kind, advice: al.advice };
+  const isRetro = al.kind === 'Retrograde (Vakri)';
+  const pName = localizePlanetName(al.planet, lang);
+  const T: Record<Exclude<LangCode, 'en'>, { kind: string; advice: string }> = {
+    hi: {
+      kind: isRetro ? 'वक्री अवस्था (Retrograde)' : 'तारा अस्त / दग्ध (Combustion)',
+      advice: isRetro
+        ? `${pName} वक्री है — अधूरे कार्यों की समीक्षा और सुधार के लिए उत्तम समय; बड़े नए आरंभ सोच-समझकर करें।`
+        : `${pName} सूर्य के समीप अस्त (तारा अस्त) है — बड़े मांगलिक कार्य या बड़े अनुबंध टालना श्रेष्ठ रहेगा।`,
+    },
+    ta: {
+      kind: isRetro ? 'வக்ர நிலை (Retrograde)' : 'அஸ்தங்கம் / தாரா அஸ்தம்',
+      advice: isRetro
+        ? `${pName} வக்ர சஞ்சாரம் — பழைய திட்டங்களை சீரமைக்க உகந்தது; அவசர முடிவுகளை தவிர்க்கவும்.`
+        : `${pName} அஸ்தங்க காலம் — சுப நிகழ்வுகள் மற்றும் பெரிய ஒப்பந்தங்களை ஒத்திவைப்பது நலம்.`,
+    },
+    te: {
+      kind: isRetro ? 'వక్ర గమనం (Retrograde)' : 'తారా అస్తమయం (Combustion)',
+      advice: isRetro
+        ? `${pName} వక్ర స్థితి — పాత పనుల సమీక్షకు మంచిది; తొందరపాటు నిర్ణయాలు వద్దు.`
+        : `${pName} తారా అస్తమయ కాలం — పెద్ద శుభకార్యాలు లేదా ఒప్పందాలు వాయిదా వేయడం మేలు.`,
+    },
+    kn: {
+      kind: isRetro ? 'ವಕ್ರ ಗತಿ (Retrograde)' : 'ತಾರಾ ಅಸ್ತ (Combustion)',
+      advice: isRetro
+        ? `${pName} ವಕ್ರ ಸ್ಥಿತಿ — ಹಳೆಯ ಯೋಜನೆಗಳ ಪರಿಶೀಲನೆಗೆ ಉತ್ತಮ; ಹೊಸ ಆರಂಭದಲ್ಲಿ ಎಚ್ಚರಿಕೆ ಅಗತ್ಯ.`
+        : `${pName} ತಾರಾ ಅಸ್ತ ಅವಧಿ — ದೊಡ್ಡ ಶುಭ ಕಾರ್ಯಗಳು ಮತ್ತು ಒಪ್ಪಂದಗಳನ್ನು ಮುಂದೂಡುವುದು ಒಳಿತು.`,
+    },
+    ml: {
+      kind: isRetro ? 'വക്രഗതി (Retrograde)' : 'താരാസ്തമയം / മൗഢ്യം',
+      advice: isRetro
+        ? `${pName} വക്രഗതിയിലാണ് — പഴയ പദ്ധതികൾ പുനഃപരിശോധിക്കാൻ നല്ല സമയം; തിടുക്കം ഒഴിവാക്കുക.`
+        : `${pName} മൗഢ്യ (താരാസ്തമയ) കാലമാണ് — വലിയ ശുഭകാര്യങ്ങളും കരാറുകളും മാറ്റിവയ്ക്കുന്നത് ഉചിതം.`,
+    },
+    bn: {
+      kind: isRetro ? 'বক্রী গতি (Retrograde)' : 'তারা অস্ত / অস্তমিত (Combustion)',
+      advice: isRetro
+        ? `${pName} বক্রী থাকায় পুরোনো কাজ পর্যালোচনা ও সংশোধনের জন্য ভালো সময়; তাড়াহুড়ো এড়িয়ে চলুন।`
+        : `${pName} অস্তমিত থাকায় বড় মাঙ্গলিক অনুষ্ঠান বা গুরুত্বপূর্ণ চুক্তি স্থগিত রাখা শ্রেয়।`,
+    },
+    mr: {
+      kind: isRetro ? 'वक्री गती (Retrograde)' : 'तारा अस्त (Combustion)',
+      advice: isRetro
+        ? `${pName} वक्री आहे — प्रलंबित कामे सुधारण्यासाठी उत्तम काळ; घाईचे मोठे निर्णय टाळा.`
+        : `${pName} तारा अस्त कालावधीत मोठे शुभकार्य किंवा महत्त्वाचे करार टाळणे हितकारक ठरेल.`,
+    },
+  };
+  return T[lang];
 }

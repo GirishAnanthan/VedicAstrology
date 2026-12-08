@@ -67,6 +67,7 @@ export interface BirthInput {
   ayanamsha?: AyanamshaType;
   houseSystem?: HouseSystemType;
   useTrueNode?: boolean;
+  dashaYearDays?: 365.2425 | 360;
   gender?: 'male' | 'female' | 'other';
 }
 

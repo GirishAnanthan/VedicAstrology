@@ -19,17 +19,27 @@ import { computeSynastryTimeline } from '../synastryTimeline';
 import { computeAstroCartography, computeVastuReport } from '../vastuAndGeo';
 import { computeHinduCalendar, computeUpcomingEclipses } from '../calendar';
 import { computeFullYearPredictions } from '../yearlyPredictions';
-import { computeDoubleTransitHouses, computeEffectivePlanetProfile, synthesizeHouseAspectAndYuti } from '../accuracyModifiers';
+import {
+  checkGocharVedha,
+  computeDoubleTransitHouses,
+  computeEffectivePlanetProfile,
+  computeTransitKakshya,
+  synthesizeHouseAspectAndYuti,
+} from '../accuracyModifiers';
 import { parseFamilyVaultJSON } from '../../utils/familyVault';
+import { encodePdfRunLength } from '../../utils/pdfBinaryBuilder';
 import { generateKundaliPDFBytes, generatePrintableKundaliHTML, PDF_SECTIONS } from '../../utils/pdfReport';
 import { LANGUAGES, TAB_TRANSLATIONS } from '../../i18n/translations';
 import { NAKSHATRA_NAMES_I18N, localizePlanetName, localizeSignName } from '../../i18n/astroDictionaries';
 import {
   localizeAscendantParagraphs,
   localizeHouseReadingText,
+  localizeYearlyAlert,
   localizeYearlyCategory,
   localizeYearlyExecutive,
   localizeYearlyMonthSummary,
+  localizeYearlyQuarter,
+  localizeYearlyTransit,
 } from '../../i18n/localizedNarrative';
 import { getHouseLordPlacementReading, getMDADPairReading } from '../../knowledge/rulebooks';
 import { SAMPLE_PROFILES } from '../../data/sampleCharts';
@@ -471,10 +481,63 @@ describe('Jyotish Astronomical & Vedic Engine', () => {
       const cat0 = localizeYearlyCategory(yr.categories[0], lang.code);
       expect(cat0.title.length).toBeGreaterThan(0);
       expect(cat0.detailedReading.length).toBeGreaterThan(10);
+      expect(cat0.tips.length).toBeGreaterThan(0);
 
       const m0 = localizeYearlyMonthSummary(yr.months[0], 2027, lang.code);
       expect(m0.monthTitle.length).toBeGreaterThan(0);
       expect(m0.summary.length).toBeGreaterThan(10);
+
+      const mt0 = localizeYearlyTransit(yr.majorTransits[0], lang.code);
+      expect(mt0.headline.length).toBeGreaterThan(0);
+      expect(mt0.reading.length).toBeGreaterThan(10);
+
+      const q0 = localizeYearlyQuarter(yr.quarters[0], lang.code);
+      expect(q0.theme.length).toBeGreaterThan(0);
+
+      if (yr.astronomicalAlerts.length > 0) {
+        const al0 = localizeYearlyAlert(yr.astronomicalAlerts[0], lang.code);
+        expect(al0.kind.length).toBeGreaterThan(0);
+      }
     }
+  });
+
+  it('evaluates Gochar Vedha (with Sun-Saturn exemption), Kakshya BAV, Savana 360d Dashas, Varshaphala fusion & PDF RLE', () => {
+    const c1 = buildKundaliChart(SAMPLE_PROFILES[0]);
+    // Sun in H11 is blocked by Mars in H5
+    expect(
+      checkGocharVedha('Sun', 11, [
+        { planet: 'Sun', houseFromMoon: 11 },
+        { planet: 'Mars', houseFromMoon: 5 },
+      ])
+    ).toBe('Mars');
+    // Reciprocal exemption: Saturn in H5 does NOT cause Vedha to Sun in H11
+    expect(
+      checkGocharVedha('Sun', 11, [
+        { planet: 'Sun', houseFromMoon: 11 },
+        { planet: 'Saturn', houseFromMoon: 5 },
+      ])
+    ).toBeNull();
+
+    const k = computeTransitKakshya(c1, 'Jupiter', 42.5);
+    expect(k.sliceIndex).toBeGreaterThanOrEqual(0);
+    expect(k.sliceIndex).toBeLessThanOrEqual(7);
+    expect(k.bavBindus).toBeGreaterThanOrEqual(0);
+    expect(k.bavBindus).toBeLessThanOrEqual(8);
+
+    const yr = computeFullYearPredictions(c1, 2027);
+    expect(yr.varshaphalaFusion).toBeDefined();
+    expect(yr.multiDashaConfluence).toBeDefined();
+    expect(yr.majorTransits[0].spans[0].bavBindus).toBeGreaterThanOrEqual(0);
+    expect(yr.months[0].jupKakshya).toBeTruthy();
+
+    const cSavana = buildKundaliChart({ ...SAMPLE_PROFILES[0], dashaYearDays: 360 });
+    expect(cSavana.vimshottariDashas[8].endDate.getTime()).toBeLessThan(
+      c1.vimshottariDashas[8].endDate.getTime()
+    );
+
+    const raw = new Uint8Array([0, 0, 0, 0, 0, 255, 1, 2, 0, 0]);
+    const rle = encodePdfRunLength(raw);
+    expect(rle[rle.length - 1]).toBe(128); // EOD byte
+    expect(rle.length).toBeLessThanOrEqual(raw.length + 3);
   });
 });

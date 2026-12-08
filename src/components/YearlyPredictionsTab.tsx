@@ -5,9 +5,12 @@ import { PLANET_META } from '../engine/constants';
 import { computeFullYearPredictions } from '../engine/yearlyPredictions';
 import { useLang } from '../i18n/LanguageContext';
 import {
+  localizeYearlyAlert,
   localizeYearlyCategory,
   localizeYearlyExecutive,
   localizeYearlyMonthSummary,
+  localizeYearlyQuarter,
+  localizeYearlyTransit,
 } from '../i18n/localizedNarrative';
 import { exportPrintableKundaliReport } from '../utils/pdfReport';
 
@@ -187,7 +190,7 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
               </p>
 
               <ul className="space-y-1 text-xs text-[var(--ink-muted)] list-disc pl-4">
-                {cat.tips.map((tip, i) => (
+                {catI18n.tips.map((tip, i) => (
                   <li key={i}>{tip}</li>
                 ))}
               </ul>
@@ -210,7 +213,9 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {yr.majorTransits.map((mt) => (
+          {yr.majorTransits.map((mt) => {
+            const mtI18n = localizeYearlyTransit(mt, lang);
+            return (
             <div key={mt.planet} className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-4 space-y-2.5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="font-serif-display text-lg font-bold flex items-center gap-1.5" style={{ color: PLANET_META[mt.planet].color }}>
@@ -228,40 +233,61 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
                       }`}
                     >
                       {tSign(sp.signIndex)} · H{sp.houseFromLagna} (Moon H{sp.houseFromMoon}) · SAV {sp.savBindus}
+                      {sp.bavBindus !== undefined ? ` · BAV ${sp.bavBindus}/8` : ''}
                     </span>
                   ))}
                 </div>
               </div>
 
-              <div className="font-semibold text-[var(--ink-primary)]">{mt.headline}</div>
-              <p className="text-[var(--ink-secondary)] leading-relaxed">{mt.reading}</p>
+              <div className="font-semibold text-[var(--ink-primary)]">{mtI18n.headline}</div>
+              <p className="text-[var(--ink-secondary)] leading-relaxed">{mtI18n.reading}</p>
               <div className="rounded bg-[var(--bg-subtle)]/55 p-2 text-[11px] text-[var(--ink-muted)]">
-                <strong>Guidance:</strong> {mt.remedyNote}
+                <strong>Guidance:</strong> {mtI18n.remedyNote}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
       {/* Quarterly Synopsis */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {yr.quarters.map((q) => (
+        {yr.quarters.map((q) => {
+          const qI18n = localizeYearlyQuarter(q, lang);
+          return (
           <div key={q.quarter} className="jyotish-card p-4 space-y-1.5 text-xs">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-[var(--ink-primary)]">{q.quarter}</span>
               <span className="font-mono-tech font-bold text-[var(--accent-peacock)]">{q.score}/100</span>
             </div>
-            <div className="text-[11px] font-semibold text-[var(--accent-brass)]">{q.theme}</div>
-            <p className="text-[var(--ink-secondary)] leading-relaxed">{q.summary}</p>
+            <div className="text-[11px] font-semibold text-[var(--accent-brass)]">{qI18n.theme}</div>
+            <p className="text-[var(--ink-secondary)] leading-relaxed">{qI18n.summary}</p>
             <div className="text-[11px] text-[var(--ink-muted)] pt-1">
-              <strong>Best Window:</strong> {q.bestFor}
+              <strong>Best Window:</strong> {qI18n.bestFor}
             </div>
           </div>
-        ))}
-        {yr.doubleTransitHouses.length > 0 && (
-          <div className="sm:col-span-2 lg:col-span-4 rounded-lg border border-[var(--accent-peacock)]/40 bg-[var(--badge-benefic-bg)]/35 px-3.5 py-2.5 text-xs text-[var(--ink-primary)]">
-            <strong className="text-[var(--accent-peacock)]">Classical Double Transit Activation (Jupiter + Saturn):</strong>{' '}
-            House{yr.doubleTransitHouses.length > 1 ? 's' : ''} {yr.doubleTransitHouses.join(', ')} receive joint outer-planet delivery this year.
+          );
+        })}
+        {(yr.doubleTransitHouses.length > 0 || yr.varshaphalaFusion || yr.multiDashaConfluence) && (
+          <div className="sm:col-span-2 lg:col-span-4 space-y-2 text-xs">
+            {yr.doubleTransitHouses.length > 0 && (
+              <div className="rounded-lg border border-[var(--accent-peacock)]/40 bg-[var(--badge-benefic-bg)]/35 px-3.5 py-2.5 text-[var(--ink-primary)]">
+                <strong className="text-[var(--accent-peacock)]">Classical Double Transit Activation (Jupiter + Saturn):</strong>{' '}
+                House{yr.doubleTransitHouses.length > 1 ? 's' : ''} {yr.doubleTransitHouses.join(', ')} receive joint outer-planet delivery this year.
+              </div>
+            )}
+            {yr.varshaphalaFusion && (
+              <div className="rounded-lg border border-[var(--accent-brass)]/40 bg-[var(--bg-chart)] px-3.5 py-2 text-[var(--ink-primary)]">
+                <strong className="text-[var(--accent-brass)]">Tajika Varshaphala Fusion:</strong>{' '}
+                {yr.varshaphalaFusion.summary}
+              </div>
+            )}
+            {yr.multiDashaConfluence && (
+              <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 px-3.5 py-2 text-[var(--ink-secondary)]">
+                <strong className="text-[var(--ink-primary)]">Multi-Dasha Confluence:</strong>{' '}
+                {yr.multiDashaConfluence.summary}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -278,19 +304,22 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
             </p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
-            {yr.astronomicalAlerts.map((al, idx) => (
+            {yr.astronomicalAlerts.map((al, idx) => {
+              const alI18n = localizeYearlyAlert(al, lang);
+              return (
               <div key={idx} className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-2.5 space-y-1">
                 <div className="flex items-center justify-between font-semibold">
                   <span style={{ color: PLANET_META[al.planet].color }}>
-                    {tPlanet(al.planet)} · {al.kind}
+                    {tPlanet(al.planet)} · {alI18n.kind}
                   </span>
                 </div>
                 <div className="font-mono-tech text-[11px] text-[var(--accent-sindoor)]">
                   {al.startDate} → {al.endDate}
                 </div>
-                <div className="text-[11px] text-[var(--ink-secondary)]">{al.advice}</div>
+                <div className="text-[11px] text-[var(--ink-secondary)]">{alI18n.advice}</div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -404,6 +433,16 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
                   <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">{tPlanet('Venus')} H{m.venusHouseLagna}</span>
                   <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">{tPlanet('Jupiter')} M{m.jupiterHouseMoon}</span>
                   <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">{tPlanet('Saturn')} M{m.saturnHouseMoon}</span>
+                  {m.jupKakshya && (
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--badge-benefic-bg)]/50 text-[var(--badge-benefic-ink)]">
+                      Kakshya: {m.jupKakshya}
+                    </span>
+                  )}
+                  {m.vedhaNotes && m.vedhaNotes.length > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]">
+                      {m.vedhaNotes[0]}
+                    </span>
+                  )}
                 </div>
 
                 <p className="text-[var(--ink-secondary)] leading-relaxed">{mI18n.summary}</p>

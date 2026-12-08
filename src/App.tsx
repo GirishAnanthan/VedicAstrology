@@ -134,6 +134,7 @@ export default function App() {
   );
   const [ayanamsha, setAyanamsha] = useState<AyanamshaType>('lahiri');
   const [useTrueNode, setUseTrueNode] = useState<boolean>(true);
+  const [dashaYearDays, setDashaYearDays] = useState<365.2425 | 360>(365.2425);
   const [chartStyle, setChartStyle] = useState<ChartStyle>('north');
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [theme, setTheme] = useState<'almanac' | 'observatory'>('almanac');
@@ -181,8 +182,9 @@ export default function App() {
       time: effectiveTime,
       ayanamsha,
       useTrueNode,
+      dashaYearDays,
     });
-  }, [activeInput, effectiveTime, ayanamsha, useTrueNode]);
+  }, [activeInput, effectiveTime, ayanamsha, useTrueNode, dashaYearDays]);
 
   const handleSaveProfile = (saved: BirthInput) => {
     setCustomProfiles((prev) => {
@@ -360,7 +362,7 @@ export default function App() {
                 type="button"
                 onClick={() => setShowPdfModal(true)}
                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-                title="Download / Print PDF for current tab or all 13 options"
+                title="Download / Print PDF for current tab or all 14 options"
               >
                 <FileDown className="w-3.5 h-3.5 text-[var(--accent-brass)]" />
                 {ui.pdf}
@@ -438,6 +440,15 @@ export default function App() {
                 title="Toggle True vs Mean Lunar Node (Rahu/Ketu)"
               >
                 {useTrueNode ? 'True Rahu' : 'Mean Rahu'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDashaYearDays((d) => (d === 365.2425 ? 360 : 365.2425))}
+                className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-2 py-1 text-[11px] font-mono-tech text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                title="Switch Vimshottari/Yogini/Chara Dasha Year Length: 365.2425 Solar vs 360 Savana days"
+              >
+                {dashaYearDays === 360 ? '360d Savana' : '365.24d Solar'}
               </button>
 
               <div className="inline-flex items-center gap-0.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-1.5 py-0.5 text-[10px] font-mono-tech" title="Birth Time Sensitivity Nudge (±15 min for borderline Lagna / D-9 checks)">

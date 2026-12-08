@@ -175,6 +175,9 @@ export function computeEffectivePlanetProfile(
   } else if (pos.baladiAvastha === 'Mrita' || pos.baladiAvastha === 'Bala') {
     notes.push(`in ${pos.baladiAvastha} Avastha, delivering gentler results needing patience`);
   }
+  if (pos.houseBhavaChalit !== pos.houseWholeSign) {
+    notes.push(`shifts into House ${pos.houseBhavaChalit} in Bhava Chalit (cusp-borderline placement, blending House ${pos.houseWholeSign} and House ${pos.houseBhavaChalit} affairs)`);
+  }
 
   return {
     planet: pid,
@@ -237,10 +240,87 @@ export function synthesizeHouseAspectAndYuti(
     parts.push(`Shared house synergy (${bhava.occupants.join(' + ')}) merges multiple life themes here`);
   }
 
+  // Bhava Chalit divergence check for occupants shifting out of this Rashi house
+  const shiftedOut = bhava.occupants.filter((p) => chart.planets[p].houseBhavaChalit !== house);
+  if (shiftedOut.length > 0) {
+    const details = shiftedOut.map((p) => `${p}->H${chart.planets[p].houseBhavaChalit}`).join(', ');
+    parts.push(`Bhava Chalit cusp note: ${details} overlaps an adjacent house`);
+  }
+
   return {
     netDelta: Number(delta.toFixed(2)),
     modifierSummary: parts.join('. ') + (parts.length > 0 ? '.' : ''),
   };
+}
+
+/**
+ * Classical Phaladeepika Gochar Vedha obstruction map:
+ * Favorable Moon-house -> Vedha Moon-house that blocks/tempers transit benefits.
+ */
+const GOCHAR_VEDHA_MAP: Record<SevenPlanetId, Record<number, number>> = {
+  Sun: { 3: 9, 6: 12, 10: 4, 11: 5 },
+  Moon: { 1: 5, 3: 9, 6: 12, 7: 2, 10: 4, 11: 8 },
+  Mars: { 3: 12, 6: 9, 11: 5 },
+  Mercury: { 2: 5, 4: 3, 6: 9, 8: 1, 10: 7, 11: 12 },
+  Jupiter: { 2: 12, 5: 4, 7: 3, 9: 10, 11: 8 },
+  Venus: { 1: 8, 2: 7, 3: 1, 4: 10, 5: 9, 8: 5, 9: 11, 11: 6, 12: 3 },
+  Saturn: { 3: 12, 6: 9, 11: 5 },
+};
+
+/**
+ * Checks whether a planet's favorable Gochar from Moon suffers classical Vedha obstruction
+ * by another simultaneously transiting planet, respecting Sun<->Saturn and Moon<->Mercury exceptions.
+ */
+export function checkGocharVedha(
+  planet: SevenPlanetId,
+  houseFromMoon: number,
+  allTransitHousesFromMoon: Array<{ planet: PlanetId; houseFromMoon: number }>
+): PlanetId | null {
+  const vedhaHouse = GOCHAR_VEDHA_MAP[planet]?.[houseFromMoon];
+  if (!vedhaHouse) return null;
+
+  for (const other of allTransitHousesFromMoon) {
+    if (other.planet === planet) continue;
+    if (other.houseFromMoon !== vedhaHouse) continue;
+    // Classical reciprocal Vedha exceptions: Sun <-> Saturn, Moon <-> Mercury do not cause mutual Vedha
+    if ((planet === 'Sun' && other.planet === 'Saturn') || (planet === 'Saturn' && other.planet === 'Sun')) {
+      continue;
+    }
+    if ((planet === 'Moon' && other.planet === 'Mercury') || (planet === 'Mercury' && other.planet === 'Moon')) {
+      continue;
+    }
+    return other.planet;
+  }
+  return null;
+}
+
+export const KAKSHYA_ORDER = [
+  'Saturn',
+  'Jupiter',
+  'Mars',
+  'Sun',
+  'Venus',
+  'Mercury',
+  'Moon',
+  'Ascendant',
+] as const;
+
+/**
+ * Evaluates Ashtakavarga Kakshya (eight 3°45' orbital slices per 30° sign) + planet BAV bindus.
+ */
+export function computeTransitKakshya(
+  chart: KundaliChart,
+  planet: SevenPlanetId,
+  siderealLon: number
+): { kakshyaLord: string; sliceIndex: number; hasBindu: boolean; bavBindus: number } {
+  const norm = ((siderealLon % 360) + 360) % 360;
+  const signIndex = Math.floor(norm / 30) % 12;
+  const degInSign = norm % 30;
+  const sliceIndex = Math.min(7, Math.floor(degInSign / 3.75));
+  const kakshyaLord = KAKSHYA_ORDER[sliceIndex];
+  const hasBindu = chart.ashtakavarga.bhinnaMatrices[planet]?.[kakshyaLord]?.[signIndex] === 1;
+  const bavBindus = chart.ashtakavarga.bhinna[planet]?.[signIndex] ?? 4;
+  return { kakshyaLord, sliceIndex, hasBindu, bavBindus };
 }
 
 /**

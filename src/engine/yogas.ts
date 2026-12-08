@@ -771,5 +771,18 @@ export function detectAllYogas(ctx: YogaContext): YogaMatch[] {
     });
   }
 
-  return yogas;
+  // Annotate planets whose Bhava Chalit (Sripati cusp) house diverges from Rashi whole-sign house
+  return yogas.map((y) => {
+    const shifted = y.planets.filter(
+      (p) => planets[p].houseBhavaChalit !== planets[p].houseWholeSign
+    );
+    if (shifted.length === 0) return y;
+    const shiftText = shifted
+      .map((p) => `${p} H${planets[p].houseWholeSign}->Chalit H${planets[p].houseBhavaChalit}`)
+      .join(', ');
+    return {
+      ...y,
+      interpretation: `${y.interpretation} (Bhava Chalit cusp note: ${shiftText}.)`,
+    };
+  });
 }

@@ -23,6 +23,12 @@ import {
   localizeMoonParagraphs,
   localizePlanetConsiderationNarrative,
   localizeVarshaSummary,
+  localizeYearlyAlert,
+  localizeYearlyCategory,
+  localizeYearlyExecutive,
+  localizeYearlyMonthSummary,
+  localizeYearlyQuarter,
+  localizeYearlyTransit,
 } from '../i18n/localizedNarrative';
 import { ALL_PLANETS, PLANET_META, SEVEN_PLANETS, SIGNS, VARGA_META } from '../engine/constants';
 import { birthInputToUTCDate, formatDMS, norm360 } from '../engine/ephemeris';
@@ -2106,8 +2112,11 @@ export function generateKundaliPDFBytes(
     const targetYear = options.yearlyYear ?? options.varshaYear ?? Math.max(birthYear, new Date().getFullYear());
     const yr = computeFullYearPredictions(chart, targetYear);
 
+    const lang = options.lang ?? 'en';
+    const execI18n = localizeYearlyExecutive(yr, chart, lang);
+
     doc.addChapterHeading(`14. Full Year Predictions (${yr.targetYear} Horoscope & Transit Report)`);
-    doc.addCallout(`${yr.targetYear} Annual Alignment: ${yr.overallScore}/100 (${yr.overallVerdict})`, yr.executiveSummary);
+    doc.addCallout(`${yr.targetYear} Annual Alignment: ${yr.overallScore}/100 (${execI18n.overallVerdict})`, execI18n.executiveSummary);
     doc.addParagraph(`Peak Months: ${yr.peakMonths.join(', ')} | Careful Months: ${yr.cautionMonths.join(', ')}`);
     if (yr.doubleTransitHouses.length > 0) {
       doc.addParagraph(
@@ -2115,11 +2124,20 @@ export function generateKundaliPDFBytes(
         { boldPrefix: 'Classical Double Transit' }
       );
     }
+    if (yr.varshaphalaFusion) {
+      doc.addParagraph(yr.varshaphalaFusion.summary, { boldPrefix: 'Varshaphala Fusion' });
+    }
+    if (yr.multiDashaConfluence) {
+      doc.addParagraph(yr.multiDashaConfluence.summary, { boldPrefix: 'Multi-Dasha Confluence' });
+    }
     if (yr.astronomicalAlerts.length > 0) {
       doc.addSubheading(`Retrograde (Vakri) & Tara Asta Windows (${yr.targetYear})`);
       doc.addTable(
         ['Planet', 'Phenomenon', 'Date Span', 'Guidance'],
-        yr.astronomicalAlerts.map((al) => [al.planet, al.kind, `${al.startDate} to ${al.endDate}`, al.advice]),
+        yr.astronomicalAlerts.map((al) => {
+          const alI18n = localizeYearlyAlert(al, lang);
+          return [al.planet, alI18n.kind, `${al.startDate} to ${al.endDate}`, alI18n.advice];
+        }),
         [14, 24, 24, 38]
       );
     }
@@ -2134,37 +2152,56 @@ export function generateKundaliPDFBytes(
     doc.addSubheading('GaneshaSpeaks 5 Category Annual Predictions');
     doc.addTable(
       ['Category', 'Score & Rating', 'Annual Forecast & Tips'],
-      yr.categories.map((c) => [c.title, `${c.score}/100 (${c.verdict})`, `${c.detailedReading} Tip: ${c.tips[0]}`]),
+      yr.categories.map((c) => {
+        const cI18n = localizeYearlyCategory(c, lang);
+        return [cI18n.title, `${c.score}/100 (${cI18n.verdict})`, `${cI18n.detailedReading} ${cI18n.tips[0] ?? ''}`];
+      }),
       [22, 18, 60]
     );
 
     doc.addSubheading(`ClickAstro Major Slow-Planet Transits (${yr.targetYear})`);
     doc.addTable(
       ['Planet', 'Sign & House Span', 'Transit Reading'],
-      yr.majorTransits.map((mt) => [
-        mt.planet,
-        mt.spans.map((s) => `${s.signName} H${s.houseFromLagna} (Moon H${s.houseFromMoon}, SAV ${s.savBindus})`).join('; '),
-        mt.reading,
-      ]),
+      yr.majorTransits.map((mt) => {
+        const mtI18n = localizeYearlyTransit(mt, lang);
+        return [
+          mt.planet,
+          mt.spans
+            .map(
+              (s) =>
+                `${s.signName} H${s.houseFromLagna} (Moon H${s.houseFromMoon}, SAV ${s.savBindus}${
+                  s.bavBindus !== undefined ? `, BAV ${s.bavBindus}/8` : ''
+                })`
+            )
+            .join('; '),
+          mtI18n.reading,
+        ];
+      }),
       [14, 28, 58]
     );
 
     doc.addSubheading(`Quarterly Outlook (${yr.targetYear})`);
     doc.addTable(
       ['Quarter', 'Score & Theme', 'Best Window', 'Summary'],
-      yr.quarters.map((q) => [q.quarter, `${q.score}/100 - ${q.theme}`, q.bestFor, q.summary]),
+      yr.quarters.map((q) => {
+        const qI18n = localizeYearlyQuarter(q, lang);
+        return [q.quarter, `${q.score}/100 - ${qI18n.theme}`, qI18n.bestFor, qI18n.summary];
+      }),
       [18, 22, 22, 38]
     );
 
     doc.addSubheading(`12-Month Breakdown (Jan - Dec ${yr.targetYear})`);
     doc.addTable(
       ['Month', 'Score', 'MD/AD', 'Transits & Forecast'],
-      yr.months.map((m) => [
-        m.monthName,
-        `${m.score} (${m.rating})`,
-        `${m.activeMD}/${m.activeAD}`,
-        `[Focus: ${m.focusArea} | Sun H${m.sunHouseLagna}, Jup M${m.jupiterHouseMoon}, Sat M${m.saturnHouseMoon}] ${m.summary}`,
-      ]),
+      yr.months.map((m) => {
+        const mI18n = localizeYearlyMonthSummary(m, yr.targetYear, lang);
+        return [
+          mI18n.monthTitle,
+          `${m.score} (${mI18n.rating})`,
+          `${m.activeMD}/${m.activeAD}`,
+          `[Focus: ${m.focusArea} | Sun H${m.sunHouseLagna}, Jup M${m.jupiterHouseMoon}, Sat M${m.saturnHouseMoon}] ${mI18n.summary}`,
+        ];
+      }),
       [14, 15, 15, 56]
     );
 

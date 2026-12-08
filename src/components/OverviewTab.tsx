@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { Download } from 'lucide-react';
 import type { KundaliChart, VargaId } from '../engine/types';
 import { NAKSHATRAS, PLANET_META, VARGA_META } from '../engine/constants';
 import { formatDMS } from '../engine/ephemeris';
@@ -18,6 +19,58 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) =
   const [secondaryVarga, setSecondaryVarga] = useState<VargaId>('D9');
   const [selectedHouse, setSelectedHouse] = useState<number>(1);
   const [showBhavaChalit, setShowBhavaChalit] = useState<boolean>(false);
+  const d1ContainerRef = useRef<HTMLDivElement | null>(null);
+  const vargaContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const exportChartFile = (container: HTMLDivElement | null, label: string, format: 'svg' | 'png') => {
+    const svgEl = container?.querySelector('svg');
+    if (!svgEl) return;
+    const cloned = svgEl.cloneNode(true) as SVGSVGElement;
+    cloned.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const serialized = new XMLSerializer().serializeToString(cloned);
+    const safeName = `${chart.input.name.replace(/[^a-z0-9]/gi, '_').toLowerCase()}-${label.toLowerCase()}`;
+
+    if (format === 'svg') {
+      const blob = new Blob([serialized], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${safeName}.svg`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return;
+    }
+
+    const svgBlob = new Blob([serialized], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 960;
+      canvas.height = 960;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = '#fffdf8';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob((pngBlob) => {
+          if (!pngBlob) return;
+          const pngUrl = URL.createObjectURL(pngBlob);
+          const a = document.createElement('a');
+          a.href = pngUrl;
+          a.download = `${safeName}.png`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(pngUrl), 1000);
+        }, 'image/png');
+      }
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  };
 
   const selectedBhava = chart.bhavas[selectedHouse - 1];
   const lagnaMeta = LAGNA_PROFILES[chart.ascendant.signIndex];
@@ -100,18 +153,38 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) =
                 {tTerm('clickHouseHint')}
               </p>
             </div>
-            <span className="font-mono-tech text-[11px] px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--ink-secondary)]">
-              {chart.ayanamshaName.split(' ')[0]} {chart.ayanamshaValue.toFixed(2)}°
-            </span>
+            <div className="flex items-center gap-1">
+              <span className="font-mono-tech text-[11px] px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--ink-secondary)]">
+                {chart.ayanamshaName.split(' ')[0]} {chart.ayanamshaValue.toFixed(2)}°
+              </span>
+              <button
+                type="button"
+                onClick={() => exportChartFile(d1ContainerRef.current, 'D1', 'png')}
+                className="inline-flex items-center gap-0.5 rounded border border-[var(--border-hairline)] px-1.5 py-0.5 text-[10px] font-mono-tech text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                title="Download D-1 chart as PNG image"
+              >
+                <Download className="w-2.5 h-2.5" />PNG
+              </button>
+              <button
+                type="button"
+                onClick={() => exportChartFile(d1ContainerRef.current, 'D1', 'svg')}
+                className="inline-flex items-center gap-0.5 rounded border border-[var(--border-hairline)] px-1.5 py-0.5 text-[10px] font-mono-tech text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                title="Download D-1 chart as vector SVG"
+              >
+                SVG
+              </button>
+            </div>
           </div>
-          <KundaliChartSVG
-            chart={chart}
-            varga="D1"
-            style={chartStyle}
-            selectedHouse={selectedHouse}
-            onSelectHouse={setSelectedHouse}
-            title="Janma D-1"
-          />
+          <div ref={d1ContainerRef}>
+            <KundaliChartSVG
+              chart={chart}
+              varga="D1"
+              style={chartStyle}
+              selectedHouse={selectedHouse}
+              onSelectHouse={setSelectedHouse}
+              title="Janma D-1"
+            />
+          </div>
         </div>
 
         <div className="lg:col-span-4 jyotish-card p-4 space-y-3">
@@ -124,25 +197,37 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) =
                 {secVargaMeta?.domain}
               </p>
             </div>
-            <select
-              value={secondaryVarga}
-              onChange={(e) => setSecondaryVarga(e.target.value as VargaId)}
-              aria-label="Select Divisional Chart"
-              className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-2 py-1 text-xs font-mono-tech text-[var(--ink-primary)]"
-            >
-              {VARGA_META.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.id} — {tVarga(v.id, v.name)}
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center gap-1">
+              <select
+                value={secondaryVarga}
+                onChange={(e) => setSecondaryVarga(e.target.value as VargaId)}
+                aria-label="Select Divisional Chart"
+                className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-2 py-1 text-xs font-mono-tech text-[var(--ink-primary)]"
+              >
+                {VARGA_META.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.id} — {tVarga(v.id, v.name)}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => exportChartFile(vargaContainerRef.current, secondaryVarga, 'png')}
+                className="inline-flex items-center gap-0.5 rounded border border-[var(--border-hairline)] px-1.5 py-1 text-[10px] font-mono-tech text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                title={`Download ${secondaryVarga} chart as PNG image`}
+              >
+                PNG
+              </button>
+            </div>
           </div>
-          <KundaliChartSVG
-            chart={chart}
-            varga={secondaryVarga}
-            style={chartStyle}
-            title={secondaryVarga}
-          />
+          <div ref={vargaContainerRef}>
+            <KundaliChartSVG
+              chart={chart}
+              varga={secondaryVarga}
+              style={chartStyle}
+              title={secondaryVarga}
+            />
+          </div>
           <p className="text-[11px] text-[var(--ink-muted)] leading-relaxed">
             <strong>{secondaryVarga}:</strong> {tSign(chart.vargas[secondaryVarga].ascendantSignIndex)} · {secVargaMeta?.domain}
           </p>

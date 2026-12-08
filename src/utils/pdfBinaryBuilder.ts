@@ -78,8 +78,134 @@ function escapePdfLiteral(text: string): string {
     .replace(/\)/g, '\\)');
 }
 
+export function encodePdfRunLength(raw: Uint8Array): Uint8Array {
+  const out: number[] = [];
+  let i = 0;
+  while (i < raw.length) {
+    // Check for run of identical bytes
+    let runLen = 1;
+    while (i + runLen < raw.length && runLen < 128 && raw[i + runLen] === raw[i]) {
+      runLen++;
+    }
+    if (runLen >= 2) {
+      out.push(257 - runLen);
+      out.push(raw[i]);
+      i += runLen;
+    } else {
+      const litStart = i;
+      let litLen = 0;
+      while (i < raw.length && litLen < 128) {
+        if (i + 1 < raw.length && raw[i] === raw[i + 1]) break;
+        i++;
+        litLen++;
+      }
+      out.push(litLen - 1);
+      for (let k = 0; k < litLen; k++) {
+        out.push(raw[litStart + k]);
+      }
+    }
+  }
+  out.push(128); // EOD
+  return new Uint8Array(out);
+}
+
+function containsNonLatin(text: string): boolean {
+  return /[^\x00-\xff]/.test(text);
+}
+
+function uint8ToBinaryString(bytes: Uint8Array): string {
+  const CHUNK = 0x8000;
+  let result = '';
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    result += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  }
+  return result;
+}
+
+function rasterizeUnicodeStripMask(
+  text: string,
+  fontPt: number,
+  bold: boolean,
+  maxWidthPt: number
+): { widthPx: number; heightPx: number; rleBytes: Uint8Array; drawWidthPt: number; drawHeightPt: number } | null {
+  if (typeof document === 'undefined') return null;
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+
+  const scale = 2;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const fontWeight = bold ? '600' : '400';
+  const pxFont = Math.round(fontPt * scale * 1.12);
+  const family =
+    '"Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Kannada", "Noto Sans Malayalam", "Noto Sans Bengali", system-ui, sans-serif';
+  ctx.font = `${fontWeight} ${pxFont}px ${family}`;
+
+  const measuredW = Math.ceil(ctx.measureText(trimmed).width) + 4;
+  const maxPxW = Math.max(24, Math.floor(maxWidthPt * scale));
+  const widthPx = Math.min(maxPxW, Math.max(8, measuredW));
+  const heightPx = Math.max(12, Math.ceil(pxFont * 1.45));
+
+  canvas.width = widthPx;
+  canvas.height = heightPx;
+
+  const ctx2 = canvas.getContext('2d');
+  if (!ctx2) return null;
+  ctx2.clearRect(0, 0, widthPx, heightPx);
+  ctx2.fillStyle = '#000000';
+  ctx2.textBaseline = 'middle';
+  const fitScale = measuredW > maxPxW ? maxPxW / measuredW : 1;
+  ctx2.font = `${fontWeight} ${Math.max(10, Math.floor(pxFont * fitScale))}px ${family}`;
+  ctx2.fillText(trimmed, 1, heightPx / 2 + 1);
+
+  const img = ctx2.getImageData(0, 0, widthPx, heightPx).data;
+  const rowBytes = Math.ceil(widthPx / 8);
+  const packed = new Uint8Array(rowBytes * heightPx);
+  let hasInk = false;
+
+  for (let y = 0; y < heightPx; y++) {
+    for (let x = 0; x < widthPx; x++) {
+      const alpha = img[(y * widthPx + x) * 4 + 3];
+      if (alpha > 72) {
+        hasInk = true;
+        packed[y * rowBytes + (x >> 3)] |= 1 << (7 - (x & 7));
+      }
+    }
+  }
+  if (!hasInk) return null;
+
+  return {
+    widthPx,
+    heightPx,
+    rleBytes: encodePdfRunLength(packed),
+    drawWidthPt: widthPx / scale,
+    drawHeightPt: heightPx / scale,
+  };
+}
+
 function wrapText(text: string, fontSize: number, maxWidth: number, bold = false): string[] {
-  const clean = sanitizePdfText(text);
+  const raw = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (!raw) return [];
+  if (containsNonLatin(raw)) {
+    const approxCharW = fontSize * (bold ? 0.68 : 0.62);
+    const maxChars = Math.max(8, Math.floor(maxWidth / approxCharW));
+    const words = raw.split(' ');
+    const out: string[] = [];
+    let cur = '';
+    for (const w of words) {
+      if (!cur) cur = w;
+      else if (cur.length + 1 + w.length <= maxChars) cur += ' ' + w;
+      else {
+        out.push(cur);
+        cur = w;
+      }
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
+  const clean = sanitizePdfText(raw);
   if (!clean) return [];
   const avgCharW = fontSize * (bold ? 0.56 : 0.51);
   const maxChars = Math.max(8, Math.floor(maxWidth / avgCharW));
@@ -118,6 +244,12 @@ function wrapText(text: string, fontSize: number, maxWidth: number, bold = false
 
 export class PdfDocumentBuilder {
   private pages: string[][] = [[]];
+  private imageMasks: Array<{
+    name: string;
+    widthPx: number;
+    heightPx: number;
+    rleBytes: Uint8Array;
+  }> = [];
   private cursorY = PAGE_H - MARGIN_TOP;
   private docTitle: string;
   private footerLeft: string;
@@ -166,13 +298,38 @@ export class PdfDocumentBuilder {
       size?: number;
       colorRgb?: [number, number, number];
       align?: 'left' | 'center' | 'right';
+      maxWidth?: number;
     } = {}
   ): void {
-    const clean = sanitizePdfText(text);
-    if (!clean) return;
+    const rawStr = String(text ?? '').replace(/\s+/g, ' ').trim();
+    if (!rawStr) return;
     const font = opts.font ?? 'F1';
     const size = opts.size ?? 9.5;
     const [r, g, b] = opts.colorRgb ?? [0.12, 0.16, 0.23];
+
+    if (containsNonLatin(rawStr)) {
+      const strip = rasterizeUnicodeStripMask(rawStr, size, font === 'F2', opts.maxWidth ?? CONTENT_W);
+      if (strip) {
+        const imgName = `Im${this.imageMasks.length + 1}`;
+        this.imageMasks.push({
+          name: imgName,
+          widthPx: strip.widthPx,
+          heightPx: strip.heightPx,
+          rleBytes: strip.rleBytes,
+        });
+        let drawX = x;
+        if (opts.align === 'center') drawX = x - strip.drawWidthPt / 2;
+        else if (opts.align === 'right') drawX = x - strip.drawWidthPt;
+        const imgBottom = y - strip.drawHeightPt * 0.24;
+        this.stream.push(
+          `q ${r.toFixed(3)} ${g.toFixed(3)} ${b.toFixed(3)} rg ${strip.drawWidthPt.toFixed(2)} 0 0 ${strip.drawHeightPt.toFixed(2)} ${drawX.toFixed(2)} ${imgBottom.toFixed(2)} cm /${imgName} Do Q`
+        );
+        return;
+      }
+    }
+
+    const clean = sanitizePdfText(rawStr);
+    if (!clean) return;
     const approxW = clean.length * size * (font === 'F2' ? 0.55 : 0.50);
     let drawX = x;
     if (opts.align === 'center') drawX = x - approxW / 2;
@@ -528,10 +685,16 @@ export class PdfDocumentBuilder {
 
     // 1: Catalog, 2: Pages, 3: F1 Helvetica, 4: F2 Helvetica-Bold, 5: F3 Courier, 6: Info
     const firstPageObj = 7;
+    const firstImgObj = firstPageObj + totalPages * 2;
     const pageIds: number[] = [];
     for (let i = 0; i < totalPages; i++) {
       pageIds.push(firstPageObj + i * 2);
     }
+
+    const xobjectEntries = this.imageMasks.map(
+      (im, idx) => `/${im.name} ${firstImgObj + idx} 0 R`
+    );
+    const xobjectDict = xobjectEntries.length > 0 ? ` /XObject << ${xobjectEntries.join(' ')} >>` : '';
 
     objBodies[1] = `<< /Type /Catalog /Pages 2 0 R >>`;
     objBodies[2] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${totalPages} >>`;
@@ -548,10 +711,19 @@ export class PdfDocumentBuilder {
 
       objBodies[pageObjId] =
         `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W.toFixed(2)} ${PAGE_H.toFixed(2)}] ` +
-        `/Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ${contentObjId} 0 R >>`;
+        `/Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >>${xobjectDict} >> /Contents ${contentObjId} 0 R >>`;
 
       objBodies[contentObjId] = `<< /Length ${streamByteLen} >>\nstream\n${streamStr}\nendstream`;
     }
+
+    this.imageMasks.forEach((im, idx) => {
+      const imgObjId = firstImgObj + idx;
+      const binStr = uint8ToBinaryString(im.rleBytes);
+      objBodies[imgObjId] =
+        `<< /Type /XObject /Subtype /Image /Width ${im.widthPx} /Height ${im.heightPx} ` +
+        `/ImageMask true /BitsPerComponent 1 /Decode [1 0] /Filter /RunLengthDecode /Length ${im.rleBytes.length} >>\n` +
+        `stream\n${binStr}\nendstream`;
+    });
 
     const totalObjects = objBodies.length; // 1..N-1 + obj 0
     const offsets: number[] = new Array(totalObjects).fill(0);

@@ -389,9 +389,10 @@ export function buildKundaliChart(
   const karakamshaSign = vargas.D9.planetSigns[akPlanet];
 
   // Dashas
-  const vimshottariDashas = computeVimshottariDashas(siderealLons.Moon, utcDate, referenceDate);
-  const yoginiDashas = computeYoginiDashas(siderealLons.Moon, utcDate, referenceDate);
-  const charaDashas = computeCharaDashas(ascSignIndex, signIndices, utcDate, referenceDate);
+  const dashaYearDays = input.dashaYearDays ?? 365.2425;
+  const vimshottariDashas = computeVimshottariDashas(siderealLons.Moon, utcDate, referenceDate, dashaYearDays);
+  const yoginiDashas = computeYoginiDashas(siderealLons.Moon, utcDate, referenceDate, dashaYearDays);
+  const charaDashas = computeCharaDashas(ascSignIndex, signIndices, utcDate, referenceDate, dashaYearDays);
 
   // Yogas
   const yogas = detectAllYogas({

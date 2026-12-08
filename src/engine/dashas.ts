@@ -43,10 +43,9 @@ export interface NarayanaDashaNode {
 }
 
 const DAYS_PER_YEAR = 365.2425;
-const MS_PER_YEAR = DAYS_PER_YEAR * 24 * 60 * 60 * 1000;
 
-function addYears(date: Date, years: number): Date {
-  return new Date(date.getTime() + years * MS_PER_YEAR);
+function addYears(date: Date, years: number, daysPerYear = DAYS_PER_YEAR): Date {
+  return new Date(date.getTime() + years * daysPerYear * 24 * 60 * 60 * 1000);
 }
 
 /**
@@ -55,7 +54,8 @@ function addYears(date: Date, years: number): Date {
 export function computeVimshottariDashas(
   moonSiderealLon: number,
   birthUtcDate: Date,
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  daysPerYear: number = DAYS_PER_YEAR
 ): DashaNode[] {
   const lon = norm360(moonSiderealLon);
   const nakSpan = 360 / 27; // 13.3333333...
@@ -69,7 +69,7 @@ export function computeVimshottariDashas(
   const totalBirthMdYears = VIMSHOTTARI_YEARS[nakLord];
   const balanceYears = totalBirthMdYears * fractionRemaining;
   // Exact theoretical start of the birth Mahadasha (before birth)
-  const birthMdTheoreticalStart = addYears(birthUtcDate, -totalBirthMdYears * fractionElapsed);
+  const birthMdTheoreticalStart = addYears(birthUtcDate, -totalBirthMdYears * fractionElapsed, daysPerYear);
 
   const nowMs = referenceDate.getTime();
   const mahadashas: DashaNode[] = [];
@@ -78,7 +78,7 @@ export function computeVimshottariDashas(
   for (let i = 0; i < 9; i++) {
     const mdPlanet = VIMSHOTTARI_ORDER[(startIdx + i) % 9];
     const mdYears = VIMSHOTTARI_YEARS[mdPlanet];
-    const mdEnd = addYears(cursorStart, mdYears);
+    const mdEnd = addYears(cursorStart, mdYears, daysPerYear);
     const effectiveStart = i === 0 ? birthUtcDate : cursorStart;
 
     const adNodes: DashaNode[] = [];
@@ -88,7 +88,7 @@ export function computeVimshottariDashas(
     for (let j = 0; j < 9; j++) {
       const adPlanet = VIMSHOTTARI_ORDER[(adStartIdx + j) % 9];
       const adYears = (mdYears * VIMSHOTTARI_YEARS[adPlanet]) / 120;
-      const adEnd = addYears(adCursor, adYears);
+      const adEnd = addYears(adCursor, adYears, daysPerYear);
 
       // Only keep Antardashas that end after birth
       if (adEnd.getTime() > birthUtcDate.getTime()) {
@@ -100,7 +100,7 @@ export function computeVimshottariDashas(
         for (let k = 0; k < 9; k++) {
           const pdPlanet = VIMSHOTTARI_ORDER[(pdStartIdx + k) % 9];
           const pdYears = (adYears * VIMSHOTTARI_YEARS[pdPlanet]) / 120;
-          const pdEnd = addYears(pdCursor, pdYears);
+          const pdEnd = addYears(pdCursor, pdYears, daysPerYear);
           if (pdEnd.getTime() > birthUtcDate.getTime()) {
             const effPdStart =
               pdCursor.getTime() < birthUtcDate.getTime() ? birthUtcDate : pdCursor;
@@ -181,7 +181,8 @@ export function computeSookshmaDashas(
 export function computeYoginiDashas(
   moonSiderealLon: number,
   birthUtcDate: Date,
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  daysPerYear: number = DAYS_PER_YEAR
 ): YoginiDashaNode[] {
   const lon = norm360(moonSiderealLon);
   const nakSpan = 360 / 27;
@@ -191,7 +192,7 @@ export function computeYoginiDashas(
   // Classic formula: (NakNum(1..27) + 3) mod 8; 1=Mangala(idx 0), ..., 0=Sankata(idx 7)
   const startYoginiIdx = (nakIdx0 + 1 + 3 - 1) % 8;
   const firstYogini = YOGINI_ORDER[startYoginiIdx];
-  const theoreticalStart = addYears(birthUtcDate, -firstYogini.years * fracElapsed);
+  const theoreticalStart = addYears(birthUtcDate, -firstYogini.years * fracElapsed, daysPerYear);
 
   const nowMs = referenceDate.getTime();
   const list: YoginiDashaNode[] = [];
@@ -200,7 +201,7 @@ export function computeYoginiDashas(
   // 2.5 cycles (~90-108 years)
   for (let i = 0; i < 24; i++) {
     const y = YOGINI_ORDER[(startYoginiIdx + i) % 8];
-    const end = addYears(cursor, y.years);
+    const end = addYears(cursor, y.years, daysPerYear);
     const effStart = i === 0 ? birthUtcDate : cursor;
 
     const children: YoginiDashaNode[] = [];
@@ -208,7 +209,7 @@ export function computeYoginiDashas(
     for (let j = 0; j < 8; j++) {
       const subY = YOGINI_ORDER[(startYoginiIdx + i + j) % 8];
       const subYears = (y.years * subY.years) / 36;
-      const subEnd = addYears(subCursor, subYears);
+      const subEnd = addYears(subCursor, subYears, daysPerYear);
       if (subEnd.getTime() > birthUtcDate.getTime()) {
         const effSubStart = subCursor.getTime() < birthUtcDate.getTime() ? birthUtcDate : subCursor;
         children.push({
@@ -280,7 +281,8 @@ export function computeCharaDashas(
   ascSign: number,
   planetSigns: Record<PlanetId, number>,
   birthUtcDate: Date,
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  daysPerYear: number = DAYS_PER_YEAR
 ): CharaDashaNode[] {
   // Direction of progression based on 9th house from Lagna:
   // Odd-footed signs (0,1,2, 6,7,8 -> Aries,Taurus,Gemini,Libra,Scorpio,Sagittarius) count forward;
@@ -323,7 +325,7 @@ export function computeCharaDashas(
     }
     years = Math.max(1, Math.min(12, years));
 
-    const end = addYears(cursor, years);
+    const end = addYears(cursor, years, daysPerYear);
     nodes.push({
       signIndex,
       signName: signMeta.name,
@@ -346,7 +348,8 @@ export function computeCharaDashas(
 export function computeAshtottariDashas(
   moonSiderealLon: number,
   birthUtcDate: Date,
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  daysPerYear: number = DAYS_PER_YEAR
 ): AshtottariDashaNode[] {
   const order: Array<{ planet: PlanetId; years: number }> = [
     { planet: 'Sun', years: 6 },
@@ -378,7 +381,7 @@ export function computeAshtottariDashas(
 
   const startIdx = nakToLordIdx[nakIdx];
   const firstYears = order[startIdx].years;
-  const theoreticalStart = addYears(birthUtcDate, -firstYears * fracElapsed);
+  const theoreticalStart = addYears(birthUtcDate, -firstYears * fracElapsed, daysPerYear);
 
   const nowMs = referenceDate.getTime();
   const list: AshtottariDashaNode[] = [];
@@ -386,7 +389,7 @@ export function computeAshtottariDashas(
 
   for (let i = 0; i < 8; i++) {
     const entry = order[(startIdx + i) % 8];
-    const end = addYears(cursor, entry.years);
+    const end = addYears(cursor, entry.years, daysPerYear);
     const effStart = i === 0 ? birthUtcDate : cursor;
     list.push({
       planet: entry.planet,
@@ -407,7 +410,8 @@ export function computeAshtottariDashas(
 export function computeKalachakraDashas(
   moonSiderealLon: number,
   birthUtcDate: Date,
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  daysPerYear: number = DAYS_PER_YEAR
 ): KalachakraDashaNode[] {
   const SIGN_YEARS: Record<number, number> = {
     0: 7, 1: 16, 2: 9, 3: 21, 4: 5, 5: 9,
@@ -457,12 +461,12 @@ export function computeKalachakraDashas(
 
   const nowMs = referenceDate.getTime();
   const nodes: KalachakraDashaNode[] = [];
-  let cursor = addYears(birthUtcDate, -usedInFirst);
+  let cursor = addYears(birthUtcDate, -usedInFirst, daysPerYear);
 
   for (let k = 0; k < 9; k++) {
     const sIdx = seq[(startIdx + k) % 9];
     const sy = SIGN_YEARS[sIdx];
-    const end = addYears(cursor, sy);
+    const end = addYears(cursor, sy, daysPerYear);
     const effStart = k === 0 ? birthUtcDate : cursor;
     nodes.push({
       signIndex: sIdx,
@@ -486,7 +490,8 @@ export function computeNarayanaDashas(
   ascSign: number,
   planetSigns: Record<PlanetId, number>,
   birthUtcDate: Date,
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  daysPerYear: number = DAYS_PER_YEAR
 ): NarayanaDashaNode[] {
   const seventhSign = (ascSign + 6) % 12;
   // Determine starting sign: stronger of Lagna or 7th (by occupant count, fallback to Lagna)
@@ -526,7 +531,7 @@ export function computeNarayanaDashas(
     else if (lordSign === PLANET_META[lord].debilitatedSign) years = Math.max(1, years - 1);
     years = Math.max(1, Math.min(12, years));
 
-    const end = addYears(cursor, years);
+    const end = addYears(cursor, years, daysPerYear);
     nodes.push({
       signIndex: curSign,
       signName: signMeta.name,

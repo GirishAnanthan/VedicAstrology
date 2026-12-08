@@ -3,7 +3,12 @@ import type { DashaNode, KundaliChart, PlanetId, SevenPlanetId } from './types';
 import { PLANET_META, SIGNS } from './constants';
 import { getAllRawBodies, getAyanamsha, norm360, shortestAngleDiff } from './ephemeris';
 import { BHAVA_METADATA, PLANET_REMEDIES } from '../knowledge/interpretations';
-import { computeDoubleTransitHouses } from './accuracyModifiers';
+import {
+  checkGocharVedha,
+  computeDoubleTransitHouses,
+  computeTransitKakshya,
+} from './accuracyModifiers';
+import { computeVarshaphala } from './varshaphala';
 
 export interface YearlyAstronomicalAlert {
   planet: PlanetId;
@@ -32,6 +37,7 @@ export interface YearlyTransitSpan {
   startDate: string;
   endDate: string;
   savBindus: number;
+  bavBindus?: number;
   isFavorableFromMoon: boolean;
 }
 
@@ -65,6 +71,8 @@ export interface YearlyMonthForecast {
   venusHouseLagna: number;
   jupiterHouseMoon: number;
   saturnHouseMoon: number;
+  vedhaNotes?: string[];
+  jupKakshya?: string;
   focusArea: string;
   summary: string;
 }
@@ -85,6 +93,18 @@ export interface YearlyHoroscopeReport {
   months: YearlyMonthForecast[];
   doubleTransitHouses: number[];
   astronomicalAlerts: YearlyAstronomicalAlert[];
+  varshaphalaFusion?: {
+    varshesha: PlanetId;
+    munthaSign: string;
+    munthaHouse: number;
+    scoreDelta: number;
+    summary: string;
+  };
+  multiDashaConfluence?: {
+    activeYogini: string;
+    activeCharaSign: string;
+    summary: string;
+  };
   peakMonths: string[];
   cautionMonths: string[];
   annualRemedies: Array<{ planet: PlanetId; reason: string; action: string; mantra: string }>;
@@ -198,6 +218,7 @@ function computeTransitSpansForYear(
       const prevEnd = new Date(yearStart.getTime() + lo * 86400000);
       const hLagna = houseFrom(curSign, lagnaSign);
       const hMoon = houseFrom(curSign, moonSign);
+      const bavMap = natalChart.ashtakavarga.bhinna[planet as SevenPlanetId];
       spans.push({
         signIndex: curSign,
         signName: SIGNS[curSign].name,
@@ -206,6 +227,7 @@ function computeTransitSpansForYear(
         startDate: fmtISO(curStart),
         endDate: fmtISO(prevEnd),
         savBindus: natalChart.ashtakavarga.sarva[curSign],
+        bavBindus: bavMap ? bavMap[curSign] : undefined,
         isFavorableFromMoon: GOCHAR_FAVORABLE_SET[planet].has(hMoon),
       });
       curSign = s;
@@ -215,6 +237,7 @@ function computeTransitSpansForYear(
 
   const hLagna = houseFrom(curSign, lagnaSign);
   const hMoon = houseFrom(curSign, moonSign);
+  const bavMapTail = natalChart.ashtakavarga.bhinna[planet as SevenPlanetId];
   spans.push({
     signIndex: curSign,
     signName: SIGNS[curSign].name,
@@ -223,6 +246,7 @@ function computeTransitSpansForYear(
     startDate: fmtISO(curStart),
     endDate: fmtISO(yearEnd),
     savBindus: natalChart.ashtakavarga.sarva[curSign],
+    bavBindus: bavMapTail ? bavMapTail[curSign] : undefined,
     isFavorableFromMoon: GOCHAR_FAVORABLE_SET[planet].has(hMoon),
   });
 
@@ -283,35 +307,59 @@ export function computeFullYearPredictions(
     const raw = getAllRawBodies(astroTime, useTrue);
 
     const sunSign = getSiderealSign(raw.Sun.tropicalLongitude, aya);
+    const moonTrSign = getSiderealSign(raw.Moon.tropicalLongitude, aya);
     const marsSign = getSiderealSign(raw.Mars.tropicalLongitude, aya);
     const mercSign = getSiderealSign(raw.Mercury.tropicalLongitude, aya);
-    const jupSign = getSiderealSign(raw.Jupiter.tropicalLongitude, aya);
+    const jupSidLon = norm360(raw.Jupiter.tropicalLongitude - aya);
+    const jupSign = Math.floor(jupSidLon / 30) % 12;
     const venSign = getSiderealSign(raw.Venus.tropicalLongitude, aya);
-    const satSign = getSiderealSign(raw.Saturn.tropicalLongitude, aya);
+    const satSidLon = norm360(raw.Saturn.tropicalLongitude - aya);
+    const satSign = Math.floor(satSidLon / 30) % 12;
 
     const dasha = getDashaAtDate(natalChart.vimshottariDashas, midDate.getTime());
 
     const sunHM = houseFrom(sunSign, moonSign);
+    const moonHM = houseFrom(moonTrSign, moonSign);
     const marsHM = houseFrom(marsSign, moonSign);
     const mercHM = houseFrom(mercSign, moonSign);
     const jupHM = houseFrom(jupSign, moonSign);
     const venHM = houseFrom(venSign, moonSign);
     const satHM = houseFrom(satSign, moonSign);
 
+    const transitList: Array<{ planet: PlanetId; houseFromMoon: number }> = [
+      { planet: 'Sun', houseFromMoon: sunHM },
+      { planet: 'Moon', houseFromMoon: moonHM },
+      { planet: 'Mars', houseFromMoon: marsHM },
+      { planet: 'Mercury', houseFromMoon: mercHM },
+      { planet: 'Jupiter', houseFromMoon: jupHM },
+      { planet: 'Venus', houseFromMoon: venHM },
+      { planet: 'Saturn', houseFromMoon: satHM },
+    ];
+    const jupVedha = checkGocharVedha('Jupiter', jupHM, transitList);
+    const satVedha = checkGocharVedha('Saturn', satHM, transitList);
+    const sunVedha = checkGocharVedha('Sun', sunHM, transitList);
+    const vedhaNotes: string[] = [];
+    if (jupVedha) vedhaNotes.push(`Jupiter Vedha by ${jupVedha}`);
+    if (satVedha) vedhaNotes.push(`Saturn Vedha by ${satVedha}`);
+    if (sunVedha) vedhaNotes.push(`Sun Vedha by ${sunVedha}`);
+
+    const jupKakshyaInfo = computeTransitKakshya(natalChart, 'Jupiter', jupSidLon);
+    const satKakshyaInfo = computeTransitKakshya(natalChart, 'Saturn', satSidLon);
+
     const sunHL = houseFrom(sunSign, lagnaSign);
     const marsHL = houseFrom(marsSign, lagnaSign);
     const venHL = houseFrom(venSign, lagnaSign);
     const jupHL = houseFrom(jupSign, lagnaSign);
 
-    // Score calculation grounded in classical Gochar + SAV + Shadbala Dasha lord
+    // Score calculation grounded in classical Gochar + Vedha + BAV/Kakshya + SAV + Shadbala Dasha lord
     let mScore = 54;
-    if (GOCHAR_FAVORABLE_SET.Jupiter.has(jupHM)) mScore += 11;
+    if (GOCHAR_FAVORABLE_SET.Jupiter.has(jupHM)) mScore += jupVedha ? 6 : 11;
     else if ([1, 4, 10].includes(jupHL)) mScore += 5;
 
-    if (GOCHAR_FAVORABLE_SET.Saturn.has(satHM)) mScore += 7;
+    if (GOCHAR_FAVORABLE_SET.Saturn.has(satHM)) mScore += satVedha ? 4 : 7;
     else if ([12, 1, 2, 8].includes(satHM)) mScore -= 6;
 
-    if (GOCHAR_FAVORABLE_SET.Sun.has(sunHM)) mScore += 6;
+    if (GOCHAR_FAVORABLE_SET.Sun.has(sunHM)) mScore += sunVedha ? 3 : 6;
     else if (sunHM === 8 || sunHM === 12) mScore -= 4;
 
     if (GOCHAR_FAVORABLE_SET.Venus.has(venHM)) mScore += 5;
@@ -319,9 +367,15 @@ export function computeFullYearPredictions(
     if (GOCHAR_FAVORABLE_SET.Mars.has(marsHM)) mScore += 5;
     else if ([1, 4, 7, 8, 12].includes(marsHM)) mScore -= 4;
 
+    // BAV & Kakshya fine tuning
+    if (jupKakshyaInfo.bavBindus >= 5) mScore += 2.5;
+    else if (jupKakshyaInfo.bavBindus <= 2) mScore -= 2.5;
+    if (jupKakshyaInfo.hasBindu) mScore += 1.5;
+    if (satKakshyaInfo.bavBindus >= 5) mScore += 1.5;
+
     const avgSav =
       (natalChart.ashtakavarga.sarva[jupSign] + natalChart.ashtakavarga.sarva[sunSign]) / 2;
-    if (avgSav >= 30) mScore += 6;
+    if (avgSav >= 30) mScore += 5;
     else if (avgSav < 25) mScore -= 5;
 
     const adPos = natalChart.planets[dasha.ad];
@@ -358,7 +412,7 @@ export function computeFullYearPredictions(
 
     const summary =
       `Running ${dasha.md}/${dasha.ad} (PD: ${dasha.pd}) keeps focus on ${adHouseTheme}. ` +
-      `${sunNote}, while ${venMarsNote}. Jupiter stands in House ${jupHM} from Moon (${natalChart.ashtakavarga.sarva[jupSign]} SAV bindus) — ${
+      `${sunNote}, while ${venMarsNote}. Jupiter stands in House ${jupHM} from Moon (SAV ${natalChart.ashtakavarga.sarva[jupSign]}, BAV ${jupKakshyaInfo.bavBindus}/8, ${jupKakshyaInfo.kakshyaLord} Kakshya ${jupKakshyaInfo.hasBindu ? 'with bindu' : 'quiet'})${vedhaNotes.length > 0 ? ` [${vedhaNotes[0]}]` : ''} — ${
         rating === 'Peak Month'
           ? 'ideal for bold launches, agreements, and visible milestones.'
           : rating === 'Favorable'
@@ -382,13 +436,59 @@ export function computeFullYearPredictions(
       venusHouseLagna: venHL,
       jupiterHouseMoon: jupHM,
       saturnHouseMoon: satHM,
+      vedhaNotes,
+      jupKakshya: `${jupKakshyaInfo.kakshyaLord} (${jupKakshyaInfo.hasBindu ? 'Bindu' : '0'})`,
       focusArea,
       summary,
     });
   }
 
-  // 4. Overall Year Score & Verdict
-  const avgMonthScore = months.reduce((acc, x) => acc + x.score, 0) / 12;
+  // 4. Varshaphala Fusion (Muntha + Varshesha) & Multi-Dasha Confluence (Yogini + Chara)
+  let varshaphalaFusion: YearlyHoroscopeReport['varshaphalaFusion'];
+  let varshaDelta = 0;
+  try {
+    const varsha = computeVarshaphala(natalChart, targetYear);
+    const vPlanet = varsha.varshesha.planet;
+    const vPos = varsha.varshaChart.planets[vPlanet];
+    if ([1, 2, 4, 5, 7, 9, 10, 11].includes(varsha.muntha.houseInVarsha)) varshaDelta += 2;
+    else if ([6, 8, 12].includes(varsha.muntha.houseInVarsha)) varshaDelta -= 2;
+    if (['Exalted', 'Moolatrikona', 'Own Sign', 'Great Friend'].includes(vPos.dignity)) varshaDelta += 2;
+    else if (vPos.dignity === 'Debilitated') varshaDelta -= 2;
+    varshaphalaFusion = {
+      varshesha: vPlanet,
+      munthaSign: varsha.muntha.signName,
+      munthaHouse: varsha.muntha.houseInVarsha,
+      scoreDelta: varshaDelta,
+      summary: `Varshaphala Year Lord is ${vPlanet} (${vPos.dignity}); Muntha sits in House ${varsha.muntha.houseInVarsha} (${varsha.muntha.signName}), ${
+        varshaDelta > 0
+          ? 'reinforcing annual growth and timely breakthroughs'
+          : varshaDelta < 0
+            ? 'advising steady pacing and extra discipline'
+            : 'giving balanced Tajika support'
+      }.`,
+    };
+  } catch {
+    // Fallback if synthetic year predates valid ephemeris limits
+  }
+
+  const midMs = Date.UTC(targetYear, 6, 1);
+  const yogNode =
+    natalChart.yoginiDashas.find((y) => midMs >= y.startDate.getTime() && midMs < y.endDate.getTime()) ??
+    natalChart.yoginiDashas[0];
+  const charaNode =
+    natalChart.charaDashas.find((c) => midMs >= c.startDate.getTime() && midMs < c.endDate.getTime()) ??
+    natalChart.charaDashas[0];
+  const multiDashaConfluence: YearlyHoroscopeReport['multiDashaConfluence'] =
+    yogNode && charaNode
+      ? {
+          activeYogini: `${yogNode.yogini} (${yogNode.planet})`,
+          activeCharaSign: charaNode.signName,
+          summary: `Vimshottari aligns with ${yogNode.yogini} (${yogNode.planet}) Yogini Dasha and Jaimini ${charaNode.signName} Chara Dasha across mid-${targetYear}.`,
+        }
+      : undefined;
+
+  // 4b. Overall Year Score & Verdict
+  const avgMonthScore = months.reduce((acc, x) => acc + x.score, 0) / 12 + varshaDelta;
   const overallScore = clamp(avgMonthScore, 35, 95);
   const overallVerdict: YearlyHoroscopeReport['overallVerdict'] =
     overallScore >= 73
@@ -699,11 +799,12 @@ export function computeFullYearPredictions(
     doubleTransitHouses.length > 0
       ? ` Jupiter & Saturn simultaneously bless House(s) ${doubleTransitHouses.map((h) => `${h} (${areaText(h)})`).join(', ')} via Classical Double Transit.`
       : '';
+  const varshaExtra = varshaphalaFusion ? ` ${varshaphalaFusion.summary}` : '';
 
   const executiveSummary =
     `For ${natalChart.input.name} (${natalChart.ascendant.signName} Rising, ${natalChart.planets.Moon.signName} Moon), ${targetYear} carries an overall alignment of ${overallScore}/100 (${overallVerdict}). ` +
     `Your major life chapter runs under ${activeDashaWindows.map((w) => w.label).join(' -> ')}, while Jupiter transits ${jupSpans.map((s) => `${s.signName} (H${s.houseFromLagna})`).join(' and ')} and Saturn moves through ${satSpans.map((s) => `${s.signName} (Moon H${s.houseFromMoon})`).join(' and ')}.` +
-    `${dtSummary} Top breakthrough months arrive in ${bestMonthNames.join(', ')}, while ${softMonthNames.join(' and ')} call for calm patience and double-checking details.`;
+    `${dtSummary}${varshaExtra} Top breakthrough months arrive in ${bestMonthNames.join(', ')}, while ${softMonthNames.join(' and ')} call for calm patience and double-checking details.`;
 
   const primaryAD = activeDashaWindows[0]?.label.split('/')[1]?.trim().split(' ')[0] as PlanetId | undefined;
   const remedyPlanets: PlanetId[] = Array.from(
@@ -738,6 +839,8 @@ export function computeFullYearPredictions(
     months,
     doubleTransitHouses,
     astronomicalAlerts,
+    varshaphalaFusion,
+    multiDashaConfluence,
     peakMonths: bestMonthNames,
     cautionMonths: softMonthNames,
     annualRemedies,
