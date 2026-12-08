@@ -16,6 +16,7 @@ export const LANGUAGES: Array<{ code: LangCode; label: string; native: string }>
 export type TabKey =
   | 'overview'
   | 'predictions'
+  | 'yearly'
   | 'enquiry'
   | 'dashas'
   | 'varshaphala'
@@ -36,6 +37,10 @@ export const TAB_TRANSLATIONS: Record<TabKey, Record<LangCode, string>> = {
   predictions: {
     en: 'Predictions & Reports', hi: 'भविष्यफल', ta: 'பலன்கள்', te: 'ఫలితాలు',
     kn: 'ಭವಿಷ್ಯ ಫಲ', ml: 'ഫലങ്ങൾ', bn: 'ভবিষ্যৎ ফল', mr: 'भविष्यफल',
+  },
+  yearly: {
+    en: 'Full Year Predictions', hi: 'वार्षिक भविष्यफल', ta: 'ஆண்டு பலன்கள்', te: 'వార్షిక ఫలితాలు',
+    kn: 'ವಾರ್ಷಿಕ ಭವಿಷ್ಯ', ml: 'വാർഷിക ഫലം', bn: 'বাৎসরিক ভবিষ্যৎ', mr: 'वार्षिक भविष्यफल',
   },
   enquiry: {
     en: 'Live Enquiry & AI', hi: 'लाइव प्रश्न व AI', ta: 'கேள்வி & AI', te: 'ప్రశ్నలు & AI',

@@ -27,6 +27,7 @@ import { type ChartStyle } from './components/KundaliChartSVG';
 import { BirthProfileModal } from './components/BirthProfileModal';
 import { OverviewTab } from './components/OverviewTab';
 import { PredictionsTab } from './components/PredictionsTab';
+import { YearlyPredictionsTab } from './components/YearlyPredictionsTab';
 import { DashasTab } from './components/DashasTab';
 import { StrengthsVargasTab } from './components/StrengthsVargasTab';
 import { YogasTab } from './components/YogasTab';
@@ -197,6 +198,7 @@ export default function App() {
   const tabs: Array<{ id: TabKey; icon: React.ReactNode }> = [
     { id: 'overview', icon: <Compass className="w-3.5 h-3.5" /> },
     { id: 'predictions', icon: <Sparkles className="w-3.5 h-3.5" /> },
+    { id: 'yearly', icon: <CalendarRange className="w-3.5 h-3.5" /> },
     { id: 'enquiry', icon: <MessageSquare className="w-3.5 h-3.5" /> },
     { id: 'dashas', icon: <Clock className="w-3.5 h-3.5" /> },
     { id: 'varshaphala', icon: <CalendarRange className="w-3.5 h-3.5" /> },
@@ -419,6 +421,7 @@ export default function App() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
         {activeTab === 'overview' && <OverviewTab chart={chart} chartStyle={chartStyle} />}
         {activeTab === 'predictions' && <PredictionsTab chart={chart} />}
+        {activeTab === 'yearly' && <YearlyPredictionsTab chart={chart} />}
         {activeTab === 'enquiry' && <LiveEnquiryTab chart={chart} />}
         {activeTab === 'dashas' && <DashasTab chart={chart} />}
         {activeTab === 'varshaphala' && <VarshaphalaTab chart={chart} chartStyle={chartStyle} />}

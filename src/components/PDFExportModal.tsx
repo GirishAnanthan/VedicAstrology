@@ -72,6 +72,7 @@ export const PDFExportModal: React.FC<PDFExportModalProps> = ({
       lang,
       partnerChart: hasMilan ? partnerChart : null,
       varshaYear,
+      yearlyYear: varshaYear,
       mode,
     });
   };
@@ -205,13 +206,13 @@ export const PDFExportModal: React.FC<PDFExportModalProps> = ({
             </div>
           </div>
 
-          {/* Optional parameters for Milan & Varshaphala */}
-          {(selected.has('milan') || selected.has('varshaphala')) && (
+          {/* Optional parameters for Milan, Varshaphala & Yearly Predictions */}
+          {(selected.has('milan') || selected.has('varshaphala') || selected.has('yearly')) && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/50 p-3">
-              {selected.has('varshaphala') && (
+              {(selected.has('varshaphala') || selected.has('yearly')) && (
                 <div>
                   <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
-                    Varshaphala Target Year
+                    Prediction Target Year (Full Year / Varshaphala)
                   </label>
                   <input
                     type="number"

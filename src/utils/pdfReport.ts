@@ -47,6 +47,7 @@ import { computeKundaliMilan } from '../engine/compatibility';
 import { computeSynastryTimeline } from '../engine/synastryTimeline';
 import { computeAstroCartography, computeVastuReport } from '../engine/vastuAndGeo';
 import { computeLalKitab, computeVedicNumerology } from '../engine/extras';
+import { computeFullYearPredictions } from '../engine/yearlyPredictions';
 import { BHAVA_METADATA } from '../knowledge/interpretations';
 
 export type PDFSectionId = TabKey;
@@ -60,6 +61,7 @@ export interface PDFSectionMeta {
 export const PDF_SECTIONS: PDFSectionMeta[] = [
   { id: 'overview', label: 'Janma Kundali & Birth Chart', subtitle: 'D-1 & D-9 SVG charts, Panchang metadata, 9 planet placements & Upagrahas' },
   { id: 'predictions', label: 'Daily Alignment & Life Predictions', subtitle: 'align27 daily score, Avakhada Chakra, Ascendant & Moon, 9 Planets, 6 Domains, 12 Houses & Remedies' },
+  { id: 'yearly', label: 'Full Year Predictions (ClickAstro / GaneshaSpeaks)', subtitle: '12-month transit & Dasha forecast, Career/Finance/Love/Health/Edu scores & slow-planet Gochar' },
   { id: 'enquiry', label: 'Live Enquiry Q&A & 6-Year Roadmap', subtitle: 'Saved personal questions, evidence & 6-year upcoming breakthrough timeline' },
   { id: 'dashas', label: 'All Dasha Timelines', subtitle: 'Vimshottari, Yogini, Jaimini Chara, Ashtottari, Kalachakra, Narayana & Chara Karakas' },
   { id: 'varshaphala', label: 'Varshaphala (Annual Solar Return)', subtitle: 'Muntha, Varshesha, Varsha chart SVG, Mudda Dasha, Tajika Sahams & Yogas' },
@@ -88,6 +90,7 @@ export interface PDFExportOptions {
   lang?: LangCode;
   partnerChart?: KundaliChart | null;
   varshaYear?: number;
+  yearlyYear?: number;
   kpHoraryNum?: number;
   kavadiStacks?: [number, number, number];
   bcpAge?: number;
@@ -1224,6 +1227,54 @@ export function generatePrintableKundaliHTML(
     `);
   }
 
+  // ── 14. FULL YEAR PREDICTIONS (CLICKASTRO / GANESHASPEAKS TEMPLATE) ───────
+  if (activeSet.has('yearly')) {
+    const birthYear = Number(chart.input.date.split('-')[0] || new Date().getFullYear());
+    const targetYear = options.yearlyYear ?? options.varshaYear ?? Math.max(birthYear, new Date().getFullYear());
+    const yr = computeFullYearPredictions(chart, targetYear);
+
+    chunks.push(`
+      <section class="chapter">
+        <h2>14. ${escapeHtml(TAB_TRANSLATIONS.yearly[lang])} (${yr.targetYear})</h2>
+        <div class="card avoid-break">
+          <div class="card-head"><strong>${yr.targetYear} Annual Alignment: ${yr.overallScore} / 100</strong> <span class="badge">${escapeHtml(yr.overallVerdict)}</span></div>
+          <p>${escapeHtml(yr.executiveSummary)}</p>
+          <p><strong>Peak Months:</strong> ${escapeHtml(yr.peakMonths.join(', '))} &nbsp;|&nbsp; <strong>Mindful Months:</strong> ${escapeHtml(yr.cautionMonths.join(', '))}</p>
+        </div>
+
+        <div class="card">
+          <h3>Life Categories Forecast (Career, Finance, Love, Health &amp; Learning)</h3>
+          <table>
+            <thead><tr><th>Category</th><th>Rating</th><th>Annual Forecast</th></tr></thead>
+            <tbody>
+              ${yr.categories.map((c) => `<tr><td><strong>${escapeHtml(c.title)}</strong></td><td>${c.score}/100 (${escapeHtml(c.verdict)})</td><td>${escapeHtml(c.detailedReading)}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>Major Slow-Planet Transits in ${yr.targetYear}</h3>
+          <table>
+            <thead><tr><th>Planet</th><th>Transit Sign &amp; House</th><th>Effect</th></tr></thead>
+            <tbody>
+              ${yr.majorTransits.map((mt) => `<tr><td><strong>${escapeHtml(mt.planet)}</strong></td><td>${mt.spans.map((s) => `${escapeHtml(s.signName)} H${s.houseFromLagna} (Moon H${s.houseFromMoon})`).join(', ')}</td><td>${escapeHtml(mt.reading)}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>Month-by-Month Horoscope (Jan – Dec ${yr.targetYear})</h3>
+          <table>
+            <thead><tr><th>Month</th><th>Score &amp; Dasha</th><th>Focus &amp; Summary</th></tr></thead>
+            <tbody>
+              ${yr.months.map((m) => `<tr><td><strong>${escapeHtml(m.monthName)}</strong></td><td>${m.score}/100 (${escapeHtml(m.rating)})<div class="muted">${escapeHtml(m.activeMD)}/${escapeHtml(m.activeAD)}</div></td><td><strong>${escapeHtml(m.focusArea)}:</strong> ${escapeHtml(m.summary)}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    `);
+  }
+
   const selectedLabels = PDF_SECTIONS.filter((s) => activeSet.has(s.id)).map((s) => TAB_TRANSLATIONS[s.id][lang]);
   const subtitleScope =
     selectedLabels.length === PDF_SECTIONS.length
@@ -2047,6 +2098,68 @@ export function generateKundaliPDFBytes(
       [24, 12, 64]
     );
     lk.remedies.forEach((rem) => doc.addParagraph(rem, { boldPrefix: 'Upaya' }));
+  }
+
+  // 14. FULL YEAR PREDICTIONS (CLICKASTRO & GANESHASPEAKS TEMPLATE)
+  if (activeSet.has('yearly')) {
+    const birthYear = Number(chart.input.date.split('-')[0] || new Date().getFullYear());
+    const targetYear = options.yearlyYear ?? options.varshaYear ?? Math.max(birthYear, new Date().getFullYear());
+    const yr = computeFullYearPredictions(chart, targetYear);
+
+    doc.addChapterHeading(`14. Full Year Predictions (${yr.targetYear} Horoscope & Transit Report)`);
+    doc.addCallout(`${yr.targetYear} Annual Alignment: ${yr.overallScore}/100 (${yr.overallVerdict})`, yr.executiveSummary);
+    doc.addParagraph(`Peak Months: ${yr.peakMonths.join(', ')} | Careful Months: ${yr.cautionMonths.join(', ')}`);
+
+    doc.addSubheading(`Active Vimshottari Dashas in ${yr.targetYear}`);
+    doc.addTable(
+      ['Dasha Period', 'Dates', 'Focus'],
+      yr.activeDashaWindows.map((w) => [w.label, `${w.startDate} to ${w.endDate}`, w.focus]),
+      [28, 22, 50]
+    );
+
+    doc.addSubheading('GaneshaSpeaks 5 Category Annual Predictions');
+    doc.addTable(
+      ['Category', 'Score & Rating', 'Annual Forecast & Tips'],
+      yr.categories.map((c) => [c.title, `${c.score}/100 (${c.verdict})`, `${c.detailedReading} Tip: ${c.tips[0]}`]),
+      [22, 18, 60]
+    );
+
+    doc.addSubheading(`ClickAstro Major Slow-Planet Transits (${yr.targetYear})`);
+    doc.addTable(
+      ['Planet', 'Sign & House Span', 'Transit Reading'],
+      yr.majorTransits.map((mt) => [
+        mt.planet,
+        mt.spans.map((s) => `${s.signName} H${s.houseFromLagna} (Moon H${s.houseFromMoon}, SAV ${s.savBindus})`).join('; '),
+        mt.reading,
+      ]),
+      [14, 28, 58]
+    );
+
+    doc.addSubheading(`Quarterly Outlook (${yr.targetYear})`);
+    doc.addTable(
+      ['Quarter', 'Score & Theme', 'Best Window', 'Summary'],
+      yr.quarters.map((q) => [q.quarter, `${q.score}/100 - ${q.theme}`, q.bestFor, q.summary]),
+      [18, 22, 22, 38]
+    );
+
+    doc.addSubheading(`12-Month Breakdown (Jan - Dec ${yr.targetYear})`);
+    doc.addTable(
+      ['Month', 'Score', 'MD/AD', 'Transits & Forecast'],
+      yr.months.map((m) => [
+        m.monthName,
+        `${m.score} (${m.rating})`,
+        `${m.activeMD}/${m.activeAD}`,
+        `[Focus: ${m.focusArea} | Sun H${m.sunHouseLagna}, Jup M${m.jupiterHouseMoon}, Sat M${m.saturnHouseMoon}] ${m.summary}`,
+      ]),
+      [14, 15, 15, 56]
+    );
+
+    doc.addSubheading(`Recommended ${yr.targetYear} Remedies`);
+    doc.addTable(
+      ['Planet', 'Reason', 'Mantra & Daily Action'],
+      yr.annualRemedies.map((r) => [r.planet, r.reason, `${r.mantra} | ${r.action}`]),
+      [14, 34, 52]
+    );
   }
 
   return doc.build();

@@ -312,10 +312,12 @@ export const VERDICT_I18N: Record<LangCode, Record<string, string>> = {
     'Peak Harmony': 'उत्तम सुसंवाद', 'Growth & Teamwork': 'प्रगती व सहकार्य', 'Needs Patience': 'संयम आवश्यक',
     Auspicious: 'शुभ', Inauspicious: 'अशुभ',
     Best: 'सर्वोत्तम', Good: 'शुभ / लाभ', Avoid: 'टाळावे',
+    Excellent: 'उत्कृष्ट',
   },
 };
 
 export type TermKey =
+  | 'yearlyPredictionsTitle'
   | 'risingSign' | 'moonAndStar' | 'sunAndSoul' | 'birthPanchang'
   | 'mainBirthChart' | 'divisionalChart' | 'clickHouseHint'
   | 'houseDetails' | 'lord' | 'placedInHouse' | 'savPoints' | 'occupants' | 'noneUnoccupied'
@@ -340,6 +342,7 @@ export type TermKey =
 
 export const CALC_TERMS: Record<LangCode, Record<TermKey, string>> = {
   en: {
+    yearlyPredictionsTitle: 'Full Year Horoscope & Planetary Transit Report',
     risingSign: 'Rising Sign (Lagna)', moonAndStar: 'Moon Sign & Birth Star', sunAndSoul: 'Sun Sign & Soul Driver', birthPanchang: 'Birth Day Almanac (Panchang)',
     mainBirthChart: 'Main Birth Chart (D-1)', divisionalChart: 'Divisional Chart', clickHouseHint: 'Click any house to read what it means in plain English',
     houseDetails: 'House Details', lord: 'Ruler (Lord)', placedInHouse: 'Placed in House', savPoints: 'House Strength (SAV)', occupants: 'Planets Inside', noneUnoccupied: 'Empty (Ruled solely by its Lord)',
@@ -363,6 +366,7 @@ export const CALC_TERMS: Record<LangCode, Record<TermKey, string>> = {
     summary: 'Summary', score: 'Score', status: 'Status', direction: 'Direction', city: 'City',
   },
   hi: {
+    yearlyPredictionsTitle: 'संपूर्ण वार्षिक राशिफल एवं गोचर भविष्यवाणी',
     risingSign: 'लग्न (उदित राशि)', moonAndStar: 'चन्द्र राशि व नक्षत्र', sunAndSoul: 'सूर्य राशि व आत्मकारक', birthPanchang: 'जन्म पंचांग',
     mainBirthChart: 'मुख्य जन्म कुंडली (D-1)', divisionalChart: 'वर्ग कुंडली', clickHouseHint: 'सरल अर्थ जानने के लिए किसी भी भाव पर क्लिक करें',
     houseDetails: 'भाव विवरण', lord: 'भाव स्वामी', placedInHouse: 'स्थित भाव', savPoints: 'भाव बल (SAV बिंदु)', occupants: 'स्थित ग्रह', noneUnoccupied: 'कोई ग्रह नहीं (स्वामी द्वारा संचालित)',
@@ -386,6 +390,7 @@ export const CALC_TERMS: Record<LangCode, Record<TermKey, string>> = {
     summary: 'सारांश', score: 'अंक', status: 'स्थिति', direction: 'दिशा', city: 'शहर',
   },
   ta: {
+    yearlyPredictionsTitle: 'முழு ஆண்டு ஜாதகம் & கோச்சார பலன்கள்',
     risingSign: 'லக்னம் (Rising Sign)', moonAndStar: 'சந்திர ராசி & நட்சத்திரம்', sunAndSoul: 'சூரிய ராசி & ஆத்மகாரகன்', birthPanchang: 'பிறந்த நாள் பஞ்சாங்கம்',
     mainBirthChart: 'முதன்மை ஜாதகம் (D-1)', divisionalChart: 'வர்க்க சக்கரம்', clickHouseHint: 'எளிய விளக்கத்தை அறிய எந்த பாவத்தையும் கிளிக் செய்யவும்',
     houseDetails: 'பாவ விவரங்கள்', lord: 'அதிபதி', placedInHouse: 'அமர்ந்த பாவம்', savPoints: 'பாவ பலம் (SAV)', occupants: 'உள்ள கிரகங்கள்', noneUnoccupied: 'கிரகம் இல்லை (அதிபதி ஆட்சி)',
@@ -409,6 +414,7 @@ export const CALC_TERMS: Record<LangCode, Record<TermKey, string>> = {
     summary: 'சுருக்கம்', score: 'மதிப்பெண்', status: 'நிலை', direction: 'திசை', city: 'நகரம்',
   },
   te: {
+    yearlyPredictionsTitle: 'పూర్తి వార్షిక జాతకం & గోచార ఫలితాలు',
     risingSign: 'లగ్నం (Rising Sign)', moonAndStar: 'చంద్ర రాశి & జన్మ నక్షత్రం', sunAndSoul: 'సూర్య రాశి & ఆత్మకారకుడు', birthPanchang: 'జన్మ పంచాంగం',
     mainBirthChart: 'ప్రధాన జన్మ కుండలి (D-1)', divisionalChart: 'వర్గ చక్రం', clickHouseHint: 'సరళమైన అర్థం కోసం ఏదైనా భావంపై క్లిక్ చేయండి',
     houseDetails: 'భావ వివరాలు', lord: 'భావాధిపతి', placedInHouse: 'ఉన్న స్థానం', savPoints: 'భావ బలం (SAV)', occupants: 'ఉన్న గ్రహాలు', noneUnoccupied: 'గ్రహాలు లేవు (అధిపతి ఆధీనం)',
@@ -432,6 +438,7 @@ export const CALC_TERMS: Record<LangCode, Record<TermKey, string>> = {
     summary: 'సారాంశం', score: 'స్కోరు', status: 'స్థితి', direction: 'దిశ', city: 'నగరం',
   },
   kn: {
+    yearlyPredictionsTitle: 'ಸಂಪೂರ್ಣ ವಾರ್ಷಿಕ ಜಾತಕ ಮತ್ತು ಗೋಚಾರ ಭವಿಷ್ಯ',
     risingSign: 'ಲಗ್ನ (Rising Sign)', moonAndStar: 'ಚಂದ್ರ ರಾಶಿ ಮತ್ತು ನಕ್ಷತ್ರ', sunAndSoul: 'ಸೂರ್ಯ ರಾಶಿ ಮತ್ತು ಆತ್ಮಕಾರಕ', birthPanchang: 'ಜನ್ಮ ಪಂಚಾಂಗ',
     mainBirthChart: 'ಮುಖ್ಯ ಜನ್ಮ ಕುಂಡಲಿ (D-1)', divisionalChart: 'ವರ್ಗ ಕುಂಡಲಿ', clickHouseHint: 'ಸರಳ ಅರ್ಥಕ್ಕಾಗಿ ಯಾವುದೇ ಭಾವವನ್ನು ಕ್ಲಿಕ್ ಮಾಡಿ',
     houseDetails: 'ಭಾವ ವಿವರಗಳು', lord: 'ಭಾವಾಧಿಪತಿ', placedInHouse: 'ಸ್ಥಿತ ಭಾವ', savPoints: 'ಭಾವ ಬಲ (SAV)', occupants: 'ಇರುವ ಗ್ರಹಗಳು', noneUnoccupied: 'ಖಾಲಿ (ಅಧಿಪತಿ ಆಡಳಿತ)',
@@ -455,6 +462,7 @@ export const CALC_TERMS: Record<LangCode, Record<TermKey, string>> = {
     summary: 'ಸಾರಾಂಶ', score: 'ಅಂಕ', status: 'ಸ್ಥಿತಿ', direction: 'ದಿಕ್ಕು', city: 'ನಗರ',
   },
   ml: {
+    yearlyPredictionsTitle: 'സമ്പൂർണ്ണ വാർഷിക ജാതകവും ഗോചര ഫലങ്ങളും',
     risingSign: 'ലഗ്നം (Rising Sign)', moonAndStar: 'ചന്ദ്ര രാശി & നക്ഷത്രം', sunAndSoul: 'സൂര്യ രാശി & ആത്മകാരകൻ', birthPanchang: 'ജന്മ പഞ്ചാംഗം',
     mainBirthChart: 'പ്രധാന ജാതക ചക്രം (D-1)', divisionalChart: 'വർഗ്ഗ ചക്രം', clickHouseHint: 'ലളിതമായ അർത്ഥം കാണാൻ ഏതെങ്കിലും ഭാവത്തിൽ ക്ലിക്ക് ചെയ്യുക',
     houseDetails: 'ഭാവ വിവരങ്ങൾ', lord: 'ഭാവാധിപൻ', placedInHouse: 'നിൽക്കുന്ന ഭാവം', savPoints: 'ഭാവബലം (SAV)', occupants: 'നിൽക്കുന്ന ഗ്രഹങ്ങൾ', noneUnoccupied: 'ഗ്രഹങ്ങളില്ല (അധിപൻ ഭരിക്കുന്നു)',
@@ -478,6 +486,7 @@ export const CALC_TERMS: Record<LangCode, Record<TermKey, string>> = {
     summary: 'സംഗ്രഹം', score: 'സ്കോർ', status: 'നില', direction: 'ദിശ', city: 'നഗരം',
   },
   bn: {
+    yearlyPredictionsTitle: 'সম্পূর্ণ বাৎসরিক কোষ্ঠী ও গোচর ভবিষ্যৎবাণী',
     risingSign: 'লগ্ন (Rising Sign)', moonAndStar: 'চন্দ্র রাশি ও নক্ষত্র', sunAndSoul: 'সূর্য রাশি ও আত্মকারক', birthPanchang: 'জন্ম পঞ্জিকা',
     mainBirthChart: 'মূল জন্ম কুণ্ডলী (D-1)', divisionalChart: 'বর্গ কুণ্ডলী', clickHouseHint: 'সহজ ব্যাখ্যার জন্য যেকোনো ভাবে ক্লিক করুন',
     houseDetails: 'ভাবের বিবরণ', lord: 'ভাবাধিপতি', placedInHouse: 'অবস্থান ভাব', savPoints: 'ভাব বল (SAV)', occupants: 'অবস্থিত গ্রহ', noneUnoccupied: 'খালি (অধিপতি শাসিত)',
@@ -501,6 +510,7 @@ export const CALC_TERMS: Record<LangCode, Record<TermKey, string>> = {
     summary: 'সারসংক্ষেপ', score: 'স্কোর', status: 'অবস্থা', direction: 'দিক', city: 'শহর',
   },
   mr: {
+    yearlyPredictionsTitle: 'संपूर्ण वार्षिक कुंडली व गोचर भविष्यवाणी',
     risingSign: 'लग्न (Rising Sign)', moonAndStar: 'चंद्र रास व जन्म नक्षत्र', sunAndSoul: 'सूर्य रास व आत्मकारक', birthPanchang: 'जन्म पंचांग',
     mainBirthChart: 'मुख्य जन्म कुंडली (D-1)', divisionalChart: 'वर्ग कुंडली', clickHouseHint: 'सोपा अर्थ वाचण्यासाठी कोणत्याही स्थानावर क्लिक करा',
     houseDetails: 'स्थान तपशील', lord: 'स्थानाधिपती', placedInHouse: 'स्थित स्थान', savPoints: 'स्थान बळ (SAV)', occupants: 'स्थित ग्रह', noneUnoccupied: 'रिक्त (स्वामी नियंत्रित)',

@@ -18,6 +18,7 @@ import { buildGroundedChartContext } from '../aiCopilot';
 import { computeSynastryTimeline } from '../synastryTimeline';
 import { computeAstroCartography, computeVastuReport } from '../vastuAndGeo';
 import { computeHinduCalendar, computeUpcomingEclipses } from '../calendar';
+import { computeFullYearPredictions } from '../yearlyPredictions';
 import { parseFamilyVaultJSON } from '../../utils/familyVault';
 import { generateKundaliPDFBytes, generatePrintableKundaliHTML, PDF_SECTIONS } from '../../utils/pdfReport';
 import { LANGUAGES, TAB_TRANSLATIONS } from '../../i18n/translations';
@@ -300,7 +301,7 @@ describe('Jyotish Astronomical & Vedic Engine', () => {
     const c1 = buildKundaliChart(SAMPLE_PROFILES[0]);
     const c2 = buildKundaliChart(SAMPLE_PROFILES[4]);
 
-    expect(PDF_SECTIONS).toHaveLength(13);
+    expect(PDF_SECTIONS).toHaveLength(14);
 
     const fullHtml = generatePrintableKundaliHTML(c1, {
       sections: 'all',
@@ -333,6 +334,7 @@ describe('Jyotish Astronomical & Vedic Engine', () => {
     expect(fullHtml).toContain('11. Kundali Milan &amp; Synastry');
     expect(fullHtml).toContain('12. Vastu &amp; World Map');
     expect(fullHtml).toContain('13. Vault, Numerology &amp; PDF');
+    expect(fullHtml).toContain('14. Full Year Predictions');
 
     // Individual option filter renders only that section
     const milanOnly = generatePrintableKundaliHTML(c1, {
@@ -398,6 +400,24 @@ describe('Jyotish Astronomical & Vedic Engine', () => {
     expect(textView).toContain('startxref\n');
     expect(textView).toContain('1. Janma Kundali');
     expect(textView).toContain('13. Vedic Numerology, Lo Shu Grid');
+    expect(textView).toContain('14. Full Year Predictions');
     expect(textView).toContain('Sagittarius');
+  });
+
+  it('computes ClickAstro & GaneshaSpeaks Full Year Predictions (12 months, 4 quarters, slow transits, 5 categories)', () => {
+    const c1 = buildKundaliChart(SAMPLE_PROFILES[0]);
+    const yr = computeFullYearPredictions(c1, 2027);
+
+    expect(yr.targetYear).toBe(2027);
+    expect(yr.overallScore).toBeGreaterThanOrEqual(35);
+    expect(yr.overallScore).toBeLessThanOrEqual(95);
+    expect(yr.categories).toHaveLength(5);
+    expect(yr.majorTransits).toHaveLength(4);
+    expect(yr.quarters).toHaveLength(4);
+    expect(yr.months).toHaveLength(12);
+    expect(yr.months[0].monthName).toBe('January');
+    expect(yr.months[11].monthName).toBe('December');
+    expect(yr.peakMonths).toHaveLength(3);
+    expect(yr.annualRemedies.length).toBeGreaterThan(0);
   });
 });
