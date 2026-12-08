@@ -2,6 +2,10 @@ import type { KundaliChart, PlanetId, PlanetPosition } from './types';
 import { NAKSHATRAS, PLANET_META, SIGNS } from './constants';
 import { BHAVA_METADATA, LAGNA_PROFILES, getPlanetInHouseReading } from '../knowledge/interpretations';
 import { getHouseLordPlacementReading, getMDADPairReading } from '../knowledge/rulebooks';
+import {
+  computeEffectivePlanetProfile,
+  getActiveYogasForPlanets,
+} from './accuracyModifiers';
 
 export interface AscendantFullReport {
   headline: string;
@@ -125,29 +129,22 @@ export function buildCommercialHoroscopeReport(chart: KundaliChart): CommercialH
   // 3. All 9 Planetary Considerations (AstroSage / Jagannatha Hora style)
   const planetaryConsiderations: PlanetaryConsideration[] = chart.planetList.map((p) => {
     const houseMeta = BHAVA_METADATA[p.houseWholeSign];
-    const tag = strengthTag(p);
+    const eff = computeEffectivePlanetProfile(chart, p.id);
+    const tag: PlanetaryConsideration['statusTag'] =
+      eff.effectiveScore >= 7.6
+        ? 'Very Strong'
+        : eff.effectiveScore >= 5.8
+          ? 'Supportive'
+          : eff.effectiveScore >= 4.2
+            ? 'Balanced'
+            : 'Needs Care';
     const notes: string[] = [];
 
     notes.push(
-      `${p.id} is placed in ${p.signName}, expressing through ${signFlavor(p.signIndex)}, in your ${houseMeta.name.toLowerCase()} sector.`
+      `${p.id} is placed in ${p.signName} (${eff.effectiveScore.toFixed(1)}/10 effective strength; D-9 Navamsha: ${eff.d9Dignity}), expressing through ${signFlavor(p.signIndex)} in your ${houseMeta.name.toLowerCase()} sector.`
     );
     notes.push(getPlanetInHouseReading(p.id, p.houseWholeSign));
-
-    if (p.isRetrograde && p.id !== 'Rahu' && p.id !== 'Ketu') {
-      notes.push(
-        `Because ${p.id} appears retrograde at birth, its qualities turn inward and deep — you often revisit or master these themes in your own original way rather than following standard advice.`
-      );
-    }
-    if (p.isCombust) {
-      notes.push(
-        `Sitting close to the Sun means ${p.id}’s outward expression can feel overshadowed at times, asking you to nurture confidence and patience in this area.`
-      );
-    }
-    if (p.isVargottama) {
-      notes.push(
-        `Notably, ${p.id} holds a rare "Vargottama" alignment (consistent across both your main chart and inner marriage/dharma chart), giving it extra reliability over time.`
-      );
-    }
+    notes.push(eff.modifierNote);
 
     return {
       planet: p.id,
@@ -290,12 +287,24 @@ export function buildCommercialHoroscopeReport(chart: KundaliChart): CommercialH
     ? getMDADPairReading(activeMD.planet, activeAD.planet)
     : getMDADPairReading(activeMD.planet, activeMD.planet);
 
+  const unlockedYogas = getActiveYogasForPlanets(
+    chart,
+    activeAD ? [activeMD.planet, activeAD.planet] : [activeMD.planet]
+  );
+  const yogaNote =
+    unlockedYogas.length > 0
+      ? ` This planetary pairing directly awakens ${unlockedYogas
+          .slice(0, 3)
+          .map((y) => y.name)
+          .join(', ')} in your birth chart.`
+      : '';
+
   const dashaReport: DashaNarrativeReport = {
     currentChapterHeadline: `${activeMD.planet} Major Chapter${activeAD ? ` · ${activeAD.planet} Sub-Chapter` : ''}${activePD ? ` · ${activePD.planet} Short Phase` : ''}`,
     mahadashaParagraph:
       `You are currently moving through your ${activeMD.planet} Mahadasha (${activeMD.startDate.toISOString().slice(0, 10)} to ${activeMD.endDate.toISOString().slice(0, 10)}). ` +
       `In your birth chart, ${activeMD.planet} is ${strengthTag(mdPos).toLowerCase()} in ${mdPos.signName} and shapes ${areaText(mdPos.houseWholeSign)}. ` +
-      `${getPlanetInHouseReading(activeMD.planet, mdPos.houseWholeSign)}`,
+      `${getPlanetInHouseReading(activeMD.planet, mdPos.houseWholeSign)}${yogaNote}`,
     antardashaParagraph: activeAD
       ? `Inside this chapter, the active ${activeAD.planet} Antardasha (${activeAD.startDate.toISOString().slice(0, 10)} to ${activeAD.endDate.toISOString().slice(0, 10)}) turns your day-to-day attention toward ${areaText(adPos.houseWholeSign)}. ` +
         `${dashaPair.narrative} ${getPlanetInHouseReading(activeAD.planet, adPos.houseWholeSign)}`

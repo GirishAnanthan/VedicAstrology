@@ -13,6 +13,10 @@ import {
   getPlanetInHouseReading,
   type RemedyProfile,
 } from '../knowledge/interpretations';
+import {
+  computeEffectivePlanetProfile,
+  synthesizeHouseAspectAndYuti,
+} from './accuracyModifiers';
 
 export interface DomainReading {
   id: string;
@@ -138,12 +142,17 @@ export function synthesizeChartReading(chart: KundaliChart): FullReading {
     const rupas = chart.bhavabala[b.house - 1]?.totalRupas ?? 7;
     const sav = b.savBindus;
 
+    const aspectMod = synthesizeHouseAspectAndYuti(chart, b.house);
+    const lordEff = computeEffectivePlanetProfile(chart, b.lord);
+
     let strengthScore = 0;
     if (sav >= 30) strengthScore += 2;
     else if (sav >= 26) strengthScore += 1;
     if ([1, 4, 5, 7, 9, 10, 11].includes(b.lordHouse)) strengthScore += 1;
-    if (dignityScore(lordPos.dignity) >= 3) strengthScore += 1;
+    if (lordEff.effectiveScore >= 6.0) strengthScore += 1;
+    else if (lordEff.effectiveScore <= 3.6) strengthScore -= 1;
     if (rupas >= 7.5) strengthScore += 1;
+    strengthScore += Math.round(aspectMod.netDelta);
 
     const strengthLabel: BhavaReading['strengthLabel'] =
       strengthScore >= 4 ? 'Very Strong' : strengthScore >= 3 ? 'Strong' : strengthScore >= 1 ? 'Moderate' : 'Needs Care';
@@ -171,7 +180,7 @@ export function synthesizeChartReading(chart: KundaliChart): FullReading {
       savBindus: sav,
       bhavaRupas: rupas,
       strengthLabel,
-      synthesis: `Focuses on ${meta.themes.join(', ').toLowerCase()}. Its guiding planet ${b.lord} is ${plainDignity(lordPos.dignity)}. ${occText} ${supportNote}`,
+      synthesis: `Focuses on ${meta.themes.join(', ').toLowerCase()}. Its guiding planet ${b.lord} is ${plainDignity(lordPos.dignity)} (${lordEff.label}; D-9: ${lordEff.d9Dignity}). ${occText}${aspectMod.modifierSummary ? ' ' + aspectMod.modifierSummary : ''} ${supportNote}`,
     };
   });
 

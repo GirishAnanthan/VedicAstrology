@@ -370,14 +370,24 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
               <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
                 UTC Offset (min)
               </label>
-              <input
-                type="number"
-                value={tzMinutes}
-                onChange={(e) => setTzMinutes(e.target.value)}
-                title="330 = IST (+5:30), 0 = UTC, -300 = EST (-5:00)"
-                required
-                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-2.5 py-1.5 text-xs font-mono-tech text-[var(--ink-primary)]"
-              />
+              <div className="flex items-center gap-1">
+                <input
+                  type="number"
+                  value={tzMinutes}
+                  onChange={(e) => setTzMinutes(e.target.value)}
+                  title="330 = IST (+5:30), 0 = UTC, -300 = EST (-5:00)"
+                  required
+                  className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-2.5 py-1.5 text-xs font-mono-tech text-[var(--ink-primary)]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setTzMinutes((v) => String((Number(v) || 0) + 60))}
+                  title="Add +60m Daylight Saving (DST) offset"
+                  className="shrink-0 rounded border border-[var(--border-hairline)] px-1.5 py-1.5 text-[10px] font-mono-tech text-[var(--accent-peacock)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                >
+                  +DST
+                </button>
+              </div>
             </div>
           </div>
 

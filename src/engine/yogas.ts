@@ -687,5 +687,89 @@ export function detectAllYogas(ctx: YogaContext): YogaMatch[] {
     });
   }
 
+  // 20. Parivartana Yogas (Mutual Sign Exchange between two house lords)
+  const parivSeen = new Set<string>();
+  const dusthanasSet = new Set([6, 8, 12]);
+  for (let h1 = 1; h1 <= 12; h1++) {
+    const lA = houseLords[h1];
+    const signA = (ascSign + h1 - 1) % 12;
+    for (let h2 = h1 + 1; h2 <= 12; h2++) {
+      const lB = houseLords[h2];
+      if (lA === lB) continue;
+      const signB = (ascSign + h2 - 1) % 12;
+      if (planets[lA].signIndex === signB && planets[lB].signIndex === signA) {
+        const key = `${lA}-${lB}-${h1}-${h2}`;
+        if (parivSeen.has(key)) continue;
+        parivSeen.add(key);
+
+        const isDainya = dusthanasSet.has(h1) || dusthanasSet.has(h2);
+        const isKahala = !isDainya && (h1 === 3 || h2 === 3);
+        const typeName = isDainya
+          ? `Dainya Parivartana (${h1}–${h2} Exchange)`
+          : isKahala
+            ? `Kahala Parivartana (${h1}–${h2} Exchange)`
+            : `Maha Parivartana Yoga (${h1}–${h2} Exchange)`;
+        yogas.push({
+          id: `pariv-${h1}-${h2}`,
+          name: typeName,
+          sanskritName: isDainya ? 'दैन्य परिवर्तन योग' : isKahala ? 'काहल परिवर्तन योग' : 'महा परिवर्तन योग',
+          category: isDainya ? 'Dosha' : 'Raja Yoga',
+          polarity: isDainya ? 'Mixed' : 'Benefic',
+          strength: !isDainya ? 'Strong' : 'Moderate',
+          planets: [lA, lB],
+          houses: [h1, h2],
+          classicalRule: `House ${h1} lord (${lA}) and House ${h2} lord (${lB}) occupy each other's signs.`,
+          interpretation: isDainya
+            ? 'Exchanging an auspicious house with a 6/8/12 sector brings alternating tests and eventual resilience through perseverance.'
+            : 'Mutual sign exchange forms one of Jyotish’s strongest bridges — both houses powerfully nourish and fulfill one another.',
+        });
+      }
+    }
+  }
+
+  // 21. Chandra-Mangala Yoga (Moon + Mars conjunction or mutual 7th)
+  if (moon.signIndex === mars.signIndex || houseFrom(moon.signIndex, mars.signIndex) === 7) {
+    yogas.push({
+      id: 'chandra-mangala',
+      name: 'Chandra-Mangala Yoga',
+      sanskritName: 'चन्द्र-मंगल योग',
+      category: 'Dhana Yoga',
+      polarity: 'Benefic',
+      strength: shadbala.Moon.isStrong && shadbala.Mars.isStrong ? 'Strong' : 'Moderate',
+      planets: ['Moon', 'Mars'],
+      houses: [moon.houseWholeSign, mars.houseWholeSign],
+      classicalRule: 'Moon and Mars conjoin or mutually aspect in 1–7 axis.',
+      interpretation:
+        'Unites emotional drive with fearless initiative; fuels financial resourcefulness, enterprise, and decisive leadership.',
+    });
+  }
+
+  // 22. Subha Kartari Yoga on Ascendant (natural benefics in both H2 and H12 without malefic affliction)
+  const isNaturalBenId = (p: PlanetId) =>
+    p === 'Jupiter' || p === 'Venus' || p === 'Mercury' || (p === 'Moon' && isWaxingMoon);
+  const allPlanetIds = Object.keys(planets) as PlanetId[];
+  const h2Planets = allPlanetIds.filter((p) => planets[p].houseWholeSign === 2);
+  const h12Planets = allPlanetIds.filter((p) => planets[p].houseWholeSign === 12);
+  if (
+    h2Planets.length > 0 &&
+    h12Planets.length > 0 &&
+    h2Planets.every(isNaturalBenId) &&
+    h12Planets.every(isNaturalBenId)
+  ) {
+    yogas.push({
+      id: 'subha-kartari-lagna',
+      name: 'Subha Kartari Yoga (on Ascendant)',
+      sanskritName: 'शुभ कर्तरी योग',
+      category: 'Special Yoga',
+      polarity: 'Benefic',
+      strength: 'Strong',
+      planets: [...h2Planets, ...h12Planets],
+      houses: [1, 2, 12],
+      classicalRule: `Lagna is flanked cleanly by benefics in 2nd (${h2Planets.join(', ')}) and 12th (${h12Planets.join(', ')}).`,
+      interpretation:
+        'Surrounds the native’s life path with protective support, calm dignity, and timely help during key transitions.',
+    });
+  }
+
   return yogas;
 }

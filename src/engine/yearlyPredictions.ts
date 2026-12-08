@@ -1,8 +1,17 @@
 import * as Astronomy from 'astronomy-engine';
 import type { DashaNode, KundaliChart, PlanetId, SevenPlanetId } from './types';
 import { PLANET_META, SIGNS } from './constants';
-import { getAllRawBodies, getAyanamsha, norm360 } from './ephemeris';
+import { getAllRawBodies, getAyanamsha, norm360, shortestAngleDiff } from './ephemeris';
 import { BHAVA_METADATA, PLANET_REMEDIES } from '../knowledge/interpretations';
+import { computeDoubleTransitHouses } from './accuracyModifiers';
+
+export interface YearlyAstronomicalAlert {
+  planet: PlanetId;
+  kind: 'Retrograde (Vakri)' | 'Combustion (Tara Asta)';
+  startDate: string;
+  endDate: string;
+  advice: string;
+}
 
 export interface YearlyCategoryScore {
   id: 'career' | 'finance' | 'love' | 'health' | 'education';
@@ -74,6 +83,8 @@ export interface YearlyHoroscopeReport {
   majorTransits: YearlyMajorTransit[];
   quarters: YearlyQuarterlyOutlook[];
   months: YearlyMonthForecast[];
+  doubleTransitHouses: number[];
+  astronomicalAlerts: YearlyAstronomicalAlert[];
   peakMonths: string[];
   cautionMonths: string[];
   annualRemedies: Array<{ planet: PlanetId; reason: string; action: string; mantra: string }>;
@@ -612,11 +623,87 @@ export function computeFullYearPredictions(
     };
   });
 
-  // 8. Annual Summary, Peaks, Cautions & Remedies
+  // 8. Double Transit Houses (K.N. Rao) & Retrograde/Combustion (Tara Asta) Calendar Alerts
+  const doubleTransitHouses = Array.from(
+    new Set(
+      jupSpans.flatMap((js) =>
+        satSpans.flatMap((ss) =>
+          computeDoubleTransitHouses(lagnaSign, js.signIndex, ss.signIndex)
+        )
+      )
+    )
+  ).sort((a, b) => a - b);
+
+  const astronomicalAlerts: YearlyAstronomicalAlert[] = [];
+  const yStart = Date.UTC(targetYear, 0, 1, 6, 0, 0);
+  const scanPlanets: PlanetId[] = ['Jupiter', 'Saturn', 'Mars', 'Venus', 'Mercury'];
+  const astroSamples: Array<{ date: string; raw: ReturnType<typeof getAllRawBodies> }> = [];
+  for (let d = 0; d <= 365; d += 5) {
+    const dt = new Date(yStart + d * 86400000);
+    astroSamples.push({ date: fmtISO(dt), raw: getAllRawBodies(Astronomy.MakeTime(dt), useTrue) });
+  }
+
+  for (const sp of scanPlanets) {
+    let runStart: string | null = null;
+    for (let i = 0; i < astroSamples.length; i++) {
+      const isRetro = astroSamples[i].raw[sp].speed < 0;
+      if (isRetro && !runStart) runStart = astroSamples[i].date;
+      if ((!isRetro || i === astroSamples.length - 1) && runStart) {
+        const endDate = isRetro ? astroSamples[i].date : astroSamples[i - 1].date;
+        if (endDate > runStart) {
+          astronomicalAlerts.push({
+            planet: sp,
+            kind: 'Retrograde (Vakri)',
+            startDate: runStart,
+            endDate,
+            advice: `${sp} turns inward (Vakri); ideal for revising existing plans rather than rushing brand-new launches.`,
+          });
+        }
+        runStart = null;
+      }
+    }
+  }
+
+  for (const tara of ['Jupiter', 'Venus'] as const) {
+    const orbLimit = tara === 'Jupiter' ? 11 : 9;
+    let combStart: string | null = null;
+    for (let i = 0; i < astroSamples.length; i++) {
+      const diff = Math.abs(
+        shortestAngleDiff(
+          astroSamples[i].raw.Sun.tropicalLongitude,
+          astroSamples[i].raw[tara].tropicalLongitude
+        )
+      );
+      const isComb = diff <= orbLimit;
+      if (isComb && !combStart) combStart = astroSamples[i].date;
+      if ((!isComb || i === astroSamples.length - 1) && combStart) {
+        const endDate = isComb ? astroSamples[i].date : astroSamples[i - 1].date;
+        if (endDate > combStart) {
+          astronomicalAlerts.push({
+            planet: tara,
+            kind: 'Combustion (Tara Asta)',
+            startDate: combStart,
+            endDate,
+            advice:
+              tara === 'Jupiter'
+                ? 'Guru Tara Asta (Jupiter combust): traditionally pause major weddings or new temple/spiritual vows during this window.'
+                : 'Shukra Tara Asta (Venus combust): hold off on lavish weddings, luxury launches, or major relationship commitments if avoidable.',
+          });
+        }
+        combStart = null;
+      }
+    }
+  }
+
+  const dtSummary =
+    doubleTransitHouses.length > 0
+      ? ` Jupiter & Saturn simultaneously bless House(s) ${doubleTransitHouses.map((h) => `${h} (${areaText(h)})`).join(', ')} via Classical Double Transit.`
+      : '';
+
   const executiveSummary =
     `For ${natalChart.input.name} (${natalChart.ascendant.signName} Rising, ${natalChart.planets.Moon.signName} Moon), ${targetYear} carries an overall alignment of ${overallScore}/100 (${overallVerdict}). ` +
-    `Your major life chapter runs under ${activeDashaWindows.map((w) => w.label).join(' -> ')}, while Jupiter transits ${jupSpans.map((s) => `${s.signName} (H${s.houseFromLagna})`).join(' and ')} and Saturn moves through ${satSpans.map((s) => `${s.signName} (Moon H${s.houseFromMoon})`).join(' and ')}. ` +
-    `Top breakthrough months arrive in ${bestMonthNames.join(', ')}, while ${softMonthNames.join(' and ')} call for calm patience and double-checking details.`;
+    `Your major life chapter runs under ${activeDashaWindows.map((w) => w.label).join(' -> ')}, while Jupiter transits ${jupSpans.map((s) => `${s.signName} (H${s.houseFromLagna})`).join(' and ')} and Saturn moves through ${satSpans.map((s) => `${s.signName} (Moon H${s.houseFromMoon})`).join(' and ')}.` +
+    `${dtSummary} Top breakthrough months arrive in ${bestMonthNames.join(', ')}, while ${softMonthNames.join(' and ')} call for calm patience and double-checking details.`;
 
   const primaryAD = activeDashaWindows[0]?.label.split('/')[1]?.trim().split(' ')[0] as PlanetId | undefined;
   const remedyPlanets: PlanetId[] = Array.from(
@@ -649,6 +736,8 @@ export function computeFullYearPredictions(
     majorTransits,
     quarters,
     months,
+    doubleTransitHouses,
+    astronomicalAlerts,
     peakMonths: bestMonthNames,
     cautionMonths: softMonthNames,
     annualRemedies,

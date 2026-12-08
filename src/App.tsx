@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   CalendarRange,
@@ -26,21 +26,61 @@ import { createRightNowPrashna, SAMPLE_PROFILES } from './data/sampleCharts';
 import { type ChartStyle } from './components/KundaliChartSVG';
 import { BirthProfileModal } from './components/BirthProfileModal';
 import { OverviewTab } from './components/OverviewTab';
-import { PredictionsTab } from './components/PredictionsTab';
-import { YearlyPredictionsTab } from './components/YearlyPredictionsTab';
-import { DashasTab } from './components/DashasTab';
-import { StrengthsVargasTab } from './components/StrengthsVargasTab';
-import { YogasTab } from './components/YogasTab';
-import { GocharPanchangTab } from './components/GocharPanchangTab';
-import { KundaliMilanTab } from './components/KundaliMilanTab';
-import { KPAndJaiminiTab } from './components/KPAndJaiminiTab';
-import { NadiAndPrashnaTab } from './components/NadiAndPrashnaTab';
-import { LiveEnquiryTab } from './components/LiveEnquiryTab';
-import { VarshaphalaTab } from './components/VarshaphalaTab';
-import { VastuAndGeoTab } from './components/VastuAndGeoTab';
-import { ToolsAndReportsTab } from './components/ToolsAndReportsTab';
-import { PDFExportModal } from './components/PDFExportModal';
 import { LanguageProvider } from './i18n/LanguageContext';
+
+const PredictionsTab = React.lazy(() =>
+  import('./components/PredictionsTab').then((m) => ({ default: m.PredictionsTab }))
+);
+const YearlyPredictionsTab = React.lazy(() =>
+  import('./components/YearlyPredictionsTab').then((m) => ({ default: m.YearlyPredictionsTab }))
+);
+const DashasTab = React.lazy(() =>
+  import('./components/DashasTab').then((m) => ({ default: m.DashasTab }))
+);
+const StrengthsVargasTab = React.lazy(() =>
+  import('./components/StrengthsVargasTab').then((m) => ({ default: m.StrengthsVargasTab }))
+);
+const YogasTab = React.lazy(() =>
+  import('./components/YogasTab').then((m) => ({ default: m.YogasTab }))
+);
+const GocharPanchangTab = React.lazy(() =>
+  import('./components/GocharPanchangTab').then((m) => ({ default: m.GocharPanchangTab }))
+);
+const KundaliMilanTab = React.lazy(() =>
+  import('./components/KundaliMilanTab').then((m) => ({ default: m.KundaliMilanTab }))
+);
+const KPAndJaiminiTab = React.lazy(() =>
+  import('./components/KPAndJaiminiTab').then((m) => ({ default: m.KPAndJaiminiTab }))
+);
+const NadiAndPrashnaTab = React.lazy(() =>
+  import('./components/NadiAndPrashnaTab').then((m) => ({ default: m.NadiAndPrashnaTab }))
+);
+const LiveEnquiryTab = React.lazy(() =>
+  import('./components/LiveEnquiryTab').then((m) => ({ default: m.LiveEnquiryTab }))
+);
+const VarshaphalaTab = React.lazy(() =>
+  import('./components/VarshaphalaTab').then((m) => ({ default: m.VarshaphalaTab }))
+);
+const VastuAndGeoTab = React.lazy(() =>
+  import('./components/VastuAndGeoTab').then((m) => ({ default: m.VastuAndGeoTab }))
+);
+const ToolsAndReportsTab = React.lazy(() =>
+  import('./components/ToolsAndReportsTab').then((m) => ({ default: m.ToolsAndReportsTab }))
+);
+const PDFExportModal = React.lazy(() =>
+  import('./components/PDFExportModal').then((m) => ({ default: m.PDFExportModal }))
+);
+
+function shiftTimeByMinutes(timeStr: string, deltaMinutes: number): string {
+  if (!deltaMinutes) return timeStr;
+  const parts = timeStr.split(':').map((n) => Number(n) || 0);
+  const baseSec = parts[0] * 3600 + parts[1] * 60 + (parts[2] || 0);
+  const shifted = ((baseSec + deltaMinutes * 60) % 86400 + 86400) % 86400;
+  const hh = String(Math.floor(shifted / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((shifted % 3600) / 60)).padStart(2, '0');
+  const ss = String(shifted % 60).padStart(2, '0');
+  return `${hh}:${mm}:${ss}`;
+}
 import {
   BRAND_TITLES,
   LANGUAGES,
@@ -108,6 +148,7 @@ export default function App() {
   const [copiedShare, setCopiedShare] = useState(false);
   const [modalMode, setModalMode] = useState<'closed' | 'new' | 'edit'>('closed');
   const [showPdfModal, setShowPdfModal] = useState(false);
+  const [timeNudgeMinutes, setTimeNudgeMinutes] = useState<number>(0);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme === 'observatory' ? 'observatory' : '');
@@ -129,13 +170,19 @@ export default function App() {
     }
   }, [customProfiles]);
 
+  const effectiveTime = useMemo(
+    () => shiftTimeByMinutes(activeInput.time, timeNudgeMinutes),
+    [activeInput.time, timeNudgeMinutes]
+  );
+
   const chart = useMemo(() => {
     return buildKundaliChart({
       ...activeInput,
+      time: effectiveTime,
       ayanamsha,
       useTrueNode,
     });
-  }, [activeInput, ayanamsha, useTrueNode]);
+  }, [activeInput, effectiveTime, ayanamsha, useTrueNode]);
 
   const handleSaveProfile = (saved: BirthInput) => {
     setCustomProfiles((prev) => {
@@ -144,6 +191,7 @@ export default function App() {
       return [saved, ...prev];
     });
     setActiveInput(saved);
+    setTimeNudgeMinutes(0);
     setModalMode('closed');
   };
 
@@ -348,7 +396,8 @@ export default function App() {
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[var(--ink-secondary)]">
               <span className="font-semibold text-[var(--ink-primary)]">{activeInput.name}</span>
               <span className="font-mono-tech">
-                {activeInput.date} · {activeInput.time}
+                {activeInput.date} · {effectiveTime}
+                {timeNudgeMinutes !== 0 ? ` (${timeNudgeMinutes > 0 ? '+' : ''}${timeNudgeMinutes}m)` : ''}
               </span>
               <span>{activeInput.placeName}</span>
               <span className="text-[var(--accent-sindoor)] font-medium">
@@ -390,6 +439,30 @@ export default function App() {
               >
                 {useTrueNode ? 'True Rahu' : 'Mean Rahu'}
               </button>
+
+              <div className="inline-flex items-center gap-0.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-1.5 py-0.5 text-[10px] font-mono-tech" title="Birth Time Sensitivity Nudge (±15 min for borderline Lagna / D-9 checks)">
+                <button
+                  type="button"
+                  onClick={() => setTimeNudgeMinutes((m) => Math.max(-15, m - 1))}
+                  className="px-1 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                >
+                  -1m
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTimeNudgeMinutes(0)}
+                  className={`px-1 font-semibold cursor-pointer ${timeNudgeMinutes !== 0 ? 'text-[var(--accent-sindoor)]' : 'text-[var(--ink-muted)]'}`}
+                >
+                  {timeNudgeMinutes === 0 ? '±0m' : `${timeNudgeMinutes > 0 ? '+' : ''}${timeNudgeMinutes}m`}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTimeNudgeMinutes((m) => Math.min(15, m + 1))}
+                  className="px-1 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                >
+                  +1m
+                </button>
+              </div>
             </div>
           </div>
 
@@ -419,6 +492,7 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+        <Suspense fallback={<div className="jyotish-card p-8 text-center text-xs text-[var(--ink-muted)]">Loading chart module...</div>}>
         {activeTab === 'overview' && <OverviewTab chart={chart} chartStyle={chartStyle} />}
         {activeTab === 'predictions' && <PredictionsTab chart={chart} />}
         {activeTab === 'yearly' && <YearlyPredictionsTab chart={chart} />}
@@ -444,6 +518,7 @@ export default function App() {
             onDeleteProfile={handleDeleteProfile}
             onSelectProfile={(p) => {
               setActiveInput(p);
+              setTimeNudgeMinutes(0);
               setActiveTab('overview');
             }}
             onApplyRectifiedTime={(newTime) =>
@@ -455,6 +530,7 @@ export default function App() {
             }
           />
         )}
+        </Suspense>
       </main>
 
       {/* Footer */}
@@ -471,14 +547,16 @@ export default function App() {
       )}
 
       {showPdfModal && (
-        <PDFExportModal
-          chart={chart}
-          currentTab={activeTab}
-          allProfiles={allProfiles}
-          chartStyle={chartStyle}
-          lang={lang}
-          onClose={() => setShowPdfModal(false)}
-        />
+        <Suspense fallback={null}>
+          <PDFExportModal
+            chart={chart}
+            currentTab={activeTab}
+            allProfiles={allProfiles}
+            chartStyle={chartStyle}
+            lang={lang}
+            onClose={() => setShowPdfModal(false)}
+          />
+        </Suspense>
       )}
     </div>
     </LanguageProvider>

@@ -3,6 +3,11 @@ import type { DailyCosmicAlignment } from '../engine/dailyCosmic';
 import type { VarshaphalaResult } from '../engine/varshaphala';
 import type { MilanResult } from '../engine/compatibility';
 import type { EnquiryResponse } from '../engine/enquiry';
+import type {
+  YearlyCategoryScore,
+  YearlyHoroscopeReport,
+  YearlyMonthForecast,
+} from '../engine/yearlyPredictions';
 import type { LangCode } from './translations';
 import {
   localizeDignity,
@@ -339,4 +344,220 @@ export function localizeEnquiryAnswer(resp: EnquiryResponse, chart: KundaliChart
     mr: `निष्कर्ष: ${verdict}. सध्याची ${mdName} महादशा व स्थान बळानुसार "${resp.topicLabel}" विषयाचे हे फळ दिसते. ${winTxt ? `महत्वाचा काळ: ${winTxt}.` : ''}`,
   };
   return { verdict, directAnswer: T[lang] };
+}
+
+const MONTH_NAMES_I18N: Record<LangCode, string[]> = {
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  hi: ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'],
+  ta: ['ஜனவரி', 'பிப்ரவரி', 'மார்ச்', 'ஏப்ரல்', 'மே', 'ஜூன்', 'ஜூலை', 'ஆகஸ்ட்', 'செப்டம்பர்', 'அக்டோபர்', 'நவம்பர்', 'டிசம்பர்'],
+  te: ['జనవరి', 'ఫిబ్రవరి', 'మార్చి', 'ఏప్రిల్', 'మే', 'జూన్', 'జూలై', 'ఆగస్టు', 'సెప్టెంబర్', 'అక్టోబర్', 'నవంబర్', 'డిసెంబర్'],
+  kn: ['ಜನವರಿ', 'ಫೆಬ್ರವರಿ', 'ಮಾರ್ಚ್', 'ಏಪ್ರಿಲ್', 'ಮೇ', 'ಜೂನ್', 'ಜುಲೈ', 'ಆಗಸ್ಟ್', 'ಸೆಪ್ಟೆಂಬರ್', 'ಅಕ್ಟೋಬರ್', 'ನವೆಂಬರ್', 'ಡಿಸೆಂಬರ್'],
+  ml: ['ജനുവരി', 'ഫെബ്രുവരി', 'മാർച്ച്', 'ഏപ്രിൽ', 'മേയ്', 'ജൂൺ', 'ജൂലൈ', 'ഓഗസ്റ്റ്', 'സെപ്റ്റംബർ', 'ഒക്ടോബർ', 'നവംബർ', 'ഡിസംബർ'],
+  bn: ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'],
+  mr: ['जानेवारी', 'फेब्रुवारी', 'मार्च', 'एप्रिल', 'मे', 'जून', 'जुलै', 'ऑगस्ट', 'सप्टेंबर', 'ऑक्टोबर', 'नोव्हेंबर', 'डिसेंबर'],
+};
+
+const YEARLY_VERDICT_I18N: Record<Exclude<LangCode, 'en'>, Record<string, string>> = {
+  hi: {
+    'Golden Growth Year': 'स्वर्णिम उन्नति वर्ष',
+    'Progressive & Supportive': 'प्रगतिशील एवं सहायक वर्ष',
+    'Mixed — Effort & Strategy': 'मिश्रित — प्रयास एवं रणनीति वर्ष',
+    'Karmic Restructuring': 'कर्म-पुनर्गठन वर्ष',
+    'Peak Month': 'सर्वोत्तम माह',
+    Excellent: 'अत्यंत उत्तम',
+    Favorable: 'अनुकूल',
+    Balanced: 'संतुलित',
+    Mindful: 'सावधानी अपेक्षित',
+    'Needs Care': 'ध्यान व सावधानी आवश्यक',
+  },
+  ta: {
+    'Golden Growth Year': 'பொற்கால வளர்ச்சி ஆண்டு',
+    'Progressive & Supportive': 'முன்னேற்றம் மற்றும் ஆதரவான ஆண்டு',
+    'Mixed — Effort & Strategy': 'கலவையான — முயற்சி மற்றும் திட்டமிடல் ஆண்டு',
+    'Karmic Restructuring': 'கர்ம சீரமைப்பு ஆண்டு',
+    'Peak Month': 'மிகச் சிறந்த மாதம்',
+    Excellent: 'மிகச் சிறந்தது',
+    Favorable: 'சாதகமானது',
+    Balanced: 'சமநிலையானது',
+    Mindful: 'கவனம் தேவை',
+    'Needs Care': 'கவனமும் பரிகாரமும் தேவை',
+  },
+  te: {
+    'Golden Growth Year': 'స్వర్ణ వృద్ధి సంవత్సరం',
+    'Progressive & Supportive': 'ప్రగతిశీల & సహాయక సంవత్సరం',
+    'Mixed — Effort & Strategy': 'మిశ్రమం — ప్రయత్నం & వ్యూహ సంవత్సరం',
+    'Karmic Restructuring': 'కర్మ పునర్నిర్మాణ సంవత్సరం',
+    'Peak Month': 'ఉత్తమ నెల',
+    Excellent: 'అత్యుత్తమం',
+    Favorable: 'అనుకూలం',
+    Balanced: 'సమతుల్యం',
+    Mindful: 'జాగ్రత్త అవసరం',
+    'Needs Care': 'శ్రద్ధ & జాగ్రత్త అవసరం',
+  },
+  kn: {
+    'Golden Growth Year': 'ಸುವರ್ಣ ಅಭಿವೃದ್ಧಿ ವರ್ಷ',
+    'Progressive & Supportive': 'ಪ್ರಗತಿಪರ ಮತ್ತು ಸಹಾಯಕ ವರ್ಷ',
+    'Mixed — Effort & Strategy': 'ಮಿಶ್ರ — ಪ್ರಯತ್ನ ಮತ್ತು ತಂತ್ರ ವರ್ಷ',
+    'Karmic Restructuring': 'ಕರ್ಮ ಪುನರ್ನಿರ್ಮಾಣ ವರ್ಷ',
+    'Peak Month': 'ಅತ್ಯುತ್ತಮ ತಿಂಗಳು',
+    Excellent: 'ಅತ್ಯುತ್ತಮ',
+    Favorable: 'ಅನುಕೂಲಕರ',
+    Balanced: 'ಸಮತೋಲಿತ',
+    Mindful: 'ಎಚ್ಚರಿಕೆ ಅಗತ್ಯ',
+    'Needs Care': 'ಕಾಳಜಿ ಮತ್ತು ಎಚ್ಚರಿಕೆ ಅಗತ್ಯ',
+  },
+  ml: {
+    'Golden Growth Year': 'സുവർണ്ണ വളർച്ചാ വർഷം',
+    'Progressive & Supportive': 'പുരോഗമനപരവും സഹായകവുമായ വർഷം',
+    'Mixed — Effort & Strategy': 'സമ്മിശ്രം — പരിശ്രമവും തന്ത്രവും വർഷം',
+    'Karmic Restructuring': 'കർമ്മ പുനഃസംഘടനാ വർഷം',
+    'Peak Month': 'മികച്ച മാസം',
+    Excellent: 'അത്യുത്തമം',
+    Favorable: 'അനുകൂലം',
+    Balanced: 'സന്തുലിതം',
+    Mindful: 'ശ്രദ്ധ ആവശ്യം',
+    'Needs Care': 'പ്രത്യേക ശ്രദ്ധ ആവശ്യം',
+  },
+  bn: {
+    'Golden Growth Year': 'স্বর্ণালি উন্নতির বছর',
+    'Progressive & Supportive': 'প্রগতিশীল ও সহায়ক বছর',
+    'Mixed — Effort & Strategy': 'মিশ্র — প্রচেষ্টা ও কৌশলের বছর',
+    'Karmic Restructuring': 'কর্ম পুনর্গঠন বছর',
+    'Peak Month': 'সেরা মাস',
+    Excellent: 'অত্যন্ত উত্তম',
+    Favorable: 'অনুকূল',
+    Balanced: 'সুষম',
+    Mindful: 'সতর্কতা প্রয়োজন',
+    'Needs Care': 'যত্ন ও সতর্কতা প্রয়োজন',
+  },
+  mr: {
+    'Golden Growth Year': 'सुवर्ण प्रगतीचे वर्ष',
+    'Progressive & Supportive': 'प्रगतीशील व सहाय्यक वर्ष',
+    'Mixed — Effort & Strategy': 'मिश्र — प्रयत्न आणि नियोजन वर्ष',
+    'Karmic Restructuring': 'कर्म पुनर्रचना वर्ष',
+    'Peak Month': 'सर्वोत्तम महिना',
+    Excellent: 'अत्युत्तम',
+    Favorable: 'अनुकूल',
+    Balanced: 'संतुलित',
+    Mindful: 'काळजी आवश्यक',
+    'Needs Care': 'विशेष काळजी आवश्यक',
+  },
+};
+
+export function localizeYearlyVerdict(verdict: string, lang: LangCode): string {
+  if (lang === 'en') return verdict;
+  return YEARLY_VERDICT_I18N[lang]?.[verdict] ?? localizeVerdict(verdict, lang);
+}
+
+export function localizeYearlyMonthName(monthIndex1to12: number, lang: LangCode): string {
+  const idx = Math.max(0, Math.min(11, monthIndex1to12 - 1));
+  return MONTH_NAMES_I18N[lang]?.[idx] ?? MONTH_NAMES_I18N.en[idx];
+}
+
+export function localizeYearlyExecutive(
+  yr: YearlyHoroscopeReport,
+  chart: KundaliChart,
+  lang: LangCode
+): { overallVerdict: string; executiveSummary: string } {
+  if (lang === 'en') {
+    return { overallVerdict: yr.overallVerdict, executiveSummary: yr.executiveSummary };
+  }
+  const overallVerdict = localizeYearlyVerdict(yr.overallVerdict, lang);
+  const lagna = localizeSignName(chart.ascendant.signIndex, lang);
+  const rashi = localizeSignName(chart.planets.Moon.signIndex, lang);
+  const mdName = yr.activeDashaWindows[0]
+    ? localizePlanetName(chart.vimshottariDashas.find((d) => d.isCurrent)?.planet ?? chart.vimshottariDashas[0].planet, lang)
+    : localizePlanetName(chart.vimshottariDashas[0].planet, lang);
+  const dtTxt = yr.doubleTransitHouses.length > 0 ? `H${yr.doubleTransitHouses.join(', H')}` : '';
+  const peakLocalized = yr.peakMonths
+    .map((mn) => {
+      const idx = MONTH_NAMES_I18N.en.indexOf(mn);
+      return idx >= 0 ? MONTH_NAMES_I18N[lang][idx] : mn;
+    })
+    .join(', ');
+
+  const T: Record<Exclude<LangCode, 'en'>, string> = {
+    hi: `${yr.targetYear} (${lagna} लग्न, ${rashi} चंद्र राशि) का वार्षिक संरेखण स्कोर ${yr.overallScore}/100 (${overallVerdict}) है। इस वर्ष ${mdName} महादशा और गुरु-शनि-राहु गोचर प्रमुख परिणाम देंगे। सर्वश्रेष्ठ माह: ${peakLocalized}।${dtTxt ? ` डबल ट्रांजिट सक्रिय भाव: ${dtTxt}।` : ''}`,
+    ta: `${yr.targetYear} (${lagna} லக்னம், ${rashi} ராசி) ஆண்டு மதிப்பெண் ${yr.overallScore}/100 (${overallVerdict}). ${mdName} தசை மற்றும் குரு-சனி-ராகு பெயர்ச்சிகள் பலன்களை வழிநடத்தும். சிறந்த மாதங்கள்: ${peakLocalized}.${dtTxt ? ` இரட்டைப் பெயர்ச்சி வீடுகள்: ${dtTxt}.` : ''}`,
+    te: `${yr.targetYear} (${lagna} లగ్నం, ${rashi} రాశి) వార్షిక స్కోరు ${yr.overallScore}/100 (${overallVerdict}). ${mdName} మహాదశ మరియు గురు-శని-రాహు గోచారాలు ఫలితాలను ఇస్తాయి. ఉత్తమ నెలలు: ${peakLocalized}.${dtTxt ? ` డబుల్ ట్రాన్సిట్ స్థానాలు: ${dtTxt}.` : ''}`,
+    kn: `${yr.targetYear} (${lagna} ಲಗ್ನ, ${rashi} ರಾಶಿ) ವಾರ್ಷಿಕ ಅಂಕ ${yr.overallScore}/100 (${overallVerdict}). ${mdName} ಮಹಾದಶೆ ಹಾಗೂ ಗುರು-ಶನಿ-ರಾಹು ಗೋಚಾರ ಫಲ ನೀಡುತ್ತವೆ. ಉತ್ತಮ ತಿಂಗಳುಗಳು: ${peakLocalized}.${dtTxt ? ` ಡಬಲ್ ಟ್ರಾನ್ಸಿಟ್ ಭಾವಗಳು: ${dtTxt}.` : ''}`,
+    ml: `${yr.targetYear} (${lagna} ലഗ്നം, ${rashi} രാശി) വാർഷിക സ്കോർ ${yr.overallScore}/100 (${overallVerdict}). ${mdName} മഹാദശയും വ്യാഴ-ശനി-രാഹു ചാരവും ഫലങ്ങൾ നിർണ്ണയിക്കും. മികച്ച മാസങ്ങൾ: ${peakLocalized}.${dtTxt ? ` ഡബിൾ ട്രാൻസിറ്റ് ഭാവങ്ങൾ: ${dtTxt}.` : ''}`,
+    bn: `${yr.targetYear} (${lagna} লগ্ন, ${rashi} রাশি) বার্ষিক স্কোর ${yr.overallScore}/100 (${overallVerdict})। ${mdName} মহাদশা ও বৃহস্পতি-শনি-রাহু গোচর মূল ফল দেবে। সেরা মাস: ${peakLocalized}।${dtTxt ? ` ডাবল ট্রানজিট ভাব: ${dtTxt}।` : ''}`,
+    mr: `${yr.targetYear} (${lagna} लग्न, ${rashi} रास) वार्षिक गुणांकन ${yr.overallScore}/100 (${overallVerdict}). ${mdName} महादशा व गुरू-शनी-राहू गोचर मुख्य फळ देतील. सर्वोत्तम महिने: ${peakLocalized}.${dtTxt ? ` दुहेरी गोचर स्थाने: ${dtTxt}.` : ''}`,
+  };
+  return { overallVerdict, executiveSummary: T[lang] };
+}
+
+export function localizeYearlyCategory(
+  cat: YearlyCategoryScore,
+  lang: LangCode
+): { title: string; headline: string; verdict: string; detailedReading: string } {
+  if (lang === 'en') {
+    return {
+      title: cat.title,
+      headline: cat.headline,
+      verdict: cat.verdict,
+      detailedReading: cat.detailedReading,
+    };
+  }
+  const title = DOMAIN_NAMES_I18N[lang]?.[cat.id] ?? cat.title;
+  const verdict = localizeYearlyVerdict(cat.verdict, lang);
+  const T: Record<Exclude<LangCode, 'en'>, { headline: string; reading: string }> = {
+    hi: {
+      headline: `${title} — ${verdict} (${cat.score}/100)`,
+      reading: `${title} क्षेत्र में इस वर्ष ${verdict} स्तर का प्रभाव है (${cat.score}/100)। मुख्य सुझाव: ${cat.tips[0] ?? ''}`,
+    },
+    ta: {
+      headline: `${title} — ${verdict} (${cat.score}/100)`,
+      reading: `${title} பிரிவில் இந்த ஆண்டு ${verdict} பலன் கிடைக்கும் (${cat.score}/100). முக்கிய ஆலோசனை: ${cat.tips[0] ?? ''}`,
+    },
+    te: {
+      headline: `${title} — ${verdict} (${cat.score}/100)`,
+      reading: `${title} రంగంలో ఈ సంవత్సరం ${verdict} ఫలితం ఉంది (${cat.score}/100). ముఖ్య సూచన: ${cat.tips[0] ?? ''}`,
+    },
+    kn: {
+      headline: `${title} — ${verdict} (${cat.score}/100)`,
+      reading: `${title} ಕ್ಷೇತ್ರದಲ್ಲಿ ಈ ವರ್ಷ ${verdict} ಫಲಿತಾಂಶವಿದೆ (${cat.score}/100). ಮುಖ್ಯ ಸಲಹೆ: ${cat.tips[0] ?? ''}`,
+    },
+    ml: {
+      headline: `${title} — ${verdict} (${cat.score}/100)`,
+      reading: `${title} മേഖലയിൽ ഈ വർഷം ${verdict} ഫലം ലഭിക്കും (${cat.score}/100). പ്രധാന നിർദ്ദേശം: ${cat.tips[0] ?? ''}`,
+    },
+    bn: {
+      headline: `${title} — ${verdict} (${cat.score}/100)`,
+      reading: `${title} ক্ষেত্রে এই বছর ${verdict} ফল দেখা যাচ্ছে (${cat.score}/100)। মূল পরামর্শ: ${cat.tips[0] ?? ''}`,
+    },
+    mr: {
+      headline: `${title} — ${verdict} (${cat.score}/100)`,
+      reading: `${title} क्षेत्रात या वर्षी ${verdict} प्रभाव राहील (${cat.score}/100). मुख्य सल्ला: ${cat.tips[0] ?? ''}`,
+    },
+  };
+  return { title, headline: T[lang].headline, verdict, detailedReading: T[lang].reading };
+}
+
+export function localizeYearlyMonthSummary(
+  m: YearlyMonthForecast,
+  targetYear: number,
+  lang: LangCode
+): { monthTitle: string; rating: string; summary: string } {
+  const monthName = localizeYearlyMonthName(m.month, lang);
+  const monthTitle = `${monthName} ${targetYear}`;
+  if (lang === 'en') {
+    return { monthTitle, rating: m.rating, summary: m.summary };
+  }
+  const rating = localizeYearlyVerdict(m.rating, lang);
+  const md = localizePlanetName(m.activeMD, lang);
+  const ad = localizePlanetName(m.activeAD, lang);
+  const pd = localizePlanetName(m.activePD, lang);
+
+  const T: Record<Exclude<LangCode, 'en'>, string> = {
+    hi: `${monthName} में ${md}/${ad}/${pd} दशा और चंद्र से गुरु (भाव ${m.jupiterHouseMoon}) व शनि (भाव ${m.saturnHouseMoon}) गोचर के प्रभाव से स्कोर ${m.score}/100 (${rating}) है। प्रमुख क्षेत्र: ${m.focusArea}।`,
+    ta: `${monthName} மாதத்தில் ${md}/${ad}/${pd} தசை மற்றும் சந்திரனில் இருந்து குரு (வீடு ${m.jupiterHouseMoon}), சனி (வீடு ${m.saturnHouseMoon}) பெயர்ச்சியால் மதிப்பெண் ${m.score}/100 (${rating}). கவனம்: ${m.focusArea}.`,
+    te: `${monthName}లో ${md}/${ad}/${pd} దశ మరియు చంద్రుని నుండి గురు (స్థానం ${m.jupiterHouseMoon}), శని (స్థానం ${m.saturnHouseMoon}) గోచారంతో స్కోరు ${m.score}/100 (${rating}). ప్రధానాంశం: ${m.focusArea}.`,
+    kn: `${monthName} ತಿಂಗಳಲ್ಲಿ ${md}/${ad}/${pd} ದಶೆ ಮತ್ತು ಚಂದ್ರನಿಂದ ಗುರು (ಭಾವ ${m.jupiterHouseMoon}), ಶನಿ (ಭಾವ ${m.saturnHouseMoon}) ಗೋಚಾರದಿಂದ ಅಂಕ ${m.score}/100 (${rating}). ಗಮನ: ${m.focusArea}.`,
+    ml: `${monthName} മാസത്തിൽ ${md}/${ad}/${pd} ദശയും ചന്ദ്രനിൽ നിന്നുള്ള വ്യാഴ (ഭാവം ${m.jupiterHouseMoon}), ശനി (ഭാവം ${m.saturnHouseMoon}) ചാരവും മൂലം സ്കോർ ${m.score}/100 (${rating}). ശ്രദ്ധ: ${m.focusArea}.`,
+    bn: `${monthName} মাসে ${md}/${ad}/${pd} দশা এবং চন্দ্র থেকে বৃহস্পতি (ভাব ${m.jupiterHouseMoon}) ও শনি (ভাব ${m.saturnHouseMoon}) গোচরের প্রভাবে স্কোর ${m.score}/100 (${rating})। প্রধান ক্ষেত্র: ${m.focusArea}।`,
+    mr: `${monthName} मध्ये ${md}/${ad}/${pd} दशा आणि चंद्रापासून गुरू (स्थान ${m.jupiterHouseMoon}) व शनी (स्थान ${m.saturnHouseMoon}) गोचरामुळे गुण ${m.score}/100 (${rating}). मुख्य भर: ${m.focusArea}.`,
+  };
+  return { monthTitle, rating, summary: T[lang] };
 }

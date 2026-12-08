@@ -399,19 +399,33 @@ export function computeKPAnalysis(
     negatingHouses: number[]
   ): KPEventAssessment => {
     const csl = cusps[primaryCusp - 1].subLord;
+    const cslStar = pSigMap.get(csl)?.starLord;
     const cslSig = pSigMap.get(csl)?.allSignifiedHouses ?? [];
     const hitsFav = favorableHouses.filter((h) => cslSig.includes(h));
     const hitsNeg = negatingHouses.filter((h) => cslSig.includes(h));
+
+    const cslRetro = csl !== 'Rahu' && csl !== 'Ketu' && chart.planets[csl].isRetrograde;
+    const starRetro =
+      cslStar && cslStar !== 'Rahu' && cslStar !== 'Ketu' && chart.planets[cslStar].isRetrograde;
 
     let verdict: KPEventAssessment['verdict'] = 'Moderate / Conditional';
     if (hitsFav.length >= 2 && hitsNeg.length === 0) verdict = 'Strong Promise';
     else if (hitsFav.length === 0 || (hitsNeg.length >= 2 && hitsFav.length <= 1))
       verdict = 'Delayed or Challenging';
 
+    if (verdict === 'Strong Promise' && starRetro) {
+      verdict = 'Moderate / Conditional';
+    }
+
+    const retroNote = cslRetro || starRetro
+      ? ` ${cslRetro ? `CSL (${csl})` : `Star Lord (${cslStar})`} is retrograde (Vakri) — classically indicates success via patience, revisions, or second attempts.`
+      : '';
+
     const explanation =
-      `${primaryCusp}th Cusp Sub-Lord is ${csl}, which signifies houses [${cslSig.join(', ')}] through its star lord (${pSigMap.get(csl)?.starLord}) and placement. ` +
+      `${primaryCusp}th Cusp Sub-Lord is ${csl}, which signifies houses [${cslSig.join(', ')}] through its star lord (${cslStar}) and placement. ` +
       `${hitsFav.length > 0 ? `Supports favorable houses [${hitsFav.join(', ')}]. ` : 'Lacks direct primary favorable hits. '}` +
-      `${hitsNeg.length > 0 ? `Also touches opposing houses [${hitsNeg.join(', ')}], introducing timing conditions.` : ''}`;
+      `${hitsNeg.length > 0 ? `Also touches opposing houses [${hitsNeg.join(', ')}], introducing timing conditions.` : ''}` +
+      retroNote;
 
     return {
       topic,

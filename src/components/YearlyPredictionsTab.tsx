@@ -4,6 +4,11 @@ import type { KundaliChart } from '../engine/types';
 import { PLANET_META } from '../engine/constants';
 import { computeFullYearPredictions } from '../engine/yearlyPredictions';
 import { useLang } from '../i18n/LanguageContext';
+import {
+  localizeYearlyCategory,
+  localizeYearlyExecutive,
+  localizeYearlyMonthSummary,
+} from '../i18n/localizedNarrative';
 import { exportPrintableKundaliReport } from '../utils/pdfReport';
 
 interface YearlyPredictionsTabProps {
@@ -11,7 +16,7 @@ interface YearlyPredictionsTabProps {
 }
 
 export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ chart }) => {
-  const { lang, tTerm, tSign, tPlanet, tVerdict } = useLang();
+  const { lang, tTerm, tSign, tPlanet } = useLang();
   const birthYear = Number(chart.input.date.split('-')[0]) || 2000;
   const currentYear = new Date().getFullYear();
   const [targetYear, setTargetYear] = useState<number>(Math.max(birthYear, currentYear));
@@ -21,6 +26,7 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
     () => computeFullYearPredictions(chart, targetYear),
     [chart, targetYear]
   );
+  const execI18n = useMemo(() => localizeYearlyExecutive(yr, chart, lang), [yr, chart, lang]);
 
   const ratingBadge = (rating: string) => {
     if (rating === 'Excellent' || rating === 'Peak Month' || rating === 'Golden Growth Year') {
@@ -102,13 +108,13 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
               <span className="text-base font-normal text-[var(--ink-muted)]"> / 100</span>
             </div>
             <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold ${ratingBadge(yr.overallVerdict)}`}>
-              {yr.overallVerdict}
+              {execI18n.overallVerdict}
             </span>
           </div>
 
           <div className="lg:col-span-9 space-y-3">
             <p className="text-sm text-[var(--ink-primary)] leading-relaxed">
-              {yr.executiveSummary}
+              {execI18n.executiveSummary}
             </p>
             <div className="flex flex-wrap gap-3 text-xs">
               <div className="rounded-lg bg-[var(--badge-benefic-bg)]/50 px-3 py-1.5 text-[var(--badge-benefic-ink)]">
@@ -148,15 +154,17 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
           {targetYear} Life Predictions by Category (Career, Finance, Love, Health &amp; Learning)
         </h3>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {yr.categories.map((cat) => (
+          {yr.categories.map((cat) => {
+            const catI18n = localizeYearlyCategory(cat, lang);
+            return (
             <div key={cat.id} className="jyotish-card p-5 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--border-hairline)] pb-2.5">
                 <div>
                   <h4 className="font-serif-display text-xl font-bold text-[var(--ink-primary)]">
-                    {cat.title}
+                    {catI18n.title}
                   </h4>
                   <div className="text-xs font-medium text-[var(--accent-brass)] mt-0.5">
-                    {cat.headline}
+                    {catI18n.headline}
                   </div>
                 </div>
                 <div className="text-right shrink-0 space-y-1">
@@ -169,13 +177,13 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
                     ))}
                   </div>
                   <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold ${ratingBadge(cat.verdict)}`}>
-                    {cat.score}/100 · {tVerdict(cat.verdict)}
+                    {cat.score}/100 · {catI18n.verdict}
                   </span>
                 </div>
               </div>
 
               <p className="text-xs sm:text-[13px] text-[var(--ink-secondary)] leading-relaxed">
-                {cat.detailedReading}
+                {catI18n.detailedReading}
               </p>
 
               <ul className="space-y-1 text-xs text-[var(--ink-muted)] list-disc pl-4">
@@ -184,7 +192,8 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
                 ))}
               </ul>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -249,7 +258,42 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
             </div>
           </div>
         ))}
+        {yr.doubleTransitHouses.length > 0 && (
+          <div className="sm:col-span-2 lg:col-span-4 rounded-lg border border-[var(--accent-peacock)]/40 bg-[var(--badge-benefic-bg)]/35 px-3.5 py-2.5 text-xs text-[var(--ink-primary)]">
+            <strong className="text-[var(--accent-peacock)]">Classical Double Transit Activation (Jupiter + Saturn):</strong>{' '}
+            House{yr.doubleTransitHouses.length > 1 ? 's' : ''} {yr.doubleTransitHouses.join(', ')} receive joint outer-planet delivery this year.
+          </div>
+        )}
       </div>
+
+      {/* Retrograde (Vakri) & Tara Asta (Combustion) Alert Calendar */}
+      {yr.astronomicalAlerts.length > 0 && (
+        <div className="jyotish-card p-4 space-y-2.5">
+          <div>
+            <h3 className="font-serif-display text-lg font-bold text-[var(--ink-primary)]">
+              Retrograde (Vakri) &amp; Tara Asta (Combustion) Windows in {targetYear}
+            </h3>
+            <p className="text-xs text-[var(--ink-muted)]">
+              Astronomical caution/review periods useful when scheduling major contracts, launches, or ceremonies.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+            {yr.astronomicalAlerts.map((al, idx) => (
+              <div key={idx} className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-2.5 space-y-1">
+                <div className="flex items-center justify-between font-semibold">
+                  <span style={{ color: PLANET_META[al.planet].color }}>
+                    {tPlanet(al.planet)} · {al.kind}
+                  </span>
+                </div>
+                <div className="font-mono-tech text-[11px] text-[var(--accent-sindoor)]">
+                  {al.startDate} → {al.endDate}
+                </div>
+                <div className="text-[11px] text-[var(--ink-secondary)]">{al.advice}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* 12-Month Transit & Dasha Month-by-Month Forecasts */}
       <div className="jyotish-card p-5 space-y-4">
@@ -329,7 +373,9 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {yr.months
             .filter((m) => focusedMonth === null || m.month === focusedMonth)
-            .map((m) => (
+            .map((m) => {
+              const mI18n = localizeYearlyMonthSummary(m, targetYear, lang);
+              return (
               <div
                 key={m.month}
                 className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-3.5 space-y-2 text-xs"
@@ -337,14 +383,14 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <div className="font-serif-display text-lg font-bold text-[var(--ink-primary)]">
-                      {m.monthName} {targetYear}
+                      {mI18n.monthTitle}
                     </div>
                     <div className="font-mono-tech text-[10px] text-[var(--ink-muted)]">
                       {tPlanet(m.activeMD)} / {tPlanet(m.activeAD)} / {tPlanet(m.activePD)}
                     </div>
                   </div>
                   <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${ratingBadge(m.rating)}`}>
-                    {m.score}/100 · {m.rating}
+                    {m.score}/100 · {mI18n.rating}
                   </span>
                 </div>
 
@@ -353,16 +399,17 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 font-mono-tech text-[10px] text-[var(--ink-muted)]">
-                  <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">Sun H{m.sunHouseLagna}</span>
-                  <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">Mars H{m.marsHouseLagna}</span>
-                  <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">Ven H{m.venusHouseLagna}</span>
-                  <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">Jup M{m.jupiterHouseMoon}</span>
-                  <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">Sat M{m.saturnHouseMoon}</span>
+                  <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">{tPlanet('Sun')} H{m.sunHouseLagna}</span>
+                  <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">{tPlanet('Mars')} H{m.marsHouseLagna}</span>
+                  <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">{tPlanet('Venus')} H{m.venusHouseLagna}</span>
+                  <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">{tPlanet('Jupiter')} M{m.jupiterHouseMoon}</span>
+                  <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">{tPlanet('Saturn')} M{m.saturnHouseMoon}</span>
                 </div>
 
-                <p className="text-[var(--ink-secondary)] leading-relaxed">{m.summary}</p>
+                <p className="text-[var(--ink-secondary)] leading-relaxed">{mI18n.summary}</p>
               </div>
-            ))}
+              );
+            })}
         </div>
       </div>
 

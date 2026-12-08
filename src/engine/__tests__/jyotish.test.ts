@@ -19,11 +19,18 @@ import { computeSynastryTimeline } from '../synastryTimeline';
 import { computeAstroCartography, computeVastuReport } from '../vastuAndGeo';
 import { computeHinduCalendar, computeUpcomingEclipses } from '../calendar';
 import { computeFullYearPredictions } from '../yearlyPredictions';
+import { computeDoubleTransitHouses, computeEffectivePlanetProfile, synthesizeHouseAspectAndYuti } from '../accuracyModifiers';
 import { parseFamilyVaultJSON } from '../../utils/familyVault';
 import { generateKundaliPDFBytes, generatePrintableKundaliHTML, PDF_SECTIONS } from '../../utils/pdfReport';
 import { LANGUAGES, TAB_TRANSLATIONS } from '../../i18n/translations';
 import { NAKSHATRA_NAMES_I18N, localizePlanetName, localizeSignName } from '../../i18n/astroDictionaries';
-import { localizeAscendantParagraphs, localizeHouseReadingText } from '../../i18n/localizedNarrative';
+import {
+  localizeAscendantParagraphs,
+  localizeHouseReadingText,
+  localizeYearlyCategory,
+  localizeYearlyExecutive,
+  localizeYearlyMonthSummary,
+} from '../../i18n/localizedNarrative';
 import { getHouseLordPlacementReading, getMDADPairReading } from '../../knowledge/rulebooks';
 import { SAMPLE_PROFILES } from '../../data/sampleCharts';
 import { getVargaSign } from '../vargas';
@@ -419,5 +426,55 @@ describe('Jyotish Astronomical & Vedic Engine', () => {
     expect(yr.months[11].monthName).toBe('December');
     expect(yr.peakMonths).toHaveLength(3);
     expect(yr.annualRemedies.length).toBeGreaterThan(0);
+    expect(Array.isArray(yr.doubleTransitHouses)).toBe(true);
+    expect(yr.astronomicalAlerts.length).toBeGreaterThan(0);
+    expect(yr.astronomicalAlerts.some((a) => a.kind === 'Retrograde (Vakri)' || a.kind === 'Combustion (Tara Asta)')).toBe(true);
+  });
+
+  it('computes Phase A accuracy modifiers (D-9 dignity, Baladi Avastha, Parashari drishti/yuti, Double Transit)', () => {
+    const c1 = buildKundaliChart(SAMPLE_PROFILES[0]);
+    const sunProfile = computeEffectivePlanetProfile(c1, 'Sun');
+    expect(sunProfile.effectiveScore).toBeGreaterThanOrEqual(1);
+    expect(sunProfile.effectiveScore).toBeLessThanOrEqual(10);
+    expect(typeof sunProfile.modifierNote).toBe('string');
+    expect(sunProfile.d9Dignity.length).toBeGreaterThan(0);
+
+    const h1Syn = synthesizeHouseAspectAndYuti(c1, 1);
+    expect(typeof h1Syn.modifierSummary).toBe('string');
+    expect(typeof h1Syn.netDelta).toBe('number');
+
+    // Jupiter in Aries (sign 0) aspects 1, 5, 7, 9 -> signs 0, 4, 6, 8
+    // Saturn in Leo (sign 4) aspects 1, 3, 7, 10 -> signs 4, 6, 10, 1; overlap = signs 4 (H5) & 6 (H7)
+    const dtHouses = computeDoubleTransitHouses(0, 0, 4);
+    expect(dtHouses).toContain(5);
+    expect(dtHouses).toContain(7);
+  });
+
+  it('detects expanded Yogas (Parivartana, Chandra-Mangala, Subha Kartari) & KP Vakri checks cleanly', () => {
+    for (const p of SAMPLE_PROFILES) {
+      const c = buildKundaliChart(p);
+      expect(c.yogas.length).toBeGreaterThan(0);
+      const kp = computeKPAnalysis(c);
+      expect(kp.eventAssessments.length).toBeGreaterThan(0);
+      expect(kp.eventAssessments[0].explanation.length).toBeGreaterThan(10);
+    }
+  });
+
+  it('localizes Yearly Predictions cleanly across all 8 supported Indian languages', () => {
+    const c1 = buildKundaliChart(SAMPLE_PROFILES[0]);
+    const yr = computeFullYearPredictions(c1, 2027);
+    for (const lang of LANGUAGES) {
+      const exec = localizeYearlyExecutive(yr, c1, lang.code);
+      expect(exec.overallVerdict.length).toBeGreaterThan(0);
+      expect(exec.executiveSummary.length).toBeGreaterThan(10);
+
+      const cat0 = localizeYearlyCategory(yr.categories[0], lang.code);
+      expect(cat0.title.length).toBeGreaterThan(0);
+      expect(cat0.detailedReading.length).toBeGreaterThan(10);
+
+      const m0 = localizeYearlyMonthSummary(yr.months[0], 2027, lang.code);
+      expect(m0.monthTitle.length).toBeGreaterThan(0);
+      expect(m0.summary.length).toBeGreaterThan(10);
+    }
   });
 });

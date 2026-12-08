@@ -2109,6 +2109,20 @@ export function generateKundaliPDFBytes(
     doc.addChapterHeading(`14. Full Year Predictions (${yr.targetYear} Horoscope & Transit Report)`);
     doc.addCallout(`${yr.targetYear} Annual Alignment: ${yr.overallScore}/100 (${yr.overallVerdict})`, yr.executiveSummary);
     doc.addParagraph(`Peak Months: ${yr.peakMonths.join(', ')} | Careful Months: ${yr.cautionMonths.join(', ')}`);
+    if (yr.doubleTransitHouses.length > 0) {
+      doc.addParagraph(
+        `House(s) ${yr.doubleTransitHouses.join(', ')} receive joint Jupiter + Saturn double-transit activation in ${yr.targetYear}.`,
+        { boldPrefix: 'Classical Double Transit' }
+      );
+    }
+    if (yr.astronomicalAlerts.length > 0) {
+      doc.addSubheading(`Retrograde (Vakri) & Tara Asta Windows (${yr.targetYear})`);
+      doc.addTable(
+        ['Planet', 'Phenomenon', 'Date Span', 'Guidance'],
+        yr.astronomicalAlerts.map((al) => [al.planet, al.kind, `${al.startDate} to ${al.endDate}`, al.advice]),
+        [14, 24, 24, 38]
+      );
+    }
 
     doc.addSubheading(`Active Vimshottari Dashas in ${yr.targetYear}`);
     doc.addTable(
