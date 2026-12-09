@@ -1,11 +1,15 @@
-import React, { useRef, useState } from 'react';
-import { Download } from 'lucide-react';
-import type { KundaliChart, VargaId } from '../engine/types';
-import { NAKSHATRAS, PLANET_META, VARGA_META } from '../engine/constants';
+import React, { useMemo, useRef, useState } from 'react';
+import { AlertCircle, Download, Orbit, Sparkles } from 'lucide-react';
+import type { KundaliChart, PlanetId, VargaId } from '../engine/types';
+import { ALL_PLANETS, NAKSHATRAS, PLANET_META, VARGA_META } from '../engine/constants';
 import { formatDMS } from '../engine/ephemeris';
+import { buildKundaliChart } from '../engine/chartBuilder';
+import { computeEffectivePlanetProfile } from '../engine/accuracyModifiers';
+import { createRightNowPrashna } from '../data/sampleCharts';
 import { LAGNA_PROFILES, getPlanetInHouseReading } from '../knowledge/interpretations';
 import { getHouseLordPlacementReading } from '../knowledge/rulebooks';
 import { useLang } from '../i18n/LanguageContext';
+import { useReaderMode } from '../context/ReaderModeContext';
 import { localizeHouseReadingText, localizePlanetConsiderationNarrative } from '../i18n/localizedNarrative';
 import { KundaliChartSVG, type ChartStyle } from './KundaliChartSVG';
 
@@ -16,11 +20,34 @@ interface OverviewTabProps {
 
 export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) => {
   const { lang, tTerm, tSign, tPlanet, tNakshatra, tDignity, tHouse, tVerdict, tVara, tVarga } = useLang();
+  const { readerMode } = useReaderMode();
   const [secondaryVarga, setSecondaryVarga] = useState<VargaId>('D9');
   const [selectedHouse, setSelectedHouse] = useState<number>(1);
   const [showBhavaChalit, setShowBhavaChalit] = useState<boolean>(false);
+  const [highlightedPlanet, setHighlightedPlanet] = useState<PlanetId | null>(null);
+  const [showLiveTransits, setShowLiveTransits] = useState<boolean>(false);
   const d1ContainerRef = useRef<HTMLDivElement | null>(null);
   const vargaContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const liveTransitChart = useMemo(() => {
+    if (!showLiveTransits) return null;
+    const nowIn = createRightNowPrashna(
+      chart.input.latitude,
+      chart.input.longitude,
+      chart.input.timezoneOffsetMinutes,
+      chart.input.placeName
+    );
+    return buildKundaliChart({
+      ...nowIn,
+      ayanamsha: chart.input.ayanamsha,
+      useTrueNode: chart.input.useTrueNode,
+    });
+  }, [showLiveTransits, chart.input]);
+
+  const highlightedProfile = useMemo(
+    () => (highlightedPlanet ? computeEffectivePlanetProfile(chart, highlightedPlanet) : null),
+    [chart, highlightedPlanet]
+  );
 
   const exportChartFile = (container: HTMLDivElement | null, label: string, format: 'svg' | 'png') => {
     const svgEl = container?.querySelector('svg');
@@ -86,6 +113,15 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) =
 
   return (
     <div className="space-y-6">
+      {chart.input.birthTimeUncertain && (
+        <div className="rounded-xl border border-[var(--border-strong)] bg-[var(--badge-mixed-bg)] px-4 py-3 text-xs text-[var(--badge-mixed-ink)] flex items-start gap-2.5">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div>
+            <strong>Approximate Birth Time Mode:</strong> Your Moon sign, Nakshatra, Sun, Panchang, and Vimshottari Mahadasha remain highly reliable, while rising Lagna houses and fine D-9 divisions can shift if birth time varies by more than a few minutes. Use the <strong>BTR Assistant</strong> in Tools &amp; Vault to narrow down exact minutes.
+          </div>
+        </div>
+      )}
+
       {/* Top Hero Strip: Lagna, Moon, Sun, Panchang Snapshot */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="jyotish-card p-3.5">
@@ -153,7 +189,20 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) =
                 {tTerm('clickHouseHint')}
               </p>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setShowLiveTransits((v) => !v)}
+                className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer ${
+                  showLiveTransits
+                    ? 'border-[var(--accent-peacock)] bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
+                    : 'border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
+                }`}
+                title="Overlay current sky transits (T·) onto your natal D-1 chart"
+              >
+                <Orbit className="w-3 h-3" />
+                {showLiveTransits ? 'Transits On' : 'Live Transits'}
+              </button>
               <span className="font-mono-tech text-[11px] px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--ink-secondary)]">
                 {chart.ayanamshaName.split(' ')[0]} {chart.ayanamshaValue.toFixed(2)}°
               </span>
@@ -182,8 +231,60 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) =
               style={chartStyle}
               selectedHouse={selectedHouse}
               onSelectHouse={setSelectedHouse}
+              highlightedPlanet={highlightedPlanet}
+              transitChart={liveTransitChart}
               title="Janma D-1"
             />
+          </div>
+
+          {/* Interactive Aspect Rays & Modifier Breakdown Bar */}
+          <div className="pt-2 border-t border-[var(--border-hairline)] space-y-2">
+            <div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
+              <span className="inline-flex items-center gap-1 font-medium">
+                <Sparkles className="w-3 h-3 text-[var(--accent-brass)]" />
+                Inspect Planet Aspects &amp; Modifiers:
+              </span>
+              {highlightedPlanet && (
+                <button
+                  type="button"
+                  onClick={() => setHighlightedPlanet(null)}
+                  className="text-[10px] text-[var(--accent-sindoor)] hover:underline cursor-pointer"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {ALL_PLANETS.map((pid) => (
+                <button
+                  key={pid}
+                  type="button"
+                  onClick={() => setHighlightedPlanet((cur) => (cur === pid ? null : pid))}
+                  className={`px-2 py-0.5 rounded text-[11px] font-mono-tech font-semibold cursor-pointer border transition-colors ${
+                    highlightedPlanet === pid
+                      ? 'border-[var(--accent-sindoor)] bg-[var(--accent-sindoor)] text-white'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
+                  }`}
+                >
+                  {PLANET_META[pid].symbol} {tPlanet(pid).slice(0, 3)}
+                </button>
+              ))}
+            </div>
+            {highlightedProfile && (
+              <div className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-chart)] p-2.5 text-[11px] space-y-1">
+                <div className="flex items-center justify-between font-semibold text-[var(--ink-primary)]">
+                  <span>
+                    {tPlanet(highlightedProfile.planet)} · Effective {highlightedProfile.effectiveScore}/10 ({highlightedProfile.label})
+                  </span>
+                  <span className="font-mono-tech text-[10px] text-[var(--accent-peacock)]">
+                    D-9: {highlightedProfile.d9Dignity} · D-10: {highlightedProfile.d10Dignity}
+                  </span>
+                </div>
+                <p className="text-[var(--ink-secondary)] leading-relaxed">
+                  Aspects Houses [{chart.planets[highlightedProfile.planet].aspectsHouses.join(', ')}]. {highlightedProfile.modifierNote}
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
@@ -338,7 +439,9 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) =
               <th className="py-2 pr-3 font-semibold">{tTerm('planet')}</th>
               <th className="py-2 pr-3 font-semibold">{tTerm('sign')} &amp; {tTerm('degree')}</th>
               <th className="py-2 pr-3 font-semibold">{tTerm('house')}</th>
-              <th className="py-2 pr-3 font-semibold">{tTerm('nakshatra')} / {tTerm('subLord')}</th>
+              {readerMode === 'scholar' && (
+                <th className="py-2 pr-3 font-semibold">{tTerm('nakshatra')} / {tTerm('subLord')}</th>
+              )}
               <th className="py-2 pr-3 font-semibold">{tTerm('dignity')}</th>
               <th className="py-2 font-semibold">{tTerm('summary')}</th>
             </tr>
@@ -379,14 +482,16 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ chart, chartStyle }) =
                       </span>
                     )}
                   </td>
-                  <td className="py-2.5 pr-3 whitespace-nowrap">
-                    <div>
-                      {tNakshatra(p.nakshatraIndex)} P{p.nakshatraPada}
-                    </div>
-                    <div className="font-mono-tech text-[10px] text-[var(--ink-muted)]">
-                      {tPlanet(p.nakshatraLord)} · {tPlanet(p.subLord)}
-                    </div>
-                  </td>
+                  {readerMode === 'scholar' && (
+                    <td className="py-2.5 pr-3 whitespace-nowrap">
+                      <div>
+                        {tNakshatra(p.nakshatraIndex)} P{p.nakshatraPada}
+                      </div>
+                      <div className="font-mono-tech text-[10px] text-[var(--ink-muted)]">
+                        {tPlanet(p.nakshatraLord)} · {tPlanet(p.subLord)}
+                      </div>
+                    </td>
+                  )}
                   <td className="py-2.5 pr-3 whitespace-nowrap">
                     <span
                       className={`px-1.5 py-0.5 rounded text-[11px] font-medium ${

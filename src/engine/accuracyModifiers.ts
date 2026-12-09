@@ -99,6 +99,37 @@ export function computeEffectivePlanetProfile(
     score += 0.35;
   }
 
+  // Planetary War (Graha Yuddha): winner gains radiance, loser loses directional delivery
+  if (pos.planetWarWinner === pid) score += 0.65;
+  if (pos.planetWarLoser) score -= 0.85;
+
+  // Gandanta & Sandhi (cusp sensitivity) vs Pushkara Navamsha/Bhaga nourishment
+  if (pos.isGandanta) score -= 0.65;
+  if (pos.isPushkaraNavamsha) score += 0.55;
+  if (pos.isPushkaraBhaga) score += 0.45;
+  const isRashiSandhi = pos.degreeInSign < 1.0 || pos.degreeInSign > 29.0;
+  if (isRashiSandhi) score -= 0.45;
+
+  // Natal Bhinna Ashtakavarga (BAV) support in sign
+  let natalBavBindus: number | null = null;
+  if (pid !== 'Rahu' && pid !== 'Ketu') {
+    natalBavBindus = chart.ashtakavarga.bhinna[pid as SevenPlanetId]?.[pos.signIndex] ?? null;
+    if (natalBavBindus !== null) {
+      if (natalBavBindus >= 5) score += 0.35;
+      else if (natalBavBindus <= 2) score -= 0.35;
+    }
+  }
+
+  const MEAN_DAILY_SPEED: Partial<Record<PlanetId, number>> = {
+    Mars: 0.524,
+    Mercury: 1.0,
+    Jupiter: 0.083,
+    Venus: 1.0,
+    Saturn: 0.033,
+  };
+  const meanSpd = MEAN_DAILY_SPEED[pid];
+  const isAtichari = meanSpd !== undefined && pos.speed > meanSpd * 1.35;
+
   // Conjunctions (same sign) & close-orb Yuti + incoming Parashari aspects
   const sameSignPartners = chart.planetList.filter(
     (other) => other.id !== pid && other.signIndex === pos.signIndex
@@ -177,6 +208,25 @@ export function computeEffectivePlanetProfile(
   }
   if (pos.houseBhavaChalit !== pos.houseWholeSign) {
     notes.push(`shifts into House ${pos.houseBhavaChalit} in Bhava Chalit (cusp-borderline placement, blending House ${pos.houseWholeSign} and House ${pos.houseBhavaChalit} affairs)`);
+  }
+  if (pos.planetWarWinner === pid) {
+    notes.push(`wins Graha Yuddha (Planetary War), amplifying bright initiative`);
+  } else if (pos.planetWarLoser) {
+    notes.push(`yields in Graha Yuddha to ${pos.planetWarLoser}, requiring patient diplomacy`);
+  }
+  if (pos.isGandanta) {
+    notes.push(`placed in Gandanta water-fire junction — calls for calm transitions and emotional steadiness`);
+  } else if (isRashiSandhi) {
+    notes.push(`near sign boundary (${pos.degreeInSign.toFixed(1)}°), giving transitional results`);
+  }
+  if (pos.isPushkaraNavamsha || pos.isPushkaraBhaga) {
+    notes.push(`blessed in Pushkara zone, bringing quiet protection and restorative luck`);
+  }
+  if (isAtichari) {
+    notes.push(`Atichari (fast-moving) — accelerates decisions and early-stage outcomes`);
+  }
+  if (natalBavBindus !== null && natalBavBindus >= 5) {
+    notes.push(`strong Bhinna Ashtakavarga (${natalBavBindus}/8 bindus in sign)`);
   }
 
   return {

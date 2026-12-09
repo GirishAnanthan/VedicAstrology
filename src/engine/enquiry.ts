@@ -11,7 +11,8 @@ import { buildKundaliChart } from './chartBuilder';
 import { computeKPAnalysis } from './kp';
 import { computeJaiminiAnalysis } from './jaimini';
 import { computeNadiAnalysis } from './nadi';
-import { computeAshtamangalaPrashna, drawAshtamangalaKavadi } from './prashna';
+import { computeAshtamangalaPrashna } from './prashna';
+import { computeEffectivePlanetProfile, getActiveYogasForPlanets } from './accuracyModifiers';
 import { analyzeTransits } from './predictions';
 import { computeDailyCosmicAlignment } from './dailyCosmic';
 import { createRightNowPrashna } from '../data/sampleCharts';
@@ -322,8 +323,14 @@ export function answerLiveEnquiry(
   const kp = computeKPAnalysis(natalChart, options?.horaryNumber);
   const jaimini = computeJaiminiAnalysis(natalChart);
 
-  const birthYear = Number(natalChart.input.date.split('-')[0]) || 2000;
-  const age = Math.max(1, now.getUTCFullYear() - birthYear + 1);
+  const [by, bm, bd] = natalChart.input.date.split('-').map(Number);
+  let age = Math.max(1, now.getUTCFullYear() - (by || 2000));
+  if (
+    now.getUTCMonth() + 1 > (bm || 1) ||
+    (now.getUTCMonth() + 1 === (bm || 1) && now.getUTCDate() >= (bd || 1))
+  ) {
+    age += 1;
+  }
   const nadi = computeNadiAnalysis(natalChart, age);
 
   const prashnaInput = createRightNowPrashna(
@@ -334,32 +341,45 @@ export function answerLiveEnquiry(
   );
   const prashnaChart = buildKundaliChart(prashnaInput, now);
   const liveKP = computeKPAnalysis(prashnaChart, options?.horaryNumber);
-  const kavadi = options?.kavadiOverride ?? drawAshtamangalaKavadi();
+  // Deterministic Kavadi draw per question + date-hour unless user explicitly draws cowries
+  const seedKey = `${question.trim().toLowerCase()}|${now.toISOString().slice(0, 13)}`;
+  let hash = 2166136261;
+  for (let i = 0; i < seedKey.length; i++) {
+    hash ^= seedKey.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const deterministicKavadi: [number, number, number] = [
+    ((Math.abs(hash) % 8) + 1),
+    (((Math.abs(hash) >> 3) % 8) + 1),
+    (((Math.abs(hash) >> 6) % 8) + 1),
+  ];
+  const kavadi = options?.kavadiOverride ?? deterministicKavadi;
   const prashna = computeAshtamangalaPrashna(prashnaChart, { kavadiStacks: kavadi });
   const transits = analyzeTransits(natalChart, prashnaChart);
   const dailyAlignment = computeDailyCosmicAlignment(natalChart, now);
 
-  // 1. Birth Chart (Parashari)
+  // 1. Birth Chart (Parashari with Holistic Effective Strength + Yogas)
   const primBhava = natalChart.bhavas[topic.primaryHouse - 1];
   const primLord = natalChart.planets[primBhava.lord];
+  const primLordEff = computeEffectivePlanetProfile(natalChart, primLord.id);
   const karakaPos = natalChart.planets[topic.karaka];
+  const karakaEff = computeEffectivePlanetProfile(natalChart, topic.karaka);
+  const activeTopicYogas = getActiveYogasForPlanets(natalChart, [primLord.id, topic.karaka]);
   const vargaChart = natalChart.vargas[topic.varga];
 
-  let parashariScore = 50;
-  if ([1, 4, 5, 7, 9, 10, 11].includes(primBhava.lordHouse)) parashariScore += 14;
-  else if ([6, 8, 12].includes(primBhava.lordHouse)) parashariScore -= 10;
-  if (['Exalted', 'Moolatrikona', 'Own Sign', 'Great Friend'].includes(primLord.dignity)) {
-    parashariScore += 14;
-  } else if (primLord.dignity === 'Debilitated') {
-    parashariScore -= 10;
-  }
-  if (primBhava.savBindus >= 29) parashariScore += 10;
+  let parashariScore = 44;
+  if ([1, 4, 5, 7, 9, 10, 11].includes(primBhava.lordHouse)) parashariScore += 12;
+  else if ([6, 8, 12].includes(primBhava.lordHouse)) parashariScore -= 8;
+  parashariScore += Math.round((primLordEff.effectiveScore - 5) * 3.5);
+  parashariScore += Math.round((karakaEff.effectiveScore - 5) * 1.5);
+  if (primBhava.savBindus >= 29) parashariScore += 8;
+  if (activeTopicYogas.length > 0) parashariScore += Math.min(8, activeTopicYogas.length * 3);
   if (
     topic.karaka !== 'Rahu' &&
     topic.karaka !== 'Ketu' &&
     natalChart.shadbala[topic.karaka as SevenPlanetId]?.isStrong
   ) {
-    parashariScore += 8;
+    parashariScore += 6;
   }
 
   const supportLevelText =

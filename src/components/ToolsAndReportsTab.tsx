@@ -14,6 +14,7 @@ import {
   triggerBrowserDailyAlert,
 } from '../utils/familyVault';
 import { useLang } from '../i18n/LanguageContext';
+import { useReaderMode } from '../context/ReaderModeContext';
 
 interface ToolsAndReportsTabProps {
   chart: KundaliChart;
@@ -45,6 +46,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
   onApplyRectifiedTime,
 }) => {
   const { lang, tTerm, tPlanet } = useLang();
+  const { calibrations, clearCalibration } = useReaderMode();
   const [section, setSection] = useState<'vault' | 'numerology' | 'lalkitab' | 'btr'>('vault');
   const [alertStatus, setAlertStatus] = useState<string | null>(null);
   const [vaultStatus, setVaultStatus] = useState<string | null>(null);
@@ -52,6 +54,8 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
   const [ev1Cat, setEv1Cat] = useState<'career' | 'marriage' | 'relocation' | 'education'>('career');
   const [ev2Date, setEv2Date] = useState('');
   const [ev2Cat, setEv2Cat] = useState<'career' | 'marriage' | 'relocation' | 'education'>('marriage');
+  const [ev3Date, setEv3Date] = useState('');
+  const [ev3Cat, setEv3Cat] = useState<'career' | 'marriage' | 'relocation' | 'education'>('relocation');
   const [btrResults, setBtrResults] = useState<BTRCandidate[] | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -65,6 +69,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
     const events: Array<{ date: string; category: 'career' | 'marriage' | 'relocation' | 'education' }> = [];
     if (ev1Date) events.push({ date: ev1Date, category: ev1Cat });
     if (ev2Date) events.push({ date: ev2Date, category: ev2Cat });
+    if (ev3Date) events.push({ date: ev3Date, category: ev3Cat });
     if (events.length === 0) return;
     setBtrResults(rectifyBirthTime(chart.input, events));
   };
@@ -452,14 +457,14 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
               Birth Time Rectification (BTR Assistant)
             </h3>
             <p className="text-xs text-[var(--ink-muted)]">
-              Not sure whether your birth time was off by 5–20 minutes? Enter 1 or 2 real dates when major events happened (such as a job change, marriage, degree, or move). The tool tests every 4-minute step around {chart.input.time} and ranks the times whose Dasha & KP Sub-Lords best match your real life events.
+              Not sure whether your birth time was off by 5–30 minutes? Enter up to 3 real dates when major events happened (job change, marriage, degree, or move). The engine scans every 2-minute step across ±30 minutes around {chart.input.time} using Vimshottari AD/PD, KP Sub-Lords &amp; Ruling Planets.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             <div className="rounded-lg bg-[var(--bg-subtle)]/50 p-3 space-y-2">
               <div className="font-semibold">Life Event 1</div>
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2">
                 <input
                   type="date"
                   value={ev1Date}
@@ -469,7 +474,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
                 <select
                   value={ev1Cat}
                   onChange={(e) => setEv1Cat(e.target.value as typeof ev1Cat)}
-                  className="flex-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1"
+                  className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1"
                 >
                   <option value="career">Career Breakthrough / Job Change</option>
                   <option value="marriage">Marriage / Engagement</option>
@@ -481,7 +486,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
 
             <div className="rounded-lg bg-[var(--bg-subtle)]/50 p-3 space-y-2">
               <div className="font-semibold">Life Event 2 (Optional)</div>
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2">
                 <input
                   type="date"
                   value={ev2Date}
@@ -491,11 +496,33 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
                 <select
                   value={ev2Cat}
                   onChange={(e) => setEv2Cat(e.target.value as typeof ev2Cat)}
-                  className="flex-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1"
+                  className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1"
                 >
                   <option value="marriage">Marriage / Engagement</option>
                   <option value="career">Career Breakthrough / Job Change</option>
                   <option value="relocation">Foreign Travel / Relocation</option>
+                  <option value="education">Major Exam / Degree</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="rounded-lg bg-[var(--bg-subtle)]/50 p-3 space-y-2">
+              <div className="font-semibold">Life Event 3 (Optional)</div>
+              <div className="flex flex-col gap-2">
+                <input
+                  type="date"
+                  value={ev3Date}
+                  onChange={(e) => setEv3Date(e.target.value)}
+                  className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1 font-mono-tech"
+                />
+                <select
+                  value={ev3Cat}
+                  onChange={(e) => setEv3Cat(e.target.value as typeof ev3Cat)}
+                  className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1"
+                >
+                  <option value="relocation">Foreign Travel / Relocation</option>
+                  <option value="career">Career Breakthrough / Job Change</option>
+                  <option value="marriage">Marriage / Engagement</option>
                   <option value="education">Major Exam / Degree</option>
                 </select>
               </div>
@@ -507,8 +534,43 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
             onClick={runBTR}
             className="px-4 py-2 rounded-lg bg-[var(--accent-sindoor)] text-white text-xs font-semibold hover:opacity-90 cursor-pointer"
           >
-            Scan ±24 Minutes for Best Birth Time
+            Scan ±30 Minutes (2m Resolution) for Best Birth Time
           </button>
+
+          {/* Calibration Journal Summary */}
+          {(() => {
+            const pKey = chart.input.id || chart.input.name;
+            const entries = Object.entries(calibrations).filter(([k]) => k.startsWith(`${pKey}::`));
+            if (entries.length === 0) return null;
+            return (
+              <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2">
+                <div className="text-xs font-semibold text-[var(--ink-primary)]">
+                  Logged Prediction Calibration Journal ({entries.length})
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {entries.map(([fullKey, item]) => (
+                    <span
+                      key={fullKey}
+                      className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-chart)] text-[11px]"
+                    >
+                      <span className="font-medium">{item.label}:</span>
+                      <span className="font-mono-tech font-semibold text-[var(--accent-peacock)]">
+                        {item.status.replace('_', ' ')}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => clearCalibration(pKey, item.key)}
+                        className="text-[var(--ink-muted)] hover:text-[var(--accent-sindoor)] cursor-pointer"
+                        title="Remove entry"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
           {btrResults && (
             <div className="space-y-2 pt-2">

@@ -224,7 +224,7 @@ export function rectifyBirthTime(
 
   const candidates: BTRCandidate[] = [];
 
-  for (let deltaMin = -24; deltaMin <= 24; deltaMin += 4) {
+  for (let deltaMin = -30; deltaMin <= 30; deltaMin += 2) {
     let sec = baseTotalSec + deltaMin * 60;
     let dayShift = 0;
     if (sec < 0) {
@@ -250,7 +250,7 @@ export function rectifyBirthTime(
     const candChart = buildKundaliChart(candInput);
     const kp = computeKPAnalysis(candChart);
 
-    let score = 50 - Math.abs(deltaMin) * 0.2;
+    let score = 48 - Math.abs(deltaMin) * 0.18;
     const reasons: string[] = [];
 
     for (const ev of events) {
@@ -265,6 +265,9 @@ export function rectifyBirthTime(
       const ad = md?.children?.find(
         (d) => evMs >= d.startDate.getTime() && evMs < d.endDate.getTime()
       );
+      const pd = ad?.children?.find(
+        (d) => evMs >= d.startDate.getTime() && evMs < d.endDate.getTime()
+      );
 
       if (ad) {
         const adPos = candChart.planets[ad.planet];
@@ -272,21 +275,31 @@ export function rectifyBirthTime(
           targetHouses.includes(adPos.houseWholeSign) ||
           adPos.housesRuled.some((hx) => targetHouses.includes(hx))
         ) {
-          score += 18;
+          score += 15;
           reasons.push(`${ev.category} (${ev.date}): ${ad.planet} AD activates H${targetHouses[0]}`);
         }
         const kpSigs = kp.planetSignificators.find((p) => p.planet === ad.planet)?.allSignifiedHouses ?? [];
         if (targetHouses.some((th) => kpSigs.includes(th))) {
-          score += 12;
+          score += 10;
         }
       }
 
-      // Check KP Primary Cusp Sub-Lord promise
+      if (pd) {
+        const pdSigs = kp.planetSignificators.find((p) => p.planet === pd.planet)?.allSignifiedHouses ?? [];
+        if (targetHouses.some((th) => pdSigs.includes(th))) {
+          score += 7;
+        }
+      }
+
+      // Check KP Primary Cusp Sub-Lord & Star-Lord promise
       const csl = kp.cusps[targetHouses[0] - 1].subLord;
       const cslSigs = kp.planetSignificators.find((p) => p.planet === csl)?.allSignifiedHouses ?? [];
       if (targetHouses.some((th) => cslSigs.includes(th))) {
         score += 10;
         reasons.push(`KP Cusp ${targetHouses[0]} Sub-Lord (${csl}) confirms ${ev.category}`);
+      }
+      if (kp.rulingPlanets.uniqueStrongRPs.includes(csl)) {
+        score += 4;
       }
     }
 

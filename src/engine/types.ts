@@ -63,10 +63,13 @@ export interface BirthInput {
   longitude: number;
   timezoneOffsetMinutes: number; // e.g., +330 for IST
   timezoneName?: string;
+  elevationMeters?: number;
   placeName: string;
   ayanamsha?: AyanamshaType;
   houseSystem?: HouseSystemType;
   useTrueNode?: boolean;
+  useTopocentricMoon?: boolean;
+  birthTimeUncertain?: boolean;
   dashaYearDays?: 365.2425 | 360;
   gender?: 'male' | 'female' | 'other';
 }

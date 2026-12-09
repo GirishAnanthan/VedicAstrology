@@ -128,12 +128,16 @@ export function buildKundaliChart(
 ): KundaliChart {
   const ayanamshaType = input.ayanamsha ?? 'lahiri';
   const useTrueNode = input.useTrueNode ?? true;
+  const elevationMeters = input.elevationMeters ?? 0;
   const utcDate = birthInputToUTCDate(input);
   const time = Astronomy.MakeTime(utcDate);
   const julianDayUT = time.ut + 2451545.0;
 
   const ayanamsha = getAyanamsha(time, ayanamshaType);
-  const rawBodies = getAllRawBodies(time, useTrueNode);
+  const topoObserver = input.useTopocentricMoon
+    ? new Astronomy.Observer(input.latitude, input.longitude, Math.max(0, elevationMeters))
+    : undefined;
+  const rawBodies = getAllRawBodies(time, useTrueNode, topoObserver);
   const { tropicalAscendant, tropicalMC, localSiderealTimeHours } = computeAscendantAndMC(
     time,
     input.latitude,
@@ -177,7 +181,8 @@ export function buildKundaliChart(
     utcDate,
     input.latitude,
     input.longitude,
-    input.timezoneOffsetMinutes
+    input.timezoneOffsetMinutes,
+    elevationMeters
   );
 
   const upagrahas = computeUpagrahas(
@@ -342,11 +347,14 @@ export function buildKundaliChart(
   }
 
   // Bhava Cusps (1..12)
+  const useSripatiHouses = input.houseSystem === 'sripati';
   const bhavas: BhavaCusp[] = sripati.map((c, idx) => {
     const house = idx + 1;
     const signIndex = (ascSignIndex + idx) % 12;
     const lord = SIGNS[signIndex].lord;
-    const occupants = ALL_PLANETS.filter((p) => planets[p].houseWholeSign === house);
+    const occupants = ALL_PLANETS.filter((p) =>
+      useSripatiHouses ? planets[p].houseBhavaChalit === house : planets[p].houseWholeSign === house
+    );
     const aspectingPlanets = ALL_PLANETS.filter((p) => planets[p].aspectsHouses.includes(house));
     return {
       house,
@@ -356,7 +364,7 @@ export function buildKundaliChart(
       endLongitude: c.end,
       lord,
       lordSignIndex: planets[lord].signIndex,
-      lordHouse: planets[lord].houseWholeSign,
+      lordHouse: useSripatiHouses ? planets[lord].houseBhavaChalit : planets[lord].houseWholeSign,
       occupants,
       aspectingPlanets,
       savBindus: ashtakavarga.sarva[signIndex],

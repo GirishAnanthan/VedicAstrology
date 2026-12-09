@@ -10,7 +10,7 @@ import { answerLiveEnquiry, classifyQuestionTopic, classifyQuestionTopics, getUp
 import { computeAvakhadaChakra, computeDailyCosmicAlignment } from '../dailyCosmic';
 import { buildCommercialHoroscopeReport } from '../commercialReports';
 import { computeVarshaphala } from '../varshaphala';
-import { computeAshtottariDashas, computeKalachakraDashas, computeNarayanaDashas } from '../dashas';
+import { computeAshtottariDashas, computeDashaSandhiStatus, computeKalachakraDashas, computeNarayanaDashas, scoreDashaHarmony } from '../dashas';
 import { computeExtendedPanchang, findShubhaMuhurtas } from '../muhurta';
 import { computeLalKitab, computeVedicNumerology, rectifyBirthTime } from '../extras';
 import { resolveHistoricalTimezoneMinutes } from '../historicalTz';
@@ -539,5 +539,47 @@ describe('Jyotish Astronomical & Vedic Engine', () => {
     const rle = encodePdfRunLength(raw);
     expect(rle[rle.length - 1]).toBe(128); // EOD byte
     expect(rle.length).toBeLessThanOrEqual(raw.length + 3);
+  });
+
+  it('supports topocentric Moon, holistic domain scores, KP untenanted flag, Dasha Sandhi & deterministic enquiry', () => {
+    const base = SAMPLE_PROFILES[0];
+    const geoChart = buildKundaliChart(base);
+    const topoChart = buildKundaliChart({ ...base, useTopocentricMoon: true, elevationMeters: 1500 });
+    expect(
+      Math.abs(topoChart.planets.Moon.siderealLongitude - geoChart.planets.Moon.siderealLongitude)
+    ).toBeLessThan(1.5);
+
+    const reading = synthesizeChartReading(geoChart);
+    expect(reading.domains).toHaveLength(6);
+    for (const dom of reading.domains) {
+      expect(dom.score).toBeGreaterThanOrEqual(25);
+      expect(dom.score).toBeLessThanOrEqual(98);
+      expect(dom.scoreDrivers.length).toBeGreaterThan(0);
+    }
+
+    const kp = computeKPAnalysis(geoChart);
+    expect(kp.planetSignificators.some((p) => typeof p.untenanted === 'boolean')).toBe(true);
+
+    const md = geoChart.vimshottariDashas[1];
+    const sandhiStart = computeDashaSandhiStatus(md, new Date(md.startDate.getTime() + 1000));
+    expect(sandhiStart.inSandhi).toBe(true);
+    expect(sandhiStart.edge).toBe('Opening Transition');
+
+    const pSigns = Object.fromEntries(geoChart.planetList.map((p) => [p.id, p.signIndex])) as Record<
+      keyof typeof geoChart.planets,
+      number
+    >;
+    const harm = scoreDashaHarmony(pSigns, 'Sun', 'Sun');
+    expect(harm.tone).toBe('Harmonious');
+
+    const fixedNow = new Date('2026-06-15T10:00:00Z');
+    const enq1 = answerLiveEnquiry(geoChart, 'How is my career growth?', { now: fixedNow });
+    const enq2 = answerLiveEnquiry(geoChart, 'How is my career growth?', { now: fixedNow });
+    expect(enq1.verdict).toBe(enq2.verdict);
+    expect(enq1.evidence[4].summary).toBe(enq2.evidence[4].summary);
+
+    const btr = rectifyBirthTime(base, [{ date: '1893-09-11', category: 'career' }]);
+    expect(btr.length).toBe(5);
+    expect(Math.abs(btr[0].offsetMinutes - btr[1].offsetMinutes) % 2).toBe(0);
   });
 });

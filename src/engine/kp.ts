@@ -28,6 +28,8 @@ export interface KPPlanetSignificator {
   starLord: PlanetId;
   subLord: PlanetId;
   kpHouse: number; // Placidus cusp house
+  untenanted: boolean; // True if no planet sits in this planet's Nakshatra
+  isRetrograde: boolean;
   // 4-step KP ABCD significator houses
   levelA: number[]; // Houses occupied by starLord
   levelB: number[]; // House occupied by planet
@@ -319,7 +321,8 @@ export function computeKPAnalysis(
     housesOwned[node] = [...new Set([...housesOwned[signLord], planetKPHouse[signLord]])];
   }
 
-  // Build Planet Significators (ABCD)
+  // Build Planet Significators (ABCD) + Untenanted check
+  const occupiedStars = new Set(ALL_PLANETS.map((p) => planetKPInfo[p].nakshatraLord));
   const planetSignificators: KPPlanetSignificator[] = ALL_PLANETS.map((pid) => {
     const starLord = planetKPInfo[pid].nakshatraLord;
     const subLord = planetKPInfo[pid].subLord;
@@ -336,6 +339,8 @@ export function computeKPAnalysis(
       starLord,
       subLord,
       kpHouse: planetKPHouse[pid],
+      untenanted: !occupiedStars.has(pid),
+      isRetrograde: pid !== 'Rahu' && pid !== 'Ketu' && chart.planets[pid].isRetrograde,
       levelA,
       levelB,
       levelC,
@@ -391,7 +396,7 @@ export function computeKPAnalysis(
     ])
   );
 
-  // KP Event Promises via Cuspal Sub-Lord (CSL) analysis
+  // KP Event Promises via 3-Layer Nakshatra Nadi & Cuspal Sub-Lord (CSL) analysis
   const assessTopic = (
     topic: string,
     primaryCusp: number,
@@ -399,24 +404,37 @@ export function computeKPAnalysis(
     negatingHouses: number[]
   ): KPEventAssessment => {
     const csl = cusps[primaryCusp - 1].subLord;
-    const cslStar = pSigMap.get(csl)?.starLord;
-    const cslSig = pSigMap.get(csl)?.allSignifiedHouses ?? [];
+    const cslProfile = pSigMap.get(csl);
+    const cslStar = cslProfile?.starLord;
+    const cslSub = cslProfile?.subLord;
+    const cslSig = cslProfile?.allSignifiedHouses ?? [];
+    const subCommitSig = cslSub ? pSigMap.get(cslSub)?.allSignifiedHouses ?? [] : [];
+
     const hitsFav = favorableHouses.filter((h) => cslSig.includes(h));
     const hitsNeg = negatingHouses.filter((h) => cslSig.includes(h));
+    const subConfirmsFav = favorableHouses.some((h) => subCommitSig.includes(h));
+    const subBlocksFav =
+      negatingHouses.filter((h) => subCommitSig.includes(h)).length >= 2 && !subConfirmsFav;
 
     const cslRetro = csl !== 'Rahu' && csl !== 'Ketu' && chart.planets[csl].isRetrograde;
     const starRetro =
       cslStar && cslStar !== 'Rahu' && cslStar !== 'Ketu' && chart.planets[cslStar].isRetrograde;
 
     let verdict: KPEventAssessment['verdict'] = 'Moderate / Conditional';
-    if (hitsFav.length >= 2 && hitsNeg.length === 0) verdict = 'Strong Promise';
-    else if (hitsFav.length === 0 || (hitsNeg.length >= 2 && hitsFav.length <= 1))
+    if (hitsFav.length >= 2 && hitsNeg.length === 0 && !subBlocksFav) verdict = 'Strong Promise';
+    else if (hitsFav.length === 0 || (hitsNeg.length >= 2 && hitsFav.length <= 1) || subBlocksFav)
       verdict = 'Delayed or Challenging';
 
-    if (verdict === 'Strong Promise' && starRetro) {
+    if (verdict === 'Strong Promise' && (starRetro || cslRetro)) {
       verdict = 'Moderate / Conditional';
     }
 
+    const untenantedNote = cslProfile?.untenanted
+      ? ` ${csl} is untenanted, making its own house (${cslProfile.kpHouse}) and ownership direct and decisive.`
+      : '';
+    const subLayerNote = cslSub
+      ? ` Sub-layer commitment (${csl} → ${cslStar} → ${cslSub}) ${subConfirmsFav ? 're-confirms favorable promise' : subBlocksFav ? 'introduces opposing delay' : 'remains neutral'}.`
+      : '';
     const retroNote = cslRetro || starRetro
       ? ` ${cslRetro ? `CSL (${csl})` : `Star Lord (${cslStar})`} is retrograde (Vakri) — classically indicates success via patience, revisions, or second attempts.`
       : '';
@@ -425,6 +443,8 @@ export function computeKPAnalysis(
       `${primaryCusp}th Cusp Sub-Lord is ${csl}, which signifies houses [${cslSig.join(', ')}] through its star lord (${cslStar}) and placement. ` +
       `${hitsFav.length > 0 ? `Supports favorable houses [${hitsFav.join(', ')}]. ` : 'Lacks direct primary favorable hits. '}` +
       `${hitsNeg.length > 0 ? `Also touches opposing houses [${hitsNeg.join(', ')}], introducing timing conditions.` : ''}` +
+      untenantedNote +
+      subLayerNote +
       retroNote;
 
     return {

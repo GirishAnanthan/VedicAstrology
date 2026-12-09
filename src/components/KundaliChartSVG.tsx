@@ -12,6 +12,7 @@ interface KundaliChartSVGProps {
   style?: ChartStyle;
   selectedHouse?: number | null;
   onSelectHouse?: (house: number) => void;
+  highlightedPlanet?: PlanetId | null;
   transitChart?: KundaliChart | null;
   title?: string;
   compact?: boolean;
@@ -121,6 +122,7 @@ export const KundaliChartSVG: React.FC<KundaliChartSVGProps> = ({
   style = 'north',
   selectedHouse = null,
   onSelectHouse,
+  highlightedPlanet = null,
   transitChart = null,
   title,
   compact = false,
@@ -176,6 +178,10 @@ export const KundaliChartSVG: React.FC<KundaliChartSVGProps> = ({
   };
 
   if (style === 'north') {
+    const hlPos = highlightedPlanet && varga === 'D1' ? chart.planets[highlightedPlanet] : null;
+    const hlOrigin = hlPos ? NORTH_HOUSES.find((nh) => nh.house === hlPos.houseWholeSign) : null;
+    const hlAspectSet = new Set(hlPos ? hlPos.aspectsHouses : []);
+
     return (
       <svg
         viewBox="0 0 400 400"
@@ -186,6 +192,7 @@ export const KundaliChartSVG: React.FC<KundaliChartSVGProps> = ({
         {/* Interactive House Polygons */}
         {NORTH_HOUSES.map((h) => {
           const isSelected = selectedHouse === h.house;
+          const isAspected = hlAspectSet.has(h.house);
           return (
             <polygon
               key={h.house}
@@ -193,9 +200,11 @@ export const KundaliChartSVG: React.FC<KundaliChartSVGProps> = ({
               fill={
                 isSelected
                   ? 'color-mix(in srgb, var(--accent-brass) 16%, transparent)'
-                  : h.house === 1
-                    ? 'color-mix(in srgb, var(--accent-sindoor) 5%, transparent)'
-                    : 'transparent'
+                  : isAspected
+                    ? 'color-mix(in srgb, var(--accent-peacock) 11%, transparent)'
+                    : h.house === 1
+                      ? 'color-mix(in srgb, var(--accent-sindoor) 5%, transparent)'
+                      : 'transparent'
               }
               stroke="var(--border-strong)"
               strokeWidth="1.25"
@@ -204,6 +213,28 @@ export const KundaliChartSVG: React.FC<KundaliChartSVGProps> = ({
             />
           );
         })}
+
+        {/* Graha Drishti Aspect Rays when a planet is highlighted */}
+        {hlPos && hlOrigin && (
+          <g className="pointer-events-none" opacity={0.72}>
+            {hlPos.aspectsHouses.map((targetH) => {
+              const target = NORTH_HOUSES.find((nh) => nh.house === targetH);
+              if (!target) return null;
+              return (
+                <line
+                  key={`ray-${hlPos.id}-${targetH}`}
+                  x1={hlOrigin.cx}
+                  y1={hlOrigin.cy}
+                  x2={target.cx}
+                  y2={target.cy}
+                  stroke={PLANET_META[hlPos.id].color}
+                  strokeWidth="1.5"
+                  strokeDasharray="4 3"
+                />
+              );
+            })}
+          </g>
+        )}
 
         {/* Outer double border */}
         <rect

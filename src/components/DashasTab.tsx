@@ -3,14 +3,17 @@ import type { DashaNode, KundaliChart, PlanetId } from '../engine/types';
 import { PLANET_META, SIGNS } from '../engine/constants';
 import {
   computeAshtottariDashas,
+  computeDashaSandhiStatus,
   computeKalachakraDashas,
   computeNarayanaDashas,
   computeSookshmaDashas,
+  scoreDashaHarmony,
 } from '../engine/dashas';
 import { birthInputToUTCDate } from '../engine/ephemeris';
 import { BHAVA_METADATA, getPlanetInHouseReading } from '../knowledge/interpretations';
 import { getMDADPairReading } from '../knowledge/rulebooks';
 import { useLang } from '../i18n/LanguageContext';
+import { useReaderMode, type CalibrationStatus } from '../context/ReaderModeContext';
 import { localizeDashaChapterSummary, localizePlanetConsiderationNarrative } from '../i18n/localizedNarrative';
 
 interface DashasTabProps {
@@ -34,6 +37,7 @@ const YOGINI_MEANINGS: Record<string, string> = {
 
 export const DashasTab: React.FC<DashasTabProps> = ({ chart }) => {
   const { lang, tTerm, tPlanet, tSign, tVerdict, tHouse } = useLang();
+  const { calibrations, setCalibration } = useReaderMode();
   const [system, setSystem] = useState<
     'vimshottari' | 'yogini' | 'chara' | 'ashtottari' | 'kalachakra' | 'narayana'
   >('vimshottari');
@@ -201,32 +205,143 @@ export const DashasTab: React.FC<DashasTabProps> = ({ chart }) => {
             </div>
           )}
 
-          {/* Plain-English Interpretation of the Currently Selected MD + AD */}
-          <div className="jyotish-card p-4 border-l-4 border-l-[var(--accent-brass)] space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-serif-display text-xl font-bold text-[var(--ink-primary)]">
-                {tPlanet(activeMD.planet)} → {tPlanet(activeAD?.planet || activeMD.planet)} ({fmtDate(activeAD?.startDate || activeMD.startDate)} → {fmtDate(activeAD?.endDate || activeMD.endDate)})
-              </h3>
-              <span className="px-2.5 py-0.5 rounded bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)] text-xs font-semibold">
-                {tVerdict(selectedPair.tone)}
+          {/* Visual Proportional Mahadasha Timeline Bar */}
+          <div className="jyotish-card p-4 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-[var(--ink-primary)]">
+                120-Year Vimshottari Life Strip (Click any chapter to inspect)
               </span>
+              {runningChain.md && (() => {
+                const sandhi = computeDashaSandhiStatus(runningChain.md, new Date(targetMs));
+                return (
+                  <span
+                    className={`px-2 py-0.5 rounded font-mono-tech text-[11px] font-semibold ${
+                      sandhi.inSandhi
+                        ? 'bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]'
+                        : 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
+                    }`}
+                    title={sandhi.note}
+                  >
+                    {sandhi.edge} · {sandhi.progressPct}%
+                  </span>
+                );
+              })()}
             </div>
-            <p className="text-xs sm:text-sm text-[var(--ink-primary)] leading-relaxed">
-              {localizeDashaChapterSummary(chart, selectedPair.narrative, lang)}
-            </p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-[var(--ink-secondary)] pt-1">
-              <div className="rounded bg-[var(--bg-subtle)]/50 p-2.5">
-                <strong>{tPlanet(activeMD.planet)} (H{selMdPos.houseWholeSign} · {tSign(selMdPos.signIndex)}):</strong>{' '}
-                {localizePlanetConsiderationNarrative(chart, activeMD.planet, getPlanetInHouseReading(activeMD.planet, selMdPos.houseWholeSign), lang)}
-              </div>
-              {activeAD && (
-                <div className="rounded bg-[var(--bg-subtle)]/50 p-2.5">
-                  <strong>{tPlanet(activeAD.planet)} (H{selAdPos.houseWholeSign} · {tSign(selAdPos.signIndex)}):</strong>{' '}
-                  {localizePlanetConsiderationNarrative(chart, activeAD.planet, getPlanetInHouseReading(activeAD.planet, selAdPos.houseWholeSign), lang)}
-                </div>
-              )}
+            <div className="flex h-7 w-full rounded-lg overflow-hidden border border-[var(--border-hairline)]">
+              {mdList.map((md, idx) => {
+                const widthPct = Math.max(4, (md.years / 120) * 100);
+                const isSel = idx === selectedMDIndex;
+                const isCur = isTargetNode(md);
+                return (
+                  <button
+                    key={`strip-${md.planet}-${idx}`}
+                    type="button"
+                    onClick={() => {
+                      setSelectedMDIndex(idx);
+                      setSelectedADIndex(0);
+                      setSelectedPDIndex(0);
+                    }}
+                    style={{
+                      width: `${widthPct}%`,
+                      backgroundColor: isSel
+                        ? PLANET_META[md.planet].color
+                        : `color-mix(in srgb, ${PLANET_META[md.planet].color} ${isCur ? '28%' : '14%'}, transparent)`,
+                    }}
+                    title={`${md.planet} Mahadasha (${fmtDate(md.startDate)} → ${fmtDate(md.endDate)})`}
+                    className={`h-full text-[10px] font-mono-tech font-bold border-r border-[var(--bg-surface)]/70 last:border-r-0 truncate px-1 cursor-pointer transition-opacity ${
+                      isSel ? 'text-white' : 'text-[var(--ink-primary)] hover:opacity-85'
+                    }`}
+                  >
+                    {md.planet.slice(0, 2)}
+                  </button>
+                );
+              })}
             </div>
           </div>
+
+          {/* Plain-English Interpretation + Harmony & Calibration */}
+          {(() => {
+            const pSigns = Object.fromEntries(
+              chart.planetList.map((p) => [p.id, p.signIndex])
+            ) as Record<PlanetId, number>;
+            const harmony = scoreDashaHarmony(
+              pSigns,
+              activeMD.planet,
+              activeAD?.planet || activeMD.planet
+            );
+            const profileKey = chart.input.id || chart.input.name;
+            const periodKey = `dasha:${activeMD.planet}-${activeAD?.planet || activeMD.planet}`;
+            const savedCal = calibrations[`${profileKey}::${periodKey}`];
+
+            return (
+              <div className="jyotish-card p-4 border-l-4 border-l-[var(--accent-brass)] space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-serif-display text-xl font-bold text-[var(--ink-primary)]">
+                    {tPlanet(activeMD.planet)} → {tPlanet(activeAD?.planet || activeMD.planet)} ({fmtDate(activeAD?.startDate || activeMD.startDate)} → {fmtDate(activeAD?.endDate || activeMD.endDate)})
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--ink-secondary)] font-mono-tech text-[11px]">
+                      MD–AD {harmony.relationHouse}/12 · {harmony.tone} ({harmony.score}/100)
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)] text-xs font-semibold">
+                      {tVerdict(selectedPair.tone)}
+                    </span>
+                  </div>
+                </div>
+                <p className="text-xs sm:text-sm text-[var(--ink-primary)] leading-relaxed">
+                  {localizeDashaChapterSummary(chart, selectedPair.narrative, lang)}
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-[var(--ink-secondary)] pt-1">
+                  <div className="rounded bg-[var(--bg-subtle)]/50 p-2.5">
+                    <strong>{tPlanet(activeMD.planet)} (H{selMdPos.houseWholeSign} · {tSign(selMdPos.signIndex)}):</strong>{' '}
+                    {localizePlanetConsiderationNarrative(chart, activeMD.planet, getPlanetInHouseReading(activeMD.planet, selMdPos.houseWholeSign), lang)}
+                  </div>
+                  {activeAD && (
+                    <div className="rounded bg-[var(--bg-subtle)]/50 p-2.5">
+                      <strong>{tPlanet(activeAD.planet)} (H{selAdPos.houseWholeSign} · {tSign(selAdPos.signIndex)}):</strong>{' '}
+                      {localizePlanetConsiderationNarrative(chart, activeAD.planet, getPlanetInHouseReading(activeAD.planet, selAdPos.houseWholeSign), lang)}
+                    </div>
+                  )}
+                </div>
+
+                {/* Prediction Calibration Journal */}
+                <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="text-[var(--ink-muted)] font-medium">
+                    Verify this period against real life:
+                  </span>
+                  <div className="flex flex-wrap gap-1">
+                    {(
+                      [
+                        ['spot_on', 'Spot On'],
+                        ['early', 'Happened Earlier'],
+                        ['late', 'Happened Later'],
+                        ['missed', 'Did Not Match'],
+                      ] as Array<[CalibrationStatus, string]>
+                    ).map(([status, label]) => (
+                      <button
+                        key={status}
+                        type="button"
+                        onClick={() =>
+                          setCalibration(profileKey, {
+                            key: periodKey,
+                            label: `${activeMD.planet}/${activeAD?.planet || activeMD.planet} (${fmtDate(activeAD?.startDate || activeMD.startDate)})`,
+                            status,
+                          })
+                        }
+                        className={`px-2 py-0.5 rounded border cursor-pointer transition-colors ${
+                          savedCal?.status === status
+                            ? 'border-[var(--accent-peacock)] bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)] font-semibold'
+                            : 'border-[var(--border-hairline)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             {/* Column 1: Mahadasha */}

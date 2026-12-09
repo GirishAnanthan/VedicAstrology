@@ -155,7 +155,8 @@ const BODY_MAP: Record<Exclude<PlanetId, 'Rahu' | 'Ketu'>, Astronomy.Body> = {
 
 function getSingleTropicalCoords(
   id: Exclude<PlanetId, 'Rahu' | 'Ketu'>,
-  time: Astronomy.AstroTime
+  time: Astronomy.AstroTime,
+  topocentricObserver?: Astronomy.Observer
 ): { elon: number; elat: number; dec: number } {
   if (id === 'Sun') {
     const sp = Astronomy.SunPosition(time);
@@ -166,6 +167,16 @@ function getSingleTropicalCoords(
     return { elon: norm360(sp.elon), elat: sp.elat, dec };
   }
   if (id === 'Moon') {
+    if (topocentricObserver) {
+      const eq = Astronomy.Equator(Astronomy.Body.Moon, time, topocentricObserver, true, true);
+      const ect = Astronomy.RotateVector(Astronomy.Rotation_EQD_ECT(time), eq.vec);
+      const len = ect.Length() || 1;
+      return {
+        elon: norm360((Math.atan2(ect.y, ect.x) * 180) / Math.PI),
+        elat: (Math.asin(Math.max(-1, Math.min(1, ect.z / len))) * 180) / Math.PI,
+        dec: eq.dec,
+      };
+    }
     const sp = Astronomy.EclipticGeoMoon(time);
     const vec = Astronomy.GeoMoon(time);
     const eqd = Astronomy.RotateVector(Astronomy.Rotation_EQJ_EQD(time), vec);
@@ -203,7 +214,8 @@ export function getMeanNodeTropical(time: Astronomy.AstroTime): number {
 
 export function getAllRawBodies(
   time: Astronomy.AstroTime,
-  useTrueNode = true
+  useTrueNode = true,
+  topocentricObserver?: Astronomy.Observer
 ): Record<PlanetId, RawBodyCoords> {
   const dtHours = 1;
   const dtDays = dtHours / 24;
@@ -222,9 +234,9 @@ export function getAllRawBodies(
   ];
 
   for (const id of seven) {
-    const cur = getSingleTropicalCoords(id, time);
-    const prev = getSingleTropicalCoords(id, tPrev);
-    const next = getSingleTropicalCoords(id, tNext);
+    const cur = getSingleTropicalCoords(id, time, topocentricObserver);
+    const prev = getSingleTropicalCoords(id, tPrev, topocentricObserver);
+    const next = getSingleTropicalCoords(id, tNext, topocentricObserver);
     const speed = shortestAngleDiff(next.elon, prev.elon) / (2 * dtDays);
     result[id] = {
       tropicalLongitude: cur.elon,
@@ -416,7 +428,8 @@ export function getSunMoonRiseSet(
   utcDate: Date,
   latitude: number,
   longitude: number,
-  offsetMinutes: number
+  offsetMinutes: number,
+  elevationMeters = 0
 ): {
   sunriseDate: Date | null;
   sunsetDate: Date | null;
@@ -424,7 +437,7 @@ export function getSunMoonRiseSet(
   moonriseDate: Date | null;
   weekdayIndex: number; // 0=Sun..6=Sat (Vedic day starts at Sunrise!)
 } {
-  const observer = new Astronomy.Observer(latitude, longitude, 0);
+  const observer = new Astronomy.Observer(latitude, longitude, Math.max(0, elevationMeters));
   // Find local midnight in UTC
   const localMs = utcDate.getTime() + offsetMinutes * 60 * 1000;
   const localD = new Date(localMs);
@@ -502,7 +515,8 @@ export function computePanchang(
   utcDate: Date,
   latitude: number,
   longitude: number,
-  offsetMinutes: number
+  offsetMinutes: number,
+  elevationMeters = 0
 ): {
   panchang: PanchangInfo;
   sunriseDate: Date | null;
@@ -511,7 +525,7 @@ export function computePanchang(
   weekdayIndex: number;
 } {
   const { sunriseDate, sunsetDate, nextSunriseDate, moonriseDate, weekdayIndex } =
-    getSunMoonRiseSet(utcDate, latitude, longitude, offsetMinutes);
+    getSunMoonRiseSet(utcDate, latitude, longitude, offsetMinutes, elevationMeters);
 
   const vara = VARA_DATA[weekdayIndex];
 

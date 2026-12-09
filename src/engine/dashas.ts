@@ -547,3 +547,68 @@ export function computeNarayanaDashas(
 
   return nodes;
 }
+
+export interface DashaSandhiInfo {
+  inSandhi: boolean;
+  edge: 'Opening Transition' | 'Closing Transition' | 'Steady Core';
+  progressPct: number;
+  note: string;
+}
+
+/**
+ * Checks whether a referenceDate falls inside the opening or closing 6% Dasha Sandhi
+ * transition zone where themes noticeably shift between planetary rulers.
+ */
+export function computeDashaSandhiStatus(
+  node: DashaNode,
+  referenceDate: Date = new Date()
+): DashaSandhiInfo {
+  const start = node.startDate.getTime();
+  const end = node.endDate.getTime();
+  const span = Math.max(1, end - start);
+  const progress = Math.max(0, Math.min(1, (referenceDate.getTime() - start) / span));
+  const pct = Math.round(progress * 100);
+
+  if (progress <= 0.06) {
+    return {
+      inSandhi: true,
+      edge: 'Opening Transition',
+      progressPct: pct,
+      note: `${node.planet} chapter just opened (${pct}% elapsed) — themes are recalibrating.`,
+    };
+  }
+  if (progress >= 0.94) {
+    return {
+      inSandhi: true,
+      edge: 'Closing Transition',
+      progressPct: pct,
+      note: `${node.planet} chapter is in closing Sandhi (${pct}% elapsed) — wrap up pending matters before the next shift.`,
+    };
+  }
+  return {
+    inSandhi: false,
+    edge: 'Steady Core',
+    progressPct: pct,
+    note: `${node.planet} chapter is in steady flow (${pct}% elapsed).`,
+  };
+}
+
+/**
+ * Scores MD + AD harmony using 6/8 & 2/12 relational geometry and natal planetary positions.
+ */
+export function scoreDashaHarmony(
+  planetSigns: Record<PlanetId, number>,
+  mdPlanet: PlanetId,
+  adPlanet: PlanetId
+): { score: number; relationHouse: number; tone: 'Harmonious' | 'Active' | 'Challenging' } {
+  const mdSign = planetSigns[mdPlanet];
+  const adSign = planetSigns[adPlanet];
+  const rel = ((adSign - mdSign + 12) % 12) + 1;
+  if ([1, 5, 9, 4, 7, 10, 11].includes(rel)) {
+    return { score: rel === 1 || rel === 5 || rel === 9 ? 84 : 74, relationHouse: rel, tone: 'Harmonious' };
+  }
+  if ([2, 3].includes(rel)) {
+    return { score: 62, relationHouse: rel, tone: 'Active' };
+  }
+  return { score: 44, relationHouse: rel, tone: 'Challenging' };
+}

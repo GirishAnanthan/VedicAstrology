@@ -7,6 +7,7 @@ import { getUpcomingTimelineForecast } from '../engine/enquiry';
 import { computeAvakhadaChakra, computeDailyCosmicAlignment } from '../engine/dailyCosmic';
 import { buildCommercialHoroscopeReport } from '../engine/commercialReports';
 import { useLang } from '../i18n/LanguageContext';
+import { useReaderMode } from '../context/ReaderModeContext';
 import {
   localizeAscendantParagraphs,
   localizeDailyCosmicSummary,
@@ -24,6 +25,7 @@ interface PredictionsTabProps {
 
 export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
   const { lang, tTerm, tSign, tPlanet, tNakshatra, tHouse, tVerdict } = useLang();
+  const { readerMode } = useReaderMode();
   const reading = useMemo(() => synthesizeChartReading(chart), [chart]);
   const commercial = useMemo(() => buildCommercialHoroscopeReport(chart), [chart]);
   const avakhada = useMemo(() => computeAvakhadaChakra(chart), [chart]);
@@ -32,6 +34,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
 
   const [selectedPlanet, setSelectedPlanet] = useState<PlanetId>('Sun');
   const [activeBhava, setActiveBhava] = useState<number>(1);
+  const [expandedDriversId, setExpandedDriversId] = useState<string | null>(null);
   const currentBhava = reading.bhavaReadings[activeBhava - 1];
   const activePlanetReport =
     commercial.planetaryConsiderations.find((p) => p.planet === selectedPlanet) ??
@@ -289,11 +292,64 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
         </div>
       </div>
 
-      {/* 5. Detailed Multi-Paragraph Life Reports */}
-      <div>
-        <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)] mb-3">
-          {tTerm('lifeDomainsTitle')}
-        </h3>
+      {/* 5. Detailed Multi-Paragraph Life Reports + Holistic Scorecards */}
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
+            {tTerm('lifeDomainsTitle')}
+          </h3>
+          <span className="text-[11px] font-mono-tech text-[var(--ink-muted)]">
+            Calibrated with D-9/D-10 · Shadbala · Yogas · Active Dasha ({readerMode === 'scholar' ? 'Scholar' : 'Everyday'})
+          </span>
+        </div>
+
+        {/* Calibrated Scorecards with "Why this score?" drilldown */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {reading.domains.map((dom) => {
+            const isOpen = expandedDriversId === dom.id;
+            return (
+              <div key={dom.id} className="jyotish-card p-3.5 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[var(--ink-primary)]">
+                    {localizeDomainTitle(dom.id, dom.title, lang)}
+                  </span>
+                  <span className="font-mono-tech font-bold text-sm text-[var(--accent-peacock)]">
+                    {dom.score}/100
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[var(--accent-peacock)] transition-all"
+                    style={{ width: `${dom.score}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-[var(--ink-muted)]">{tVerdict(dom.rating)}</span>
+                  <button
+                    type="button"
+                    onClick={() => setExpandedDriversId(isOpen ? null : dom.id)}
+                    className="text-[11px] font-semibold text-[var(--accent-sindoor)] hover:underline cursor-pointer"
+                  >
+                    {isOpen ? 'Hide drivers' : 'Why this score?'}
+                  </button>
+                </div>
+                {(isOpen || readerMode === 'scholar') && (
+                  <div className="pt-1.5 border-t border-[var(--border-hairline)] flex flex-wrap gap-1">
+                    {dom.scoreDrivers.map((drv, i) => (
+                      <span
+                        key={i}
+                        className="px-2 py-0.5 rounded bg-[var(--bg-subtle)]/70 text-[10px] font-mono-tech text-[var(--ink-secondary)]"
+                      >
+                        {drv}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {commercial.domainReports.map((rep) => (
             <div key={rep.id} className="jyotish-card p-5 flex flex-col justify-between space-y-3">

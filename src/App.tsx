@@ -1,5 +1,6 @@
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeftRight,
   BookOpen,
   CalendarRange,
   Check,
@@ -14,19 +15,24 @@ import {
   MessageSquare,
   Moon,
   Plus,
+  Search,
+  Settings2,
   Share2,
   Sparkles,
   Sun,
   TrendingUp,
   Wrench,
 } from 'lucide-react';
-import type { AyanamshaType, BirthInput } from './engine/types';
+import type { AyanamshaType, BirthInput, HouseSystemType } from './engine/types';
 import { buildKundaliChart } from './engine/chartBuilder';
 import { createRightNowPrashna, SAMPLE_PROFILES } from './data/sampleCharts';
 import { type ChartStyle } from './components/KundaliChartSVG';
 import { BirthProfileModal } from './components/BirthProfileModal';
 import { OverviewTab } from './components/OverviewTab';
+import { CommandPaletteModal } from './components/CommandPaletteModal';
+import { ChartCompareModal } from './components/ChartCompareModal';
 import { LanguageProvider } from './i18n/LanguageContext';
+import { ReaderModeProvider, type ReaderMode } from './context/ReaderModeContext';
 
 const PredictionsTab = React.lazy(() =>
   import('./components/PredictionsTab').then((m) => ({ default: m.PredictionsTab }))
@@ -92,6 +98,37 @@ import {
 } from './i18n/translations';
 
 const STORAGE_KEY = 'jyotish_custom_profiles_v1';
+const PREFS_KEY = 'jyotish_prefs_v1';
+
+interface SavedPrefs {
+  ayanamsha?: AyanamshaType;
+  useTrueNode?: boolean;
+  useTopocentricMoon?: boolean;
+  houseSystem?: HouseSystemType;
+  dashaYearDays?: 365.2425 | 360;
+  chartStyle?: ChartStyle;
+  activeTab?: TabKey;
+  theme?: 'almanac' | 'observatory';
+  readerMode?: ReaderMode;
+}
+
+function loadSavedPrefs(): SavedPrefs {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    return raw ? (JSON.parse(raw) as SavedPrefs) : {};
+  } catch {
+    return {};
+  }
+}
+
+type HubId = 'chart' | 'forecast' | 'live' | 'space' | 'tools';
+const HUB_DEFINITIONS: Array<{ id: HubId; label: string; tabs: TabKey[] }> = [
+  { id: 'chart', label: 'Chart', tabs: ['overview', 'strengths', 'yogas'] },
+  { id: 'forecast', label: 'Forecast', tabs: ['predictions', 'yearly', 'dashas', 'varshaphala'] },
+  { id: 'live', label: 'Ask & Live', tabs: ['enquiry', 'gochar', 'kp_jaimini', 'nadi_prashna'] },
+  { id: 'space', label: 'Match & Space', tabs: ['milan', 'vastu_geo'] },
+  { id: 'tools', label: 'Tools & Vault', tabs: ['tools'] },
+];
 
 function decodeSharedChart(): BirthInput | null {
   try {
@@ -129,15 +166,19 @@ export default function App() {
     return base;
   }, [customProfiles, sharedOnLoad]);
 
+  const initialPrefs = useMemo(() => loadSavedPrefs(), []);
   const [activeInput, setActiveInput] = useState<BirthInput>(() =>
     sharedOnLoad ? sharedOnLoad : customProfiles[0] ? customProfiles[0] : SAMPLE_PROFILES[0]
   );
-  const [ayanamsha, setAyanamsha] = useState<AyanamshaType>('lahiri');
-  const [useTrueNode, setUseTrueNode] = useState<boolean>(true);
-  const [dashaYearDays, setDashaYearDays] = useState<365.2425 | 360>(365.2425);
-  const [chartStyle, setChartStyle] = useState<ChartStyle>('north');
-  const [activeTab, setActiveTab] = useState<TabKey>('overview');
-  const [theme, setTheme] = useState<'almanac' | 'observatory'>('almanac');
+  const [ayanamsha, setAyanamsha] = useState<AyanamshaType>(initialPrefs.ayanamsha ?? 'lahiri');
+  const [useTrueNode, setUseTrueNode] = useState<boolean>(initialPrefs.useTrueNode ?? true);
+  const [useTopocentricMoon, setUseTopocentricMoon] = useState<boolean>(initialPrefs.useTopocentricMoon ?? false);
+  const [houseSystem, setHouseSystem] = useState<HouseSystemType>(initialPrefs.houseSystem ?? 'whole_sign');
+  const [dashaYearDays, setDashaYearDays] = useState<365.2425 | 360>(initialPrefs.dashaYearDays ?? 365.2425);
+  const [chartStyle, setChartStyle] = useState<ChartStyle>(initialPrefs.chartStyle ?? 'north');
+  const [activeTab, setActiveTab] = useState<TabKey>(initialPrefs.activeTab ?? 'overview');
+  const [theme, setTheme] = useState<'almanac' | 'observatory'>(initialPrefs.theme ?? 'almanac');
+  const [readerMode, setReaderMode] = useState<ReaderMode>(initialPrefs.readerMode ?? 'everyday');
   const [lang, setLang] = useState<LangCode>(() => {
     try {
       const saved = localStorage.getItem('jyotish_lang_v1') as LangCode | null;
@@ -149,7 +190,42 @@ export default function App() {
   const [copiedShare, setCopiedShare] = useState(false);
   const [modalMode, setModalMode] = useState<'closed' | 'new' | 'edit'>('closed');
   const [showPdfModal, setShowPdfModal] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showCompareModal, setShowCompareModal] = useState(false);
+  const [showCmdPalette, setShowCmdPalette] = useState(false);
   const [timeNudgeMinutes, setTimeNudgeMinutes] = useState<number>(0);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        PREFS_KEY,
+        JSON.stringify({
+          ayanamsha,
+          useTrueNode,
+          useTopocentricMoon,
+          houseSystem,
+          dashaYearDays,
+          chartStyle,
+          activeTab,
+          theme,
+          readerMode,
+        })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [ayanamsha, useTrueNode, useTopocentricMoon, houseSystem, dashaYearDays, chartStyle, activeTab, theme, readerMode]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowCmdPalette((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme === 'observatory' ? 'observatory' : '');
@@ -182,9 +258,11 @@ export default function App() {
       time: effectiveTime,
       ayanamsha,
       useTrueNode,
+      useTopocentricMoon,
+      houseSystem,
       dashaYearDays,
     });
-  }, [activeInput, effectiveTime, ayanamsha, useTrueNode, dashaYearDays]);
+  }, [activeInput, effectiveTime, ayanamsha, useTrueNode, useTopocentricMoon, houseSystem, dashaYearDays]);
 
   const handleSaveProfile = (saved: BirthInput) => {
     setCustomProfiles((prev) => {
@@ -265,26 +343,35 @@ export default function App() {
   const ui = UI_STRINGS[lang];
   const localizedLagna = SIGN_NAMES_I18N[lang][chart.ascendant.signIndex];
   const localizedMoon = SIGN_NAMES_I18N[lang][chart.planets.Moon.signIndex];
+  const activeHub = HUB_DEFINITIONS.find((h) => h.tabs.includes(activeTab)) ?? HUB_DEFINITIONS[0];
 
   return (
     <LanguageProvider lang={lang}>
+    <ReaderModeProvider readerMode={readerMode} setReaderMode={setReaderMode}>
     <div className="min-h-screen flex flex-col">
       {/* Observatory Header */}
       <header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-sm">
-        <div className="max-w-7xl mx-auto px-4 py-3 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {/* Brand */}
-            <div className="flex items-baseline gap-3">
-              <h1 className="font-serif-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ink-primary)]">
+        <div className="max-w-7xl mx-auto px-4 py-2.5 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            {/* Brand + Active Native Summary */}
+            <div className="flex flex-wrap items-baseline gap-3">
+              <h1 className="font-serif-display text-2xl sm:text-[26px] font-bold tracking-tight text-[var(--ink-primary)]">
                 {BRAND_TITLES[lang]}
               </h1>
-              <span className="text-xs text-[var(--accent-sindoor)] font-medium hidden lg:inline">
-                Parashari · Jaimini · KP · Nadi · Varshaphala · Keraleeya Prashna
-              </span>
+              <div className="hidden lg:flex items-center gap-2 text-[11px] text-[var(--ink-secondary)]">
+                <span className="font-semibold text-[var(--ink-primary)]">{activeInput.name}</span>
+                <span className="font-mono-tech text-[var(--ink-muted)]">
+                  {activeInput.date} · {effectiveTime}
+                  {timeNudgeMinutes !== 0 ? ` (${timeNudgeMinutes > 0 ? '+' : ''}${timeNudgeMinutes}m)` : ''}
+                </span>
+                <span className="text-[var(--accent-sindoor)] font-medium">
+                  {ui.lagnaLabel}: {localizedLagna} · {ui.moonLabel}: {localizedMoon}
+                </span>
+              </div>
             </div>
 
             {/* Profile & Action Controls */}
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 relative">
               <select
                 value={activeInput.id || 'custom'}
                 onChange={(e) => {
@@ -292,7 +379,7 @@ export default function App() {
                   if (found) setActiveInput(found);
                 }}
                 aria-label="Select Birth Chart Profile"
-                className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-chart)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] max-w-[185px]"
+                className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-chart)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] max-w-[175px]"
               >
                 {activeInput.id === 'prashna-now' && (
                   <option value="prashna-now">Prashna (Current Sky)</option>
@@ -331,7 +418,17 @@ export default function App() {
                 title="Edit current birth details"
               >
                 <Edit3 className="w-3.5 h-3.5" />
-                {ui.edit}
+                <span className="hidden sm:inline">{ui.edit}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowCompareModal(true)}
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                title="Compare D-1 vs D-9, D-10, or Current Sky"
+              >
+                <ArrowLeftRight className="w-3.5 h-3.5 text-[var(--accent-peacock)]" />
+                <span className="hidden md:inline">Compare</span>
               </button>
 
               <button
@@ -341,7 +438,7 @@ export default function App() {
                 title="Cast live Prashna chart for the current moment"
               >
                 <Clock className="w-3.5 h-3.5 text-[var(--accent-peacock)]" />
-                {ui.now}
+                <span className="hidden md:inline">{ui.now}</span>
               </button>
 
               <button
@@ -355,7 +452,6 @@ export default function App() {
                 ) : (
                   <Share2 className="w-3.5 h-3.5" />
                 )}
-                {copiedShare ? 'Copied' : ui.share}
               </button>
 
               <button
@@ -365,7 +461,31 @@ export default function App() {
                 title="Download / Print PDF for current tab or all 14 options"
               >
                 <FileDown className="w-3.5 h-3.5 text-[var(--accent-brass)]" />
-                {ui.pdf}
+                <span className="hidden sm:inline">{ui.pdf}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowCmdPalette(true)}
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                title="Quick Jump (Ctrl/Cmd + K)"
+              >
+                <Search className="w-3.5 h-3.5" />
+                <span className="hidden lg:inline font-mono-tech text-[10px]">⌘K</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowSettings((s) => !s)}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium cursor-pointer ${
+                  showSettings
+                    ? 'border-[var(--accent-sindoor)] bg-[var(--accent-sindoor)]/10 text-[var(--accent-sindoor)]'
+                    : 'border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
+                }`}
+                title="Astronomical & Reader Preferences"
+              >
+                <Settings2 className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">Settings</span>
               </button>
 
               <select
@@ -390,114 +510,193 @@ export default function App() {
               >
                 {theme === 'almanac' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
               </button>
+
+              {/* Settings Popover */}
+              {showSettings && (
+                <div className="absolute right-0 top-full mt-2 w-80 jyotish-card p-4 shadow-xl z-40 space-y-3 text-xs">
+                  <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-2">
+                    <span className="font-semibold text-[var(--ink-primary)]">
+                      Astronomical &amp; Reader Settings
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowSettings(false)}
+                      className="text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                    >
+                      Done
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="block text-[11px] font-medium text-[var(--ink-muted)]">
+                      Reader Depth Mode
+                    </label>
+                    <div className="grid grid-cols-2 rounded-lg bg-[var(--bg-subtle)] p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setReaderMode('everyday')}
+                        className={`py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
+                          readerMode === 'everyday'
+                            ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
+                            : 'text-[var(--ink-muted)]'
+                        }`}
+                      >
+                        Everyday Guidance
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setReaderMode('scholar')}
+                        className={`py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
+                          readerMode === 'scholar'
+                            ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
+                            : 'text-[var(--ink-muted)]'
+                        }`}
+                      >
+                        Jyotish Scholar
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] text-[var(--ink-muted)] mb-1">Ayanamsha</label>
+                      <select
+                        value={ayanamsha}
+                        onChange={(e) => setAyanamsha(e.target.value as AyanamshaType)}
+                        className="w-full rounded border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-2 py-1 text-[11px]"
+                      >
+                        <option value="lahiri">Lahiri (Chitrapaksha)</option>
+                        <option value="kp">KP (Krishnamurti)</option>
+                        <option value="raman">B.V. Raman</option>
+                        <option value="yukteshwar">Sri Yukteshwar</option>
+                        <option value="true_citra">True Citra</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] text-[var(--ink-muted)] mb-1">Chart Style</label>
+                      <select
+                        value={chartStyle}
+                        onChange={(e) => setChartStyle(e.target.value as ChartStyle)}
+                        className="w-full rounded border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-2 py-1 text-[11px]"
+                      >
+                        <option value="north">North Indian</option>
+                        <option value="south">South Indian</option>
+                        <option value="east">East Indian</option>
+                        <option value="wheel">Celestial Wheel</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setUseTrueNode((v) => !v)}
+                      className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-2 py-1.5 text-[11px] font-mono-tech text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                    >
+                      {useTrueNode ? 'True Rahu' : 'Mean Rahu'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setUseTopocentricMoon((v) => !v)}
+                      className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-2 py-1.5 text-[11px] font-mono-tech text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                      title="Apply topocentric parallax correction for Moon"
+                    >
+                      {useTopocentricMoon ? 'Topo Moon' : 'Geo Moon'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHouseSystem((h) => (h === 'whole_sign' ? 'sripati' : 'whole_sign'))}
+                      className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-2 py-1.5 text-[11px] font-mono-tech text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                    >
+                      {houseSystem === 'sripati' ? 'Sripati Bhava' : 'Whole Sign'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDashaYearDays((d) => (d === 365.2425 ? 360 : 365.2425))}
+                      className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-2 py-1.5 text-[11px] font-mono-tech text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                    >
+                      {dashaYearDays === 360 ? '360d Savana' : '365.24d Solar'}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1 border-t border-[var(--border-hairline)]">
+                    <span className="text-[11px] text-[var(--ink-muted)]">Birth Time Nudge</span>
+                    <div className="inline-flex items-center gap-0.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-1.5 py-0.5 text-[11px] font-mono-tech">
+                      <button
+                        type="button"
+                        onClick={() => setTimeNudgeMinutes((m) => Math.max(-15, m - 1))}
+                        className="px-1.5 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                      >
+                        -1m
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTimeNudgeMinutes(0)}
+                        className={`px-1.5 font-semibold cursor-pointer ${timeNudgeMinutes !== 0 ? 'text-[var(--accent-sindoor)]' : 'text-[var(--ink-muted)]'}`}
+                      >
+                        {timeNudgeMinutes === 0 ? '±0m' : `${timeNudgeMinutes > 0 ? '+' : ''}${timeNudgeMinutes}m`}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTimeNudgeMinutes((m) => Math.min(15, m + 1))}
+                        className="px-1.5 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                      >
+                        +1m
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Native Metadata & Astronomical Settings Row */}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs border-t border-[var(--border-hairline)] pt-2">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[var(--ink-secondary)]">
-              <span className="font-semibold text-[var(--ink-primary)]">{activeInput.name}</span>
-              <span className="font-mono-tech">
-                {activeInput.date} · {effectiveTime}
-                {timeNudgeMinutes !== 0 ? ` (${timeNudgeMinutes > 0 ? '+' : ''}${timeNudgeMinutes}m)` : ''}
-              </span>
-              <span>{activeInput.placeName}</span>
-              <span className="text-[var(--accent-sindoor)] font-medium">
-                {ui.lagnaLabel}: {localizedLagna} · {ui.moonLabel}: {localizedMoon}
-              </span>
-            </div>
+          {/* 5 Grouped Hubs + Contextual Sub-Tabs */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2">
+            <nav className="flex items-center gap-1 overflow-x-auto" aria-label="Primary Hubs">
+              {HUB_DEFINITIONS.map((hub) => {
+                const isActiveHub = activeHub.id === hub.id;
+                return (
+                  <button
+                    key={hub.id}
+                    type="button"
+                    onClick={() => {
+                      if (!isActiveHub) setActiveTab(hub.tabs[0]);
+                    }}
+                    className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                      isActiveHub
+                        ? 'bg-[var(--ink-primary)] text-[var(--bg-surface)]'
+                        : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
+                    }`}
+                  >
+                    {hub.label}
+                  </button>
+                );
+              })}
+            </nav>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={ayanamsha}
-                onChange={(e) => setAyanamsha(e.target.value as AyanamshaType)}
-                aria-label="Ayanamsha System"
-                className="rounded border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-2 py-1 text-[11px] font-medium text-[var(--ink-primary)]"
-              >
-                <option value="lahiri">Lahiri (Chitrapaksha)</option>
-                <option value="kp">KP (Krishnamurti)</option>
-                <option value="raman">B.V. Raman</option>
-                <option value="yukteshwar">Sri Yukteshwar</option>
-                <option value="true_citra">True Citra (Spica=180°)</option>
-              </select>
-
-              <select
-                value={chartStyle}
-                onChange={(e) => setChartStyle(e.target.value as ChartStyle)}
-                aria-label="Kundali Chart Style"
-                className="rounded border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-2 py-1 text-[11px] font-medium text-[var(--ink-primary)]"
-              >
-                <option value="north">North Indian (Diamond)</option>
-                <option value="south">South Indian (Square)</option>
-                <option value="east">East Indian (Maithili)</option>
-                <option value="wheel">Celestial Ecliptic Wheel</option>
-              </select>
-
-              <button
-                type="button"
-                onClick={() => setUseTrueNode((v) => !v)}
-                className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-2 py-1 text-[11px] font-mono-tech text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-                title="Toggle True vs Mean Lunar Node (Rahu/Ketu)"
-              >
-                {useTrueNode ? 'True Rahu' : 'Mean Rahu'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setDashaYearDays((d) => (d === 365.2425 ? 360 : 365.2425))}
-                className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-2 py-1 text-[11px] font-mono-tech text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-                title="Switch Vimshottari/Yogini/Chara Dasha Year Length: 365.2425 Solar vs 360 Savana days"
-              >
-                {dashaYearDays === 360 ? '360d Savana' : '365.24d Solar'}
-              </button>
-
-              <div className="inline-flex items-center gap-0.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-1.5 py-0.5 text-[10px] font-mono-tech" title="Birth Time Sensitivity Nudge (±15 min for borderline Lagna / D-9 checks)">
-                <button
-                  type="button"
-                  onClick={() => setTimeNudgeMinutes((m) => Math.max(-15, m - 1))}
-                  className="px-1 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
-                >
-                  -1m
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTimeNudgeMinutes(0)}
-                  className={`px-1 font-semibold cursor-pointer ${timeNudgeMinutes !== 0 ? 'text-[var(--accent-sindoor)]' : 'text-[var(--ink-muted)]'}`}
-                >
-                  {timeNudgeMinutes === 0 ? '±0m' : `${timeNudgeMinutes > 0 ? '+' : ''}${timeNudgeMinutes}m`}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTimeNudgeMinutes((m) => Math.min(15, m + 1))}
-                  className="px-1 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
-                >
-                  +1m
-                </button>
-              </div>
-            </div>
+            <nav className="flex items-center gap-1 overflow-x-auto" aria-label="Jyotish Sections">
+              {activeHub.tabs.map((tabId) => {
+                const t = tabs.find((x) => x.id === tabId)!;
+                const active = activeTab === tabId;
+                return (
+                  <button
+                    key={tabId}
+                    type="button"
+                    onClick={() => setActiveTab(tabId)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[var(--accent-sindoor)]/12 text-[var(--accent-sindoor)] border border-[var(--accent-sindoor)]/35'
+                        : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]/70'
+                    }`}
+                  >
+                    {t.icon}
+                    {TAB_TRANSLATIONS[tabId][lang]}
+                  </button>
+                );
+              })}
+            </nav>
           </div>
-
-          {/* Primary Navigation Tabs */}
-          <nav className="flex items-center gap-1.5 overflow-x-auto pt-1 pb-0.5" aria-label="Jyotish Sections">
-            {tabs.map((t) => {
-              const active = activeTab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setActiveTab(t.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                    active
-                      ? 'bg-[var(--ink-primary)] text-[var(--bg-surface)]'
-                      : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
-                  }`}
-                >
-                  {t.icon}
-                  {TAB_TRANSLATIONS[t.id][lang]}
-                </button>
-              );
-            })}
-          </nav>
         </div>
       </header>
 
@@ -569,7 +768,35 @@ export default function App() {
           />
         </Suspense>
       )}
+
+      <ChartCompareModal
+        open={showCompareModal}
+        chart={chart}
+        chartStyle={chartStyle}
+        onClose={() => setShowCompareModal(false)}
+      />
+
+      <CommandPaletteModal
+        open={showCmdPalette}
+        onClose={() => setShowCmdPalette(false)}
+        tabs={tabs.map((t) => ({ id: t.id, label: TAB_TRANSLATIONS[t.id][lang] }))}
+        profiles={allProfiles}
+        onSelectTab={(tab) => setActiveTab(tab)}
+        onSelectProfile={(p) => {
+          setActiveInput(p);
+          setTimeNudgeMinutes(0);
+        }}
+        onRunAction={(act) => {
+          if (act === 'new') setModalMode('new');
+          if (act === 'compare') setShowCompareModal(true);
+          if (act === 'prashna') handlePrashnaNow();
+          if (act === 'pdf') setShowPdfModal(true);
+          if (act === 'theme') setTheme((t) => (t === 'almanac' ? 'observatory' : 'almanac'));
+          if (act === 'reader') setReaderMode((m) => (m === 'everyday' ? 'scholar' : 'everyday'));
+        }}
+      />
     </div>
+    </ReaderModeProvider>
     </LanguageProvider>
   );
 }

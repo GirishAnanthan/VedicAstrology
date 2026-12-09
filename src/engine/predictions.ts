@@ -15,15 +15,19 @@ import {
 } from '../knowledge/interpretations';
 import {
   computeEffectivePlanetProfile,
+  getActiveYogasForPlanets,
   synthesizeHouseAspectAndYuti,
 } from './accuracyModifiers';
+import { getDignityInSign } from './vargas';
 
 export interface DomainReading {
   id: string;
   title: string;
   sanskrit: string;
+  score: number; // 0..100 holistic calibrated score
   rating: 'Exceptional' | 'Strong' | 'Balanced' | 'Developing';
   keyFactors: string[];
+  scoreDrivers: string[];
   summary: string;
 }
 
@@ -81,20 +85,6 @@ export interface FullReading {
   upayas: UpayaRecommendation[];
 }
 
-function dignityScore(d: PlanetPosition['dignity']): number {
-  switch (d) {
-    case 'Exalted': return 5;
-    case 'Moolatrikona': return 4.5;
-    case 'Own Sign': return 4;
-    case 'Great Friend': return 3.5;
-    case 'Friend': return 3;
-    case 'Neutral': return 2;
-    case 'Enemy': return 1;
-    case 'Great Enemy': return 0.5;
-    case 'Debilitated': return 0;
-  }
-}
-
 function plainDignity(d: PlanetPosition['dignity']): string {
   switch (d) {
     case 'Exalted': return 'at peak strength';
@@ -109,10 +99,10 @@ function plainDignity(d: PlanetPosition['dignity']): string {
   }
 }
 
-function getRating(score: number): DomainReading['rating'] {
-  if (score >= 4.2) return 'Exceptional';
-  if (score >= 3.2) return 'Strong';
-  if (score >= 2.2) return 'Balanced';
+function getRatingFromPct(pct: number): DomainReading['rating'] {
+  if (pct >= 78) return 'Exceptional';
+  if (pct >= 62) return 'Strong';
+  if (pct >= 46) return 'Balanced';
   return 'Developing';
 }
 
@@ -125,7 +115,6 @@ export function synthesizeChartReading(chart: KundaliChart): FullReading {
   const lagnaMeta = LAGNA_PROFILES[asc.signIndex];
   const lagnaLord = chart.planets[asc.lord];
   const moon = chart.planets.Moon;
-  const sun = chart.planets.Sun;
   const moonNak = NAKSHATRAS[moon.nakshatraIndex];
   const ak = chart.jaiminiKarakas[0];
 
@@ -184,28 +173,75 @@ export function synthesizeChartReading(chart: KundaliChart): FullReading {
     };
   });
 
-  // 6 Life Domain Readings in plain English
+  // Active MD/AD planets for domain timing resonance
+  const curMD = chart.vimshottariDashas.find((d) => d.isCurrent) ?? chart.vimshottariDashas[0];
+  const curAD = curMD?.children?.find((d) => d.isCurrent) ?? curMD?.children?.[0] ?? null;
+  const activeDashaPlanets = new Set<PlanetId>(
+    [curMD?.planet, curAD?.planet].filter((p): p is PlanetId => Boolean(p))
+  );
+
+  const d1SignsMap = Object.fromEntries(
+    chart.planetList.map((p) => [p.id, p.signIndex])
+  ) as Record<PlanetId, number>;
+
+  const vargaBonus = (pid: PlanetId, vargaId: 'D4' | 'D9' | 'D10' | 'D24' | 'D27'): { delta: number; note: string } => {
+    const vSign = chart.vargas[vargaId].planetSigns[pid];
+    const dig = getDignityInSign(pid, vSign, null, d1SignsMap).dignity;
+    if (dig === 'Exalted' || dig === 'Moolatrikona' || dig === 'Own Sign') {
+      return { delta: 7, note: `${pid} ${dig} in ${vargaId}` };
+    }
+    if (dig === 'Debilitated') {
+      return { delta: -6, note: `${pid} cautious in ${vargaId}` };
+    }
+    return { delta: 1, note: `${pid} steady in ${vargaId}` };
+  };
+
+  const clampPct = (n: number) => Math.max(25, Math.min(98, Math.round(n)));
+
+  // 6 Life Domain Readings using holistic EffectivePlanetProfile + Yogas + Vargas + Dasha resonance
   const h10 = chart.bhavas[9];
   const l10 = chart.planets[h10.lord];
+  const l10Eff = computeEffectivePlanetProfile(chart, l10.id);
+  const careerYogas = getActiveYogasForPlanets(chart, [l10.id, ...h10.occupants]).filter(
+    (y) => y.category === 'Raja Yoga' || y.category === 'Pancha Mahapurusha' || y.polarity === 'Cancelled'
+  );
+  const d10Bonus = vargaBonus(l10.id, 'D10');
+  const h10Aspect = synthesizeHouseAspectAndYuti(chart, 10);
   const d10Asc = SIGNS[chart.vargas.D10.ascendantSignIndex].name;
-  const careerScore =
-    dignityScore(l10.dignity) * 0.5 +
-    (h10.savBindus >= 28 ? 1.5 : 0.8) +
-    ([1, 4, 5, 7, 9, 10, 11].includes(l10.houseWholeSign) ? 1.2 : 0.5);
+  const careerDashaBoost = activeDashaPlanets.has(l10.id) || h10.occupants.some((o) => activeDashaPlanets.has(o)) ? 6 : 0;
+  const careerPct = clampPct(
+    36 +
+      l10Eff.effectiveScore * 3.8 +
+      (h10.savBindus >= 28 ? 8 : 3) +
+      ([1, 4, 5, 7, 9, 10, 11].includes(l10.houseWholeSign) ? 7 : 2) +
+      Math.min(10, careerYogas.length * 4) +
+      d10Bonus.delta +
+      h10Aspect.netDelta * 3 +
+      careerDashaBoost
+  );
+  const careerDrivers = [
+    `${l10.id} effective ${l10Eff.effectiveScore}/10 (${l10Eff.label})`,
+    d10Bonus.note,
+    ...(careerYogas.length > 0 ? [`${careerYogas[0].name} active`] : []),
+    ...(careerDashaBoost > 0 ? [`Activated by current ${curMD?.planet}/${curAD?.planet ?? ''} Dasha`] : []),
+  ];
   const careerDomain: DomainReading = {
     id: 'career',
     title: 'Career, Purpose & Reputation',
     sanskrit: 'What drives your professional growth',
-    rating: getRating(careerScore),
+    score: careerPct,
+    rating: getRatingFromPct(careerPct),
     keyFactors: [
-      `Career planet ${l10.id} is ${plainDignity(l10.dignity)}`,
+      `Career planet ${l10.id}: ${l10Eff.label} (${l10Eff.effectiveScore}/10)`,
       `Focuses on ${areaFocus(l10.houseWholeSign)}`,
       `Career sub-chart: ${d10Asc}`,
     ],
+    scoreDrivers: careerDrivers,
     summary:
-      `Your professional path is shaped by ${SIGNS[h10.signIndex].name} qualities and guided by ${l10.id}, which is ${plainDignity(l10.dignity)} and links your career to ${areaFocus(l10.houseWholeSign)}. ` +
+      `Your professional path is shaped by ${SIGNS[h10.signIndex].name} qualities and guided by ${l10.id}, which scores ${l10Eff.effectiveScore}/10 overall (${l10Eff.label.toLowerCase()}) and links your career to ${areaFocus(l10.houseWholeSign)}. ` +
       `${h10.occupants.length ? `Having ${h10.occupants.join(' and ')} directly in your career zone adds visible momentum and distinct strengths to your public role. ` : ''}` +
-      `Your career strength also aligns naturally with ${chart.jaiminiKarakas[1].planet} qualities: ${PLANET_META[chart.jaiminiKarakas[1].planet].karakatva.toLowerCase()}.`,
+      `${careerYogas.length > 0 ? `Your chart also activates ${careerYogas[0].name}, elevating long-term leadership potential. ` : ''}` +
+      `Your career strength aligns naturally with ${chart.jaiminiKarakas[1].planet} qualities: ${PLANET_META[chart.jaiminiKarakas[1].planet].karakatva.toLowerCase()}.`,
   };
 
   const h2 = chart.bhavas[1];
@@ -213,66 +249,111 @@ export function synthesizeChartReading(chart: KundaliChart): FullReading {
   const l2 = chart.planets[h2.lord];
   const l11 = chart.planets[h11.lord];
   const jup = chart.planets.Jupiter;
-  const wealthScore =
-    (dignityScore(l2.dignity) + dignityScore(l11.dignity)) * 0.35 +
-    (h11.savBindus >= 28 ? 1.2 : 0.6) +
-    (chart.yogas.some((y) => y.category === 'Dhana Yoga') ? 1.0 : 0.3);
+  const l2Eff = computeEffectivePlanetProfile(chart, l2.id);
+  const l11Eff = computeEffectivePlanetProfile(chart, l11.id);
+  const jupEff = computeEffectivePlanetProfile(chart, 'Jupiter');
+  const dhanaYogas = getActiveYogasForPlanets(chart, [l2.id, l11.id, 'Jupiter']).filter(
+    (y) => y.category === 'Dhana Yoga' || y.category === 'Raja Yoga'
+  );
+  const d4Bonus = vargaBonus(l11.id, 'D4');
+  const wealthDashaBoost = activeDashaPlanets.has(l2.id) || activeDashaPlanets.has(l11.id) ? 5 : 0;
+  const wealthPct = clampPct(
+    32 +
+      (l2Eff.effectiveScore + l11Eff.effectiveScore) * 2.2 +
+      jupEff.effectiveScore * 1.1 +
+      (h11.savBindus >= 28 ? 8 : 3) +
+      Math.min(10, dhanaYogas.length * 4) +
+      d4Bonus.delta +
+      wealthDashaBoost
+  );
   const wealthDomain: DomainReading = {
     id: 'wealth',
     title: 'Money, Savings & Property',
     sanskrit: 'How you earn, save, and build assets',
-    rating: getRating(wealthScore),
+    score: wealthPct,
+    rating: getRatingFromPct(wealthPct),
     keyFactors: [
-      `Savings planet ${l2.id}: ${plainDignity(l2.dignity)}`,
-      `Income planet ${l11.id}: ${plainDignity(l11.dignity)}`,
+      `Savings planet ${l2.id}: ${l2Eff.label} (${l2Eff.effectiveScore}/10)`,
+      `Income planet ${l11.id}: ${l11Eff.label} (${l11Eff.effectiveScore}/10)`,
       h11.savBindus >= 30 ? 'Strong natural income flow' : 'Steady income potential',
     ],
+    scoreDrivers: [
+      `${l2.id} ${l2Eff.effectiveScore}/10 · ${l11.id} ${l11Eff.effectiveScore}/10`,
+      `11th SAV ${h11.savBindus} bindus`,
+      d4Bonus.note,
+      ...(dhanaYogas.length > 0 ? [`${dhanaYogas[0].name}`] : []),
+    ],
     summary:
-      `Your financial stability comes from how your savings planet (${l2.id}, ${plainDignity(l2.dignity)}) works with your income planet (${l11.id}, connected to ${areaFocus(l11.houseWholeSign)}). ` +
+      `Your financial stability comes from how your savings planet (${l2.id}, ${l2Eff.label.toLowerCase()}) works with your income planet (${l11.id}, connected to ${areaFocus(l11.houseWholeSign)}). ` +
       `${h11.savBindus >= 30 ? 'Your chart shows strong natural support for steady earnings and meeting financial goals. ' : ''}` +
-      `Jupiter, the planet of abundance, helps you grow long-term assets best through ${areaFocus(jup.houseWholeSign)}.`,
+      `Jupiter (${jupEff.effectiveScore}/10), the planet of abundance, helps you grow long-term assets best through ${areaFocus(jup.houseWholeSign)}.`,
   };
 
   const h7 = chart.bhavas[6];
   const l7 = chart.planets[h7.lord];
-  const ven = chart.planets.Venus;
+  const l7Eff = computeEffectivePlanetProfile(chart, l7.id);
+  const venEff = computeEffectivePlanetProfile(chart, 'Venus');
   const dk = chart.jaiminiKarakas[6];
   const d9Asc = SIGNS[chart.vargas.D9.ascendantSignIndex].name;
-  const relScore =
-    dignityScore(l7.dignity) * 0.45 +
-    dignityScore(ven.dignity) * 0.35 +
-    (h7.savBindus >= 26 ? 1.0 : 0.5);
+  const d9RelBonus = vargaBonus(l7.id, 'D9');
+  const h7Aspect = synthesizeHouseAspectAndYuti(chart, 7);
+  const relPct = clampPct(
+    34 +
+      l7Eff.effectiveScore * 2.5 +
+      venEff.effectiveScore * 2.2 +
+      (h7.savBindus >= 26 ? 7 : 3) +
+      d9RelBonus.delta +
+      h7Aspect.netDelta * 3
+  );
   const relDomain: DomainReading = {
     id: 'relationships',
     title: 'Marriage, Love & Partnerships',
     sanskrit: 'What you seek and build in close bonds',
-    rating: getRating(relScore),
+    score: relPct,
+    rating: getRatingFromPct(relPct),
     keyFactors: [
-      `Partnership planet ${l7.id}: ${plainDignity(l7.dignity)}`,
-      `Venus (love & harmony): ${plainDignity(ven.dignity)}`,
+      `Partnership planet ${l7.id}: ${l7Eff.label} (${l7Eff.effectiveScore}/10)`,
+      `Venus (love & harmony): ${venEff.label} (${venEff.effectiveScore}/10)`,
       `Partner style influenced by ${dk.planet}`,
     ],
+    scoreDrivers: [
+      `${l7.id} effective ${l7Eff.effectiveScore}/10`,
+      `Venus ${venEff.effectiveScore}/10 (D-9 ${venEff.d9Dignity})`,
+      d9RelBonus.note,
+    ],
     summary:
-      `In committed relationships, you value ${SIGNS[h7.signIndex].name.toLowerCase()} qualities, with ${l7.id} (${plainDignity(l7.dignity)}) connecting partnership to ${areaFocus(l7.houseWholeSign)}. ` +
+      `In committed relationships, you value ${SIGNS[h7.signIndex].name.toLowerCase()} qualities, with ${l7.id} (${l7Eff.label.toLowerCase()}) connecting partnership to ${areaFocus(l7.houseWholeSign)}. ` +
       `Your long-term marriage pattern (${d9Asc} influence) matures smoothly over time, and you tend to attract partners who express ${dk.planet} traits such as ${PLANET_META[dk.planet].karakatva.split(',')[0].toLowerCase()} and ${PLANET_META[dk.planet].karakatva.split(',')[1]?.trim().toLowerCase() || 'authenticity'}.`,
   };
 
   const h5 = chart.bhavas[4];
   const l5 = chart.planets[h5.lord];
   const mer = chart.planets.Mercury;
-  const eduScore =
-    dignityScore(l5.dignity) * 0.4 +
-    dignityScore(mer.dignity) * 0.4 +
-    (chart.shadbala.Mercury.isStrong ? 1.0 : 0.4);
+  const l5Eff = computeEffectivePlanetProfile(chart, l5.id);
+  const merEff = computeEffectivePlanetProfile(chart, 'Mercury');
+  const d24Bonus = vargaBonus('Mercury', 'D24');
+  const eduPct = clampPct(
+    35 +
+      l5Eff.effectiveScore * 2.4 +
+      merEff.effectiveScore * 2.4 +
+      (chart.shadbala.Mercury.isStrong ? 7 : 3) +
+      d24Bonus.delta
+  );
   const eduDomain: DomainReading = {
     id: 'education',
     title: 'Learning, Intellect & Creativity',
     sanskrit: 'How you think, study, and create',
-    rating: getRating(eduScore),
+    score: eduPct,
+    rating: getRatingFromPct(eduPct),
     keyFactors: [
-      `Creativity planet ${l5.id}: ${plainDignity(l5.dignity)}`,
-      `Mercury (mind & speech): ${chart.shadbala.Mercury.isStrong ? 'Strong' : 'Balanced'}`,
+      `Creativity planet ${l5.id}: ${l5Eff.label} (${l5Eff.effectiveScore}/10)`,
+      `Mercury (mind & speech): ${merEff.label} (${merEff.effectiveScore}/10)`,
       `Higher study flavor: ${SIGNS[chart.vargas.D24.ascendantSignIndex].name}`,
+    ],
+    scoreDrivers: [
+      `${l5.id} ${l5Eff.effectiveScore}/10 · Mercury ${merEff.effectiveScore}/10`,
+      d24Bonus.note,
+      chart.shadbala.Mercury.isStrong ? 'Strong Mercury Shadbala' : 'Balanced Mercury Shadbala',
     ],
     summary:
       `Your thinking style blends ${l5.id} (linked to ${areaFocus(l5.houseWholeSign)}) with Mercury’s focus on ${areaFocus(mer.houseWholeSign)}. ` +
@@ -282,41 +363,63 @@ export function synthesizeChartReading(chart: KundaliChart): FullReading {
   const h1 = chart.bhavas[0];
   const h6 = chart.bhavas[5];
   const h8 = chart.bhavas[7];
-  const healthScore =
-    dignityScore(lagnaLord.dignity) * 0.4 +
-    dignityScore(sun.dignity) * 0.3 +
-    (chart.shadbala.Sun.isStrong ? 0.8 : 0.4) +
-    (h1.savBindus >= 28 ? 0.8 : 0.4);
+  const lagnaEff = computeEffectivePlanetProfile(chart, lagnaLord.id);
+  const sunEff = computeEffectivePlanetProfile(chart, 'Sun');
+  const d27Bonus = vargaBonus(lagnaLord.id, 'D27');
+  const healthPct = clampPct(
+    34 +
+      lagnaEff.effectiveScore * 2.8 +
+      sunEff.effectiveScore * 1.9 +
+      (chart.shadbala.Sun.isStrong ? 6 : 2) +
+      (h1.savBindus >= 28 ? 7 : 3) +
+      d27Bonus.delta
+  );
   const healthDomain: DomainReading = {
     id: 'health',
     title: 'Health, Energy & Resilience',
     sanskrit: 'Physical stamina and wellbeing habits',
-    rating: getRating(healthScore),
+    score: healthPct,
+    rating: getRatingFromPct(healthPct),
     keyFactors: [
-      `Vitality planet ${lagnaLord.id}: ${plainDignity(lagnaLord.dignity)}`,
-      `Sun (core energy): ${plainDignity(sun.dignity)}`,
+      `Vitality planet ${lagnaLord.id}: ${lagnaEff.label} (${lagnaEff.effectiveScore}/10)`,
+      `Sun (core energy): ${sunEff.label} (${sunEff.effectiveScore}/10)`,
       h1.savBindus >= 28 ? 'Strong natural physical resilience' : 'Benefits from steady routines',
     ],
+    scoreDrivers: [
+      `Lagna lord ${lagnaLord.id} ${lagnaEff.effectiveScore}/10`,
+      `Sun ${sunEff.effectiveScore}/10 · 1st SAV ${h1.savBindus}`,
+      d27Bonus.note,
+    ],
     summary:
-      `${lagnaMeta.bodyConstitution} Overall stamina rests on ${lagnaLord.id} (${plainDignity(lagnaLord.dignity)}) and the Sun (${plainDignity(sun.dignity)}). ` +
+      `${lagnaMeta.bodyConstitution} Overall stamina rests on ${lagnaLord.id} (${lagnaEff.label.toLowerCase()}) and the Sun (${sunEff.label.toLowerCase()}). ` +
       `Keeping consistent sleep, hydration, and stress-release habits protects you during busier or more demanding ${h6.lord} and ${h8.lord} periods.`,
   };
 
   const h9 = chart.bhavas[8];
   const ket = chart.planets.Ketu;
-  const spirScore =
-    dignityScore(chart.planets[h9.lord].dignity) * 0.4 +
-    dignityScore(jup.dignity) * 0.4 +
-    ([1, 4, 5, 8, 9, 12].includes(ket.houseWholeSign) ? 1.1 : 0.5);
+  const l9Eff = computeEffectivePlanetProfile(chart, h9.lord);
+  const ketEff = computeEffectivePlanetProfile(chart, 'Ketu');
+  const spirPct = clampPct(
+    35 +
+      l9Eff.effectiveScore * 2.4 +
+      jupEff.effectiveScore * 2.2 +
+      ([1, 4, 5, 8, 9, 12].includes(ket.houseWholeSign) ? 9 : 4) +
+      (ketEff.effectiveScore >= 5.5 ? 4 : 1)
+  );
   const spirDomain: DomainReading = {
     id: 'spirituality',
     title: 'Purpose, Wisdom & Inner Peace',
     sanskrit: 'Beliefs, intuition, and spiritual growth',
-    rating: getRating(spirScore),
+    score: spirPct,
+    rating: getRatingFromPct(spirPct),
     keyFactors: [
       `Wisdom planet ${h9.lord} focuses on ${areaFocus(h9.lordHouse)}`,
       `Intuition guided through ${areaFocus(ket.houseWholeSign)}`,
       `Soul guide: ${ak.planet}`,
+    ],
+    scoreDrivers: [
+      `9th lord ${h9.lord} ${l9Eff.effectiveScore}/10`,
+      `Jupiter ${jupEff.effectiveScore}/10 · Ketu H${ket.houseWholeSign}`,
     ],
     summary:
       `Your inner sense of meaning draws on ${SIGNS[h9.signIndex].name} ideals and quiet intuitive insight around ${areaFocus(ket.houseWholeSign)}. ` +

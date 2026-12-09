@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MapPin, Search, X } from 'lucide-react';
 import type { BirthInput } from '../engine/types';
 import { CITIES, type CityLocation } from '../data/cities';
@@ -32,11 +32,14 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
   const [latitude, setLatitude] = useState(String(initial?.latitude ?? 28.6139));
   const [longitude, setLongitude] = useState(String(initial?.longitude ?? 77.209));
   const [tzMinutes, setTzMinutes] = useState(String(initial?.timezoneOffsetMinutes ?? 330));
+  const [elevationMeters, setElevationMeters] = useState(String(initial?.elevationMeters ?? 0));
+  const [birthTimeUncertain, setBirthTimeUncertain] = useState(Boolean(initial?.birthTimeUncertain));
   const [gender, setGender] = useState<'male' | 'female' | 'other'>(initial?.gender || 'male');
   const [cityQuery, setCityQuery] = useState('');
   const [onlineResults, setOnlineResults] = useState<CityLocation[]>([]);
   const [searchingOnline, setSearchingOnline] = useState(false);
   const [lookupStatus, setLookupStatus] = useState<string | null>(null);
+  const skipNextDebounceRef = useRef(false);
 
   const filteredCities = useMemo(() => {
     const q = cityQuery.trim().toLowerCase();
@@ -173,6 +176,7 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
     const lat = Number(latitude);
     const lon = Number(longitude);
     const tz = Number(tzMinutes);
+    const elev = Number(elevationMeters) || 0;
     if (!date || Number.isNaN(lat) || Number.isNaN(lon) || Number.isNaN(tz)) return;
     onSave({
       id: initial?.id && !initial.id.startsWith('prashna') ? initial.id : `custom-${Date.now()}`,
@@ -182,12 +186,29 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
       latitude: lat,
       longitude: lon,
       timezoneOffsetMinutes: tz,
+      elevationMeters: elev,
+      birthTimeUncertain,
       placeName: placeName.trim() || `${lat.toFixed(2)}, ${lon.toFixed(2)}`,
       ayanamsha: initial?.ayanamsha || 'lahiri',
       useTrueNode: initial?.useTrueNode ?? true,
       gender,
     });
   };
+
+  // Auto-debounced global city lookup when typing >= 3 chars
+  useEffect(() => {
+    const q = cityQuery.trim();
+    if (skipNextDebounceRef.current) {
+      skipNextDebounceRef.current = false;
+      return;
+    }
+    if (q.length < 3) return;
+    const timer = setTimeout(() => {
+      void handleOnlineSearch();
+    }, 500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cityQuery]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]">
@@ -241,7 +262,7 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
                 Date of Birth
@@ -267,6 +288,35 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
                 className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-3 py-2 text-sm font-mono-tech text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-brass)]"
               />
             </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
+                Elevation (meters)
+              </label>
+              <input
+                type="number"
+                value={elevationMeters}
+                onChange={(e) => setElevationMeters(e.target.value)}
+                title="Altitude above sea level improves sunrise/sunset and Gulika precision"
+                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-3 py-2 text-sm font-mono-tech text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-brass)]"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <label className="inline-flex items-center gap-2 text-[var(--ink-secondary)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={birthTimeUncertain}
+                onChange={(e) => setBirthTimeUncertain(e.target.checked)}
+                className="accent-[var(--accent-sindoor)]"
+              />
+              Approximate / uncertain birth time (highlights Moon/Dasha strengths &amp; BTR)
+            </label>
+            {date && date < '1945-10-16' && (
+              <span className="px-2 py-0.5 rounded bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)] font-mono-tech text-[10px]">
+                Historical Timezone Check Active ({date < '1906-01-01' ? 'Pre-1906 LMT' : '1942-45 War Time'})
+              </span>
+            )}
           </div>
 
           {/* City Picker */}
