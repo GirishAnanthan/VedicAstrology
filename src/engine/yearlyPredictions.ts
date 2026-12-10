@@ -13,9 +13,11 @@ import { computeVarshaphala } from './varshaphala';
 export interface YearlyAstronomicalAlert {
   planet: PlanetId;
   kind: 'Retrograde (Vakri)' | 'Combustion (Tara Asta)';
+  plainKind?: string;
   startDate: string;
   endDate: string;
   advice: string;
+  scholarNote?: string;
 }
 
 export interface YearlyCategoryScore {
@@ -43,10 +45,13 @@ export interface YearlyTransitSpan {
 
 export interface YearlyMajorTransit {
   planet: PlanetId;
+  plainTheme?: string;
   spans: YearlyTransitSpan[];
   headline: string;
+  plainHeadline?: string;
   reading: string;
   remedyNote: string;
+  scholarNote?: string;
 }
 
 export interface YearlyQuarterlyOutlook {
@@ -75,6 +80,7 @@ export interface YearlyMonthForecast {
   jupKakshya?: string;
   focusArea: string;
   summary: string;
+  scholarNote?: string;
 }
 
 export interface YearlyHoroscopeReport {
@@ -86,7 +92,14 @@ export interface YearlyHoroscopeReport {
     | 'Mixed — Effort & Strategy'
     | 'Karmic Restructuring';
   executiveSummary: string;
-  activeDashaWindows: Array<{ label: string; startDate: string; endDate: string; focus: string }>;
+  activeDashaWindows: Array<{
+    label: string;
+    plainLabel?: string;
+    startDate: string;
+    endDate: string;
+    focus: string;
+    scholarNote?: string;
+  }>;
   categories: YearlyCategoryScore[];
   majorTransits: YearlyMajorTransit[];
   quarters: YearlyQuarterlyOutlook[];
@@ -140,7 +153,46 @@ function houseFrom(signIdx: number, baseSignIdx: number): number {
 }
 
 function areaText(house: number): string {
-  return BHAVA_METADATA[house]?.themes.slice(0, 2).join(' and ').toLowerCase() || `house ${house}`;
+  const PLAIN_HOUSE_AREAS: Record<number, string> = {
+    1: 'personal energy, health, and confidence',
+    2: 'money, savings, and family life',
+    3: 'communication, skills, and short trips',
+    4: 'home, emotional peace, and property',
+    5: 'creativity, love, children, and learning',
+    6: 'daily work routine, wellness habits, and problem-solving',
+    7: 'marriage, close partnerships, and collaborations',
+    8: 'deep personal growth, shared finances, and resilience',
+    9: 'good fortune, mentors, higher study, and long journeys',
+    10: 'career, public reputation, and achievements',
+    11: 'income growth, friendships, and fulfilling goals',
+    12: 'rest, quiet planning, travel abroad, and inner peace',
+  };
+  return PLAIN_HOUSE_AREAS[house] ?? (BHAVA_METADATA[house]?.themes.slice(0, 2).join(' and ').toLowerCase() || `area ${house}`);
+}
+
+const PLAIN_PLANET_THEME: Record<PlanetId, string> = {
+  Sun: 'confidence, leadership, and vitality',
+  Moon: 'emotional calm, home, and intuition',
+  Mars: 'energy, courage, and taking action',
+  Mercury: 'communication, smart planning, and learning',
+  Jupiter: 'growth, wisdom, mentors, and good fortune',
+  Venus: 'relationships, harmony, and financial comfort',
+  Saturn: 'patience, discipline, and lasting results',
+  Rahu: 'ambition, bold changes, and new horizons',
+  Ketu: 'reflection, inner clarity, and letting go',
+};
+
+function plainPlanetTheme(p: PlanetId): string {
+  return PLAIN_PLANET_THEME[p] ?? 'steady personal growth';
+}
+
+function fmtReadableSpan(startISO: string, endISO: string): string {
+  const fmt = (iso: string) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    if (!y || !m || !d) return iso;
+    return `${MONTH_NAMES[m - 1].slice(0, 3)} ${d}`;
+  };
+  return `${fmt(startISO)} – ${fmt(endISO)}`;
 }
 
 function getDashaAtDate(dashas: DashaNode[], ms: number): {
@@ -271,7 +323,7 @@ export function computeFullYearPredictions(
   // 2. Collect all active Vimshottari MD / AD intervals intersecting [Jan 1 .. Dec 31] of targetYear
   const jan1Ms = Date.UTC(targetYear, 0, 1, 0, 0, 0);
   const dec31Ms = Date.UTC(targetYear, 11, 31, 23, 59, 59);
-  const activeDashaWindows: Array<{ label: string; startDate: string; endDate: string; focus: string }> = [];
+  const activeDashaWindows: YearlyHoroscopeReport['activeDashaWindows'] = [];
 
   for (const md of natalChart.vimshottariDashas) {
     if (md.endDate.getTime() < jan1Ms || md.startDate.getTime() > dec31Ms) continue;
@@ -281,9 +333,11 @@ export function computeFullYearPredictions(
       const adPos = natalChart.planets[ad.planet];
       activeDashaWindows.push({
         label: `${md.planet} Mahadasha / ${ad.planet} Antardasha`,
+        plainLabel: `Focus on ${plainPlanetTheme(ad.planet)}`,
         startDate: fmtISO(new Date(Math.max(jan1Ms, ad.startDate.getTime()))),
         endDate: fmtISO(new Date(Math.min(dec31Ms, ad.endDate.getTime()))),
-        focus: `Activates House ${adPos.houseWholeSign} (${areaText(adPos.houseWholeSign)}) with ${ad.planet} ${adPos.dignity.toLowerCase()} in ${adPos.signName}.`,
+        focus: `This phase highlights ${areaText(adPos.houseWholeSign)}, encouraging ${plainPlanetTheme(ad.planet)}.`,
+        scholarNote: `House ${adPos.houseWholeSign} · ${ad.planet} ${adPos.dignity} in ${adPos.signName}`,
       });
     }
   }
@@ -292,9 +346,11 @@ export function computeFullYearPredictions(
     const adPos = natalChart.planets[midYearDasha.ad];
     activeDashaWindows.push({
       label: `${midYearDasha.md} Mahadasha / ${midYearDasha.ad} Antardasha`,
+      plainLabel: `Focus on ${plainPlanetTheme(midYearDasha.ad)}`,
       startDate: `${targetYear}-01-01`,
       endDate: `${targetYear}-12-31`,
-      focus: `Emphasizes House ${adPos.houseWholeSign} (${areaText(adPos.houseWholeSign)}).`,
+      focus: `This phase emphasizes ${areaText(adPos.houseWholeSign)} and ${plainPlanetTheme(midYearDasha.ad)}.`,
+      scholarNote: `House ${adPos.houseWholeSign} · ${midYearDasha.ad} ${adPos.dignity}`,
     });
   }
 
@@ -401,25 +457,31 @@ export function computeFullYearPredictions(
     const adHouseTheme = areaText(adPos.houseWholeSign);
     const sunNote =
       GOCHAR_FAVORABLE_SET.Sun.has(sunHM)
-        ? `Sun activates your House ${sunHL} (${areaText(sunHL)}), boosting visibility and momentum`
-        : `Sun moving through House ${sunHL} highlights ${areaText(sunHL)}`;
+        ? `Your confidence and visibility shine in ${areaText(sunHL)}`
+        : `Attention naturally turns toward ${areaText(sunHL)}`;
     const venMarsNote =
       GOCHAR_FAVORABLE_SET.Venus.has(venHM)
-        ? `Venus in House ${venHL} favors relationships and comfort`
+        ? `warmth and cooperation make relationships and daily comforts smoother`
         : GOCHAR_FAVORABLE_SET.Mars.has(marsHM)
-          ? `Mars in House ${marsHL} sparks decisive energy`
-          : `Mars in House ${marsHL} advises paced execution`;
+          ? `energy runs high for taking decisive, practical action`
+          : `steady pacing works much better than rushing`;
+    const jupSupportNote =
+      GOCHAR_FAVORABLE_SET.Jupiter.has(jupHM) && !jupVedha
+        ? `Overall luck and supportive timing are on your side`
+        : vedhaNotes.length > 0
+          ? `A minor background cross-current means you should double-check details before committing`
+          : `Quiet background preparation helps your plans mature`;
 
     const summary =
-      `Running ${dasha.md}/${dasha.ad} (PD: ${dasha.pd}) keeps focus on ${adHouseTheme}. ` +
-      `${sunNote}, while ${venMarsNote}. Jupiter stands in House ${jupHM} from Moon (SAV ${natalChart.ashtakavarga.sarva[jupSign]}, BAV ${jupKakshyaInfo.bavBindus}/8, ${jupKakshyaInfo.kakshyaLord} Kakshya ${jupKakshyaInfo.hasBindu ? 'with bindu' : 'quiet'})${vedhaNotes.length > 0 ? ` [${vedhaNotes[0]}]` : ''} — ${
+      `This month keeps your main focus on ${adHouseTheme}. ` +
+      `${sunNote}, while ${venMarsNote}. ${jupSupportNote} — ${
         rating === 'Peak Month'
-          ? 'ideal for bold launches, agreements, and visible milestones.'
+          ? 'an ideal window for important launches, agreements, and visible milestones.'
           : rating === 'Favorable'
-            ? 'steady positive headway for structured work and financial steps.'
+            ? 'great for steady progress on structured work and financial plans.'
             : rating === 'Balanced'
-              ? 'mixed pace rewards methodical follow-through over rushed risks.'
-              : 'prioritize rest, careful budgeting, and thoughtful communication.'
+              ? 'a mixed pace that rewards patient follow-through over big risks.'
+              : 'take extra care of rest, budgeting, and calm communication.'
       }`;
 
     months.push({
@@ -440,6 +502,7 @@ export function computeFullYearPredictions(
       jupKakshya: `${jupKakshyaInfo.kakshyaLord} (${jupKakshyaInfo.hasBindu ? 'Bindu' : '0'})`,
       focusArea,
       summary,
+      scholarNote: `${dasha.md}/${dasha.ad}/${dasha.pd} · Jupiter Moon H${jupHM} (SAV ${natalChart.ashtakavarga.sarva[jupSign]}, BAV ${jupKakshyaInfo.bavBindus}/8, ${jupKakshyaInfo.kakshyaLord} Kakshya)${vedhaNotes.length ? ` · ${vedhaNotes[0]}` : ''}`,
     });
   }
 
@@ -459,12 +522,12 @@ export function computeFullYearPredictions(
       munthaSign: varsha.muntha.signName,
       munthaHouse: varsha.muntha.houseInVarsha,
       scoreDelta: varshaDelta,
-      summary: `Varshaphala Year Lord is ${vPlanet} (${vPos.dignity}); Muntha sits in House ${varsha.muntha.houseInVarsha} (${varsha.muntha.signName}), ${
+      summary: `Your annual solar-return outlook spotlights ${areaText(varsha.muntha.houseInVarsha)}, ${
         varshaDelta > 0
-          ? 'reinforcing annual growth and timely breakthroughs'
+          ? 'reinforcing steady personal growth and timely breakthroughs'
           : varshaDelta < 0
-            ? 'advising steady pacing and extra discipline'
-            : 'giving balanced Tajika support'
+            ? 'advising patient pacing and thoughtful planning'
+            : 'offering balanced, steady support throughout the year'
       }.`,
     };
   } catch {
@@ -483,7 +546,7 @@ export function computeFullYearPredictions(
       ? {
           activeYogini: `${yogNode.yogini} (${yogNode.planet})`,
           activeCharaSign: charaNode.signName,
-          summary: `Vimshottari aligns with ${yogNode.yogini} (${yogNode.planet}) Yogini Dasha and Jaimini ${charaNode.signName} Chara Dasha across mid-${targetYear}.`,
+          summary: `Multiple traditional timing cycles align around ${plainPlanetTheme(yogNode.planet)} during mid-${targetYear}.`,
         }
       : undefined;
 
@@ -499,17 +562,25 @@ export function computeFullYearPredictions(
           ? 'Mixed — Effort & Strategy'
           : 'Karmic Restructuring';
 
-  // 5. Major Transit Narratives (ClickAstro Transit Chapters)
+  // 5. Major Transit Narratives in Plain Language
+  const PLAIN_TRANSIT_TITLES: Partial<Record<PlanetId, { theme: string; role: string }>> = {
+    Jupiter: { theme: 'Luck, Growth & Opportunities', role: 'Expansion & good fortune' },
+    Saturn: { theme: 'Work Ethic, Patience & Stability', role: 'Discipline & long-term rewards' },
+    Rahu: { theme: 'Ambition & New Horizons', role: 'Bold shifts & unfamiliar paths' },
+    Ketu: { theme: 'Reflection & Inner Clarity', role: 'Simplifying & letting go' },
+  };
+
   const buildTransitNarrative = (
     planet: PlanetId,
     spans: YearlyTransitSpan[],
     remedyNote: string
   ): YearlyMajorTransit => {
     const primary = spans[0];
+    const meta = PLAIN_TRANSIT_TITLES[planet] ?? { theme: plainPlanetTheme(planet), role: 'Yearly shift' };
     const transitionTxt =
       spans.length > 1
-        ? `Transitions across ${spans.map((s) => `${s.signName} (H${s.houseFromLagna}, ${s.startDate.slice(5)} to ${s.endDate.slice(5)})`).join(' and ')}.`
-        : `Spends all of ${targetYear} in ${primary.signName} (House ${primary.houseFromLagna} from Lagna, House ${primary.houseFromMoon} from Moon).`;
+        ? `This influence shifts midway through the year (${spans.map((s) => `${fmtReadableSpan(s.startDate, s.endDate)}: ${areaText(s.houseFromLagna)}`).join('; ')}).`
+        : `Across all of ${targetYear}, this energy focuses steadily on ${areaText(primary.houseFromLagna)}.`;
 
     const favCount = spans.filter((s) => s.isFavorableFromMoon).length;
     const isSatSade = planet === 'Saturn' && spans.some((s) => [12, 1, 2, 4, 8].includes(s.houseFromMoon));
@@ -517,30 +588,40 @@ export function computeFullYearPredictions(
     if (planet === 'Jupiter') {
       effect =
         favCount > 0
-          ? `Classical Guru Gochar supports expansion, mentors, finances, and timely breakthroughs in ${areaText(primary.houseFromLagna)}. SAV ${primary.savBindus} bindus reinforces auspicious blessings.`
-          : `Jupiter illuminates inner preparation, skill-building, and disciplined growth in ${areaText(primary.houseFromLagna)}; focus on wise planning and mentorship.`;
+          ? `Expect helpful mentors, warmer optimism, and doors opening around ${areaText(primary.houseFromLagna)}.`
+          : `You grow most through quiet preparation, skill-building, and thoughtful planning in ${areaText(primary.houseFromLagna)}.`;
     } else if (planet === 'Saturn') {
       effect = isSatSade
-        ? `Saturn triggers a focused karmic test from Moon (House ${primary.houseFromMoon}), asking for patience, routine discipline, and structured effort in ${areaText(primary.houseFromLagna)}.`
+        ? `Life asks for patience, steady routines, and calm responsibility around ${areaText(primary.houseFromLagna)}—avoid shortcuts and stay consistent.`
         : favCount > 0
-          ? `Saturn's transit through House ${primary.houseFromMoon} from Moon is one of its strongest supportive cycles—rewarding hard work with lasting authority and financial stability.`
-          : `Saturn steadies ${areaText(primary.houseFromLagna)} through consistent responsibility and long-term foundations.`;
+          ? `One of your strongest periods for turning steady hard work into lasting authority, career stability, and financial security.`
+          : `Consistent responsibility and realistic planning build durable foundations in ${areaText(primary.houseFromLagna)}.`;
+    } else if (planet === 'Rahu') {
+      effect =
+        favCount > 0
+          ? `Brings fresh ambition, unconventional opportunities, and fast breakthroughs through ${areaText(primary.houseFromLagna)}.`
+          : `Highlights big changes in ${areaText(primary.houseFromLagna)}; verify fine print and stay grounded before sudden pivots.`;
     } else {
       effect =
         favCount > 0
-          ? `${planet} brings bold ambition, unconventional opportunities, and rapid breakthroughs through ${areaText(primary.houseFromLagna)}.`
-          : `${planet} stirs deep introspection and shifts in ${areaText(primary.houseFromLagna)}; verify fine print and stay grounded before impulsive pivots.`;
+          ? `Sharpens intuition and helps you streamline priorities in ${areaText(primary.houseFromLagna)}.`
+          : `Encourages quiet reflection and letting go of clutter around ${areaText(primary.houseFromLagna)}.`;
     }
 
     return {
       planet,
+      plainTheme: meta.theme,
       spans,
       headline:
         spans.length > 1
           ? `${planet}: ${spans.map((s) => s.signName).join(' -> ')}`
           : `${planet} in ${primary.signName} (H${primary.houseFromLagna} / Moon H${primary.houseFromMoon})`,
+      plainHeadline: `${meta.theme} (${meta.role})`,
       reading: `${transitionTxt} ${effect}`,
       remedyNote,
+      scholarNote: spans
+        .map((s) => `${s.signName} · H${s.houseFromLagna} (Moon H${s.houseFromMoon}) · SAV ${s.savBindus}`)
+        .join(' → '),
     };
   };
 
@@ -548,22 +629,22 @@ export function computeFullYearPredictions(
     buildTransitNarrative(
       'Jupiter',
       jupSpans,
-      'Thursday study, gratitude to elders/teachers, and donating yellow foods supports Guru grace.'
+      'Show gratitude to teachers and elders, keep learning, and share generosity on Thursdays.'
     ),
     buildTransitNarrative(
       'Saturn',
       satSpans,
-      'Consistent discipline, honest hard work, and Saturday kindness to workers balances Shani.'
+      'Stick to honest routines, keep promises, and treat coworkers and helpers with kindness.'
     ),
     buildTransitNarrative(
       'Rahu',
       rahuSpans,
-      'Channel Rahu into modern skills and global networks while avoiding rushed speculation.'
+      'Channel restless ambition into learning modern skills while avoiding rushed financial gambles.'
     ),
     buildTransitNarrative(
       'Ketu',
       ketuSpans,
-      'Daily quiet reflection or meditation channels Ketu into research clarity and intuition.'
+      'Make time for 10–15 minutes of quiet reflection, journaling, or meditation each day.'
     ),
   ];
 
@@ -623,13 +704,17 @@ export function computeFullYearPredictions(
       verdict: makeVerdict(careerScore),
       headline:
         careerScore >= 70
-          ? `Promotion, leadership, and strong expansion momentum in ${targetYear}`
-          : `Steady professional consolidation and skill upgrades in ${targetYear}`,
+          ? `Strong momentum for growth, recognition, and new responsibility in ${targetYear}`
+          : `Steady work progress and skill-building in ${targetYear}`,
       detailedReading:
-        `With Saturn transiting House ${midSat.houseFromLagna} (${areaText(midSat.houseFromLagna)}) and Jupiter guiding House ${midJup.houseFromLagna}, ${targetYear} shapes your work rhythm around ${activeDashaWindows[0].label}. Your natal 10th house carries ${natalChart.bhavas[9].savBindus} SAV points, rewarding visible ownership and structured execution. Expect strongest career breakthroughs during ${bestMonthNames.slice(0, 2).join(' and ')}.`,
+        `In ${targetYear}, your career rhythm emphasizes ${areaText(midSat.houseFromLagna)} alongside growth in ${areaText(midJup.houseFromLagna)}. ${
+          careerScore >= 70
+            ? 'Your chart has strong natural backing for visible ownership, leadership, and career recognition.'
+            : 'Taking a structured, step-by-step approach and upgrading practical skills pays off reliably over shortcuts.'
+        } Expect your best openings for interviews, launches, or promotions during ${bestMonthNames.slice(0, 2).join(' and ')}.`,
       tips: [
         `Schedule major launches, interviews, or role changes in ${bestMonthNames.join(', ')}.`,
-        'Document agreements carefully and prioritize measurable skills over office politics.',
+        'Document agreements clearly and let measurable results speak for you.',
       ],
     },
     {
@@ -640,13 +725,17 @@ export function computeFullYearPredictions(
       verdict: makeVerdict(financeScore),
       headline:
         financeScore >= 70
-          ? `Favorable cashflow, savings growth, and wise asset building`
-          : `Disciplined budgeting builds long-term financial security`,
+          ? `Healthy cashflow, growing savings, and smart asset decisions`
+          : `Careful budgeting builds lasting financial peace of mind`,
       detailedReading:
-        `Jupiter's passage across House ${midJup.houseFromLagna} (Moon House ${midJup.houseFromMoon}) directly influences wealth creation and financial judgment. Your 2nd (savings) and 11th (income gains) houses hold ${natalChart.bhavas[1].savBindus} and ${natalChart.bhavas[10].savBindus} SAV bindus. Prioritize systematic savings over speculative risks especially during ${softMonthNames.join(' and ')}.`,
+        `Your financial outlook in ${targetYear} is shaped by ${areaText(midJup.houseFromLagna)}. ${
+          financeScore >= 70
+            ? 'Your natural earning and saving capacity is well-supported this year, making it favorable for steady savings and long-term investments.'
+            : 'Steady budgeting and avoiding unnecessary debt will protect your finances smoothly.'
+        } Be extra cautious with risky or impulsive spending during ${softMonthNames.join(' and ')}.`,
       tips: [
-        'Use stronger months to lock in long-term savings, debt reduction, or real assets.',
-        `Avoid high-leverage or impulsive commitments during ${softMonthNames.join(' and ')}.`,
+        'Use stronger months to lock in long-term savings, pay down debt, or build real assets.',
+        `Avoid high-risk or impulsive financial commitments during ${softMonthNames.join(' and ')}.`,
       ],
     },
     {
@@ -658,12 +747,16 @@ export function computeFullYearPredictions(
       headline:
         loveScore >= 70
           ? `Warm companionship, relationship milestones, and family joy`
-          : `Patience, empathy, and open dialogue deepen bonds`,
+          : `Patience, empathy, and open conversation strengthen bonds`,
       detailedReading:
-        `Natal 7th lord ${natalChart.bhavas[6].lord} (${natalChart.planets[natalChart.bhavas[6].lord].dignity}) interacts with Rahu-Ketu's transit across Houses ${rahuSpans[0].houseFromLagna} & ${ketuSpans[0].houseFromLagna} and Jupiter in House ${midJup.houseFromLagna}. Clear, unhurried communication resolves misunderstandings quickly and invites lasting domestic harmony.`,
+        `Close relationships in ${targetYear} encourage balancing ${areaText(rahuSpans[0].houseFromLagna)} with ${areaText(midJup.houseFromLagna)}. ${
+          loveScore >= 70
+            ? 'Warmth and mutual understanding come naturally, supporting meaningful milestones with your partner and family.'
+            : 'Slowing down to listen without rushing to conclusions clears up misunderstandings and builds trust.'
+        }`,
       tips: [
-        'Plan meaningful family celebrations or commitment talks when Venus & Jupiter align strongly.',
-        'Listen patiently without assumptions during stressful work sprints.',
+        'Plan meaningful family celebrations or important relationship talks during your strongest months.',
+        'Listen patiently without jumping to conclusions during busy work weeks.',
       ],
     },
     {
@@ -675,12 +768,12 @@ export function computeFullYearPredictions(
       headline:
         healthScore >= 70
           ? `Good physical resilience supported by balanced daily habits`
-          : `Guard sleep quality, stress boundaries, and steady digestion`,
+          : `Protect your sleep, stress boundaries, and steady energy`,
       detailedReading:
-        `Saturn transiting House ${midSat.houseFromMoon} from your Moon alongside Ascendant lord ${natalChart.ascendant.lord} sets the year's stamina baseline. Over-scheduling during ${softMonthNames.join(' and ')} can drain mental calm, whereas consistent morning sunlight, hydration, and light daily exercise preserve vitality.`,
+        `Your energy and stress resilience in ${targetYear} depend on pacing yourself well. Over-scheduling during ${softMonthNames.join(' and ')} can leave you feeling drained, while regular sleep, hydration, morning sunlight, and light daily movement keep both body and mind calm.`,
       tips: [
-        'Keep regular sleep hours and build a 15-minute breathing/relaxation habit.',
-        'Schedule preventive checkups before high-workload quarters.',
+        'Keep regular sleep hours and take a 15-minute daily walk or breathing break.',
+        'Schedule routine health checkups before your busiest work months.',
       ],
     },
     {
@@ -691,13 +784,13 @@ export function computeFullYearPredictions(
       verdict: makeVerdict(eduScore),
       headline:
         eduScore >= 70
-          ? `Favorable year for exams, certifications, research & auspicious travel`
-          : `Focused deep study and mentorship yield rewarding mastery`,
+          ? `Great year for exams, certifications, helpful mentors, and travel`
+          : `Focused study and guidance from mentors bring steady mastery`,
       detailedReading:
-        `Mercury's Shadbala (${natalShadbala.Mercury.ratio.toFixed(2)}x) paired with Jupiter's House ${midJup.houseFromLagna} gaze stimulates intellectual curiosity, strategic planning, and spiritual wisdom in ${targetYear}. Students and professionals eyeing certifications or overseas opportunities find strong momentum in ${bestMonthNames[0]}.`,
+        `Curiosity, learning, and big-picture planning open rewarding doors in ${targetYear}, especially through ${areaText(midJup.houseFromLagna)}. Students and professionals preparing for exams, new skills, or meaningful travel will find their sharpest momentum around ${bestMonthNames[0]}.`,
       tips: [
-        'Commit to a structured study plan or mentor relationship early in the year.',
-        'Use travel or relocations thoughtfully after weighing city/Vastu alignment.',
+        'Commit to a structured study routine or seek advice from an experienced mentor early in the year.',
+        'Plan major travel or relocation steps during your higher-scoring months.',
       ],
     },
   ];
@@ -717,8 +810,8 @@ export function computeFullYearPredictions(
     return {
       quarter: q.label,
       score: qScore,
-      theme: qScore >= 70 ? 'Expansion & Action' : qScore >= 58 ? 'Steady Execution' : 'Consolidation & Care',
-      summary: `${qMonths[0].activeMD}/${qMonths[1].activeAD} frames this quarter, peaking in ${bestM.monthName} (${bestM.score}/100) around ${bestM.focusArea.toLowerCase()}.`,
+      theme: qScore >= 70 ? 'Growth & Momentum' : qScore >= 58 ? 'Steady Progress' : 'Pace Yourself & Review',
+      summary: `This quarter averages ${qScore}/100, with your best momentum arriving in ${bestM.monthName} (${bestM.score}/100) for ${bestM.focusArea.toLowerCase()}.`,
       bestFor: `${bestM.monthName} (${bestM.focusArea})`,
     };
   });
@@ -754,9 +847,11 @@ export function computeFullYearPredictions(
           astronomicalAlerts.push({
             planet: sp,
             kind: 'Retrograde (Vakri)',
+            plainKind: 'Review & Re-check Period',
             startDate: runStart,
             endDate,
-            advice: `${sp} turns inward (Vakri); ideal for revising existing plans rather than rushing brand-new launches.`,
+            advice: `A natural slow-down phase for ${plainPlanetTheme(sp)} — great for finishing pending work, fixing mistakes, and double-checking plans before rushing into something brand new.`,
+            scholarNote: `${sp} Retrograde (Vakri)`,
           });
         }
         runStart = null;
@@ -782,12 +877,14 @@ export function computeFullYearPredictions(
           astronomicalAlerts.push({
             planet: tara,
             kind: 'Combustion (Tara Asta)',
+            plainKind: 'Quiet Pause for Major Milestones',
             startDate: combStart,
             endDate,
             advice:
               tara === 'Jupiter'
-                ? 'Guru Tara Asta (Jupiter combust): traditionally pause major weddings or new temple/spiritual vows during this window.'
-                : 'Shukra Tara Asta (Venus combust): hold off on lavish weddings, luxury launches, or major relationship commitments if avoidable.',
+                ? 'A traditional quiet window when big celebrations, weddings, or major new commitments are best scheduled before or after these dates if you have flexibility.'
+                : 'A brief low-visibility window for luxury launches and big celebrations — focus on quiet preparation and schedule major weddings or announcements outside these dates if convenient.',
+            scholarNote: `${tara} Tara Asta (Combustion)`,
           });
         }
         combStart = null;
@@ -797,14 +894,17 @@ export function computeFullYearPredictions(
 
   const dtSummary =
     doubleTransitHouses.length > 0
-      ? ` Jupiter & Saturn simultaneously bless House(s) ${doubleTransitHouses.map((h) => `${h} (${areaText(h)})`).join(', ')} via Classical Double Transit.`
+      ? ` Strong combined support highlights ${doubleTransitHouses.map((h) => areaText(h)).join(' and ')}.`
       : '';
-  const varshaExtra = varshaphalaFusion ? ` ${varshaphalaFusion.summary}` : '';
+  const primaryPhase = activeDashaWindows[0]?.plainLabel?.toLowerCase() ?? 'steady personal growth';
+  const jupArea = areaText(jupSpans[0].houseFromLagna);
+  const satArea = areaText(satSpans[0].houseFromLagna);
 
   const executiveSummary =
-    `For ${natalChart.input.name} (${natalChart.ascendant.signName} Rising, ${natalChart.planets.Moon.signName} Moon), ${targetYear} carries an overall alignment of ${overallScore}/100 (${overallVerdict}). ` +
-    `Your major life chapter runs under ${activeDashaWindows.map((w) => w.label).join(' -> ')}, while Jupiter transits ${jupSpans.map((s) => `${s.signName} (H${s.houseFromLagna})`).join(' and ')} and Saturn moves through ${satSpans.map((s) => `${s.signName} (Moon H${s.houseFromMoon})`).join(' and ')}.` +
-    `${dtSummary}${varshaExtra} Top breakthrough months arrive in ${bestMonthNames.join(', ')}, while ${softMonthNames.join(' and ')} call for calm patience and double-checking details.`;
+    `For ${natalChart.input.name}, ${targetYear} scores ${overallScore}/100 overall — a ${overallVerdict} year. ` +
+    `Your main life theme centers on ${primaryPhase}, while long-term opportunities open around ${jupArea} and steady responsibility builds results in ${satArea}.` +
+    `${dtSummary} Your best, most rewarding months are ${bestMonthNames.join(', ')} — ideal for important decisions, launches, and big steps. ` +
+    `During ${softMonthNames.join(' and ')}, move a little slower, protect your rest, and double-check details.`;
 
   const primaryAD = activeDashaWindows[0]?.label.split('/')[1]?.trim().split(' ')[0] as PlanetId | undefined;
   const remedyPlanets: PlanetId[] = Array.from(
@@ -819,11 +919,11 @@ export function computeFullYearPredictions(
     planet: pl,
     reason:
       pl === 'Saturn'
-        ? `Steadies karmic Saturn transit through ${satSpans[0].signName} (Moon H${satSpans[0].houseFromMoon}).`
+        ? `Builds patience, focus, and steady results in ${areaText(satSpans[0].houseFromLagna)}.`
         : pl === 'Jupiter'
-          ? `Amplifies Guru's wisdom and prosperity blessings across ${jupSpans.map((s) => s.signName).join(' -> ')}.`
-          : `Supports active ${targetYear} Antardasha ruler (${pl}) for smooth results.`,
-    action: `${PLANET_REMEDIES[pl].daan} · ${PLANET_REMEDIES[pl].lifestyle}`,
+          ? `Encourages clarity, mentor support, and good fortune in ${areaText(jupSpans[0].houseFromLagna)}.`
+          : `Supports ${plainPlanetTheme(pl)} during your main ${targetYear} life phase.`,
+    action: `${PLANET_REMEDIES[pl].lifestyle} (Traditional act of kindness: ${PLANET_REMEDIES[pl].daan})`,
     mantra: PLANET_REMEDIES[pl].beejMantra,
   }));
 

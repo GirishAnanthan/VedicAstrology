@@ -4,6 +4,7 @@ import type { KundaliChart } from '../engine/types';
 import { PLANET_META } from '../engine/constants';
 import { computeFullYearPredictions } from '../engine/yearlyPredictions';
 import { useLang } from '../i18n/LanguageContext';
+import { useReaderMode } from '../context/ReaderModeContext';
 import {
   localizeYearlyAlert,
   localizeYearlyCategory,
@@ -20,6 +21,8 @@ interface YearlyPredictionsTabProps {
 
 export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ chart }) => {
   const { lang, tTerm, tSign, tPlanet } = useLang();
+  const { readerMode, setReaderMode } = useReaderMode();
+  const isScholar = readerMode === 'scholar';
   const birthYear = Number(chart.input.date.split('-')[0]) || 2000;
   const currentYear = new Date().getFullYear();
   const [targetYear, setTargetYear] = useState<number>(Math.max(birthYear, currentYear));
@@ -49,17 +52,41 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
           <div>
             <div className="text-xs font-semibold text-[var(--accent-brass)] flex items-center gap-1.5">
               <CalendarDays className="w-4 h-4" />
-              ClickAstro &amp; GaneshaSpeaks Template · {tTerm('risingSign')}: {tSign(chart.ascendant.signIndex)} · {tTerm('moonAndStar')}: {tSign(chart.planets.Moon.signIndex)}
+              {isScholar
+                ? `${tTerm('risingSign')}: ${tSign(chart.ascendant.signIndex)} · ${tTerm('moonAndStar')}: ${tSign(chart.planets.Moon.signIndex)}`
+                : `Personal Yearly Guide for ${chart.input.name}`}
             </div>
             <h2 className="font-serif-display text-2xl sm:text-3xl font-bold text-[var(--ink-primary)] mt-0.5">
               {tTerm('yearlyPredictionsTitle')} — {targetYear}
             </h2>
             <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-              Synthesizes your Birth Chart (Natal Strength &amp; SAV Bindus), active {targetYear} Vimshottari Dashas, and astronomical planetary transits (Jupiter, Saturn, Rahu, Ketu, Sun, Mars &amp; Venus) across all 12 months.
+              {isScholar
+                ? `Synthesizes Natal Strength, SAV/BAV Bindus, active ${targetYear} Vimshottari Dashas, and planetary Gochar across all 12 months.`
+                : `An easy-to-read guide to ${targetYear} — showing your strongest months, slower periods, and what to focus on in career, money, love, and health.`}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5">
+              <button
+                type="button"
+                onClick={() => setReaderMode('everyday')}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
+                  !isScholar ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs' : 'text-[var(--ink-muted)]'
+                }`}
+              >
+                Simple Language
+              </button>
+              <button
+                type="button"
+                onClick={() => setReaderMode('scholar')}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
+                  isScholar ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs' : 'text-[var(--ink-muted)]'
+                }`}
+              >
+                Astrologer Details
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => setTargetYear((y) => Math.max(birthYear, y - 1))}
@@ -130,20 +157,27 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
           </div>
         </div>
 
-        {/* Active Vimshottari Dasha Windows Inside Selected Year */}
+        {/* Active Life Phases Inside Selected Year */}
         <div className="pt-2 border-t border-[var(--border-hairline)]">
           <div className="text-xs font-semibold text-[var(--ink-secondary)] mb-2 flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-[var(--accent-peacock)]" />
-            Active Planetary Chapters (Vimshottari Mahadasha / Antardasha) During {targetYear}
+            {isScholar
+              ? `Active Planetary Chapters (Vimshottari Mahadasha / Antardasha) During ${targetYear}`
+              : `Your Main Life Phases in ${targetYear}`}
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
             {yr.activeDashaWindows.map((w, i) => (
               <div key={i} className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-2.5 space-y-1">
-                <div className="font-semibold text-[var(--accent-sindoor)]">{w.label}</div>
+                <div className="font-semibold text-[var(--accent-sindoor)]">
+                  {isScholar ? w.label : w.plainLabel || w.label}
+                </div>
                 <div className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
                   {w.startDate} → {w.endDate}
                 </div>
                 <div className="text-[11px] text-[var(--ink-secondary)]">{w.focus}</div>
+                {isScholar && w.scholarNote && (
+                  <div className="text-[10px] font-mono-tech text-[var(--ink-muted)]">{w.scholarNote}</div>
+                )}
               </div>
             ))}
           </div>
@@ -200,15 +234,19 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
         </div>
       </div>
 
-      {/* ClickAstro Slow-Planet Transit Analysis (Jupiter, Saturn, Rahu, Ketu) */}
+      {/* Big Yearly Themes (Slow-Moving Planetary Influences) */}
       <div className="jyotish-card p-5 space-y-4">
         <div>
           <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)] flex items-center gap-2">
             <Compass className="w-5 h-5 text-[var(--accent-sindoor)]" />
-            Major Planetary Transits in {targetYear} (Gochar Phala)
+            {isScholar
+              ? `Major Planetary Transits in ${targetYear} (Gochar Phala)`
+              : `Big Yearly Themes Shaping ${targetYear}`}
           </h3>
           <p className="text-xs text-[var(--ink-muted)]">
-            Slow-moving outer planets reshape your year’s overarching luck, responsibility, and breakthroughs based on their movement relative to your Moon &amp; Lagna.
+            {isScholar
+              ? 'Slow-moving outer planets reshape your year’s overarching luck, responsibility, and breakthroughs based on their movement relative to your Moon & Lagna.'
+              : 'The four big background forces influencing your luck, work ethic, ambitions, and inner clarity this year.'}
           </p>
         </div>
 
@@ -220,29 +258,37 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="font-serif-display text-lg font-bold flex items-center gap-1.5" style={{ color: PLANET_META[mt.planet].color }}>
                   <span>{PLANET_META[mt.planet].symbol}</span>
-                  <span>{tPlanet(mt.planet)} Transit</span>
+                  <span>
+                    {isScholar
+                      ? `${tPlanet(mt.planet)} Transit`
+                      : mt.plainTheme || `${tPlanet(mt.planet)} Influence`}
+                  </span>
                 </div>
-                <div className="flex flex-wrap gap-1">
-                  {mt.spans.map((sp, i) => (
-                    <span
-                      key={i}
-                      className={`px-2 py-0.5 rounded font-mono-tech text-[10px] font-semibold ${
-                        sp.isFavorableFromMoon
-                          ? 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
-                          : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
-                      }`}
-                    >
-                      {tSign(sp.signIndex)} · H{sp.houseFromLagna} (Moon H{sp.houseFromMoon}) · SAV {sp.savBindus}
-                      {sp.bavBindus !== undefined ? ` · BAV ${sp.bavBindus}/8` : ''}
-                    </span>
-                  ))}
-                </div>
+                {isScholar && (
+                  <div className="flex flex-wrap gap-1">
+                    {mt.spans.map((sp, i) => (
+                      <span
+                        key={i}
+                        className={`px-2 py-0.5 rounded font-mono-tech text-[10px] font-semibold ${
+                          sp.isFavorableFromMoon
+                            ? 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
+                            : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
+                        }`}
+                      >
+                        {tSign(sp.signIndex)} · H{sp.houseFromLagna} (Moon H{sp.houseFromMoon}) · SAV {sp.savBindus}
+                        {sp.bavBindus !== undefined ? ` · BAV ${sp.bavBindus}/8` : ''}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              <div className="font-semibold text-[var(--ink-primary)]">{mtI18n.headline}</div>
+              <div className="font-semibold text-[var(--ink-primary)]">
+                {isScholar ? mtI18n.headline : mt.plainHeadline || mtI18n.headline}
+              </div>
               <p className="text-[var(--ink-secondary)] leading-relaxed">{mtI18n.reading}</p>
               <div className="rounded bg-[var(--bg-subtle)]/55 p-2 text-[11px] text-[var(--ink-muted)]">
-                <strong>Guidance:</strong> {mtI18n.remedyNote}
+                <strong>Helpful Tip:</strong> {mtI18n.remedyNote}
               </div>
             </div>
             );
@@ -268,9 +314,9 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
           </div>
           );
         })}
-        {(yr.doubleTransitHouses.length > 0 || yr.varshaphalaFusion || yr.multiDashaConfluence) && (
+        {(yr.varshaphalaFusion || yr.multiDashaConfluence || (isScholar && yr.doubleTransitHouses.length > 0)) && (
           <div className="sm:col-span-2 lg:col-span-4 space-y-2 text-xs">
-            {yr.doubleTransitHouses.length > 0 && (
+            {isScholar && yr.doubleTransitHouses.length > 0 && (
               <div className="rounded-lg border border-[var(--accent-peacock)]/40 bg-[var(--badge-benefic-bg)]/35 px-3.5 py-2.5 text-[var(--ink-primary)]">
                 <strong className="text-[var(--accent-peacock)]">Classical Double Transit Activation (Jupiter + Saturn):</strong>{' '}
                 House{yr.doubleTransitHouses.length > 1 ? 's' : ''} {yr.doubleTransitHouses.join(', ')} receive joint outer-planet delivery this year.
@@ -278,11 +324,13 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
             )}
             {yr.varshaphalaFusion && (
               <div className="rounded-lg border border-[var(--accent-brass)]/40 bg-[var(--bg-chart)] px-3.5 py-2 text-[var(--ink-primary)]">
-                <strong className="text-[var(--accent-brass)]">Tajika Varshaphala Fusion:</strong>{' '}
+                <strong className="text-[var(--accent-brass)]">
+                  {isScholar ? 'Tajika Varshaphala Fusion:' : 'Birthday-to-Birthday Spotlight:'}
+                </strong>{' '}
                 {yr.varshaphalaFusion.summary}
               </div>
             )}
-            {yr.multiDashaConfluence && (
+            {isScholar && yr.multiDashaConfluence && (
               <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 px-3.5 py-2 text-[var(--ink-secondary)]">
                 <strong className="text-[var(--ink-primary)]">Multi-Dasha Confluence:</strong>{' '}
                 {yr.multiDashaConfluence.summary}
@@ -292,15 +340,19 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
         )}
       </div>
 
-      {/* Retrograde (Vakri) & Tara Asta (Combustion) Alert Calendar */}
+      {/* Review & Caution Windows */}
       {yr.astronomicalAlerts.length > 0 && (
         <div className="jyotish-card p-4 space-y-2.5">
           <div>
             <h3 className="font-serif-display text-lg font-bold text-[var(--ink-primary)]">
-              Retrograde (Vakri) &amp; Tara Asta (Combustion) Windows in {targetYear}
+              {isScholar
+                ? `Retrograde (Vakri) & Tara Asta (Combustion) Windows in ${targetYear}`
+                : `Dates to Slow Down & Double-Check Plans in ${targetYear}`}
             </h3>
             <p className="text-xs text-[var(--ink-muted)]">
-              Astronomical caution/review periods useful when scheduling major contracts, launches, or ceremonies.
+              {isScholar
+                ? 'Astronomical caution/review periods useful when scheduling major contracts, launches, or ceremonies.'
+                : 'Helpful calendar windows for reviewing ongoing work or planning big celebrations with fewer last-minute surprises.'}
             </p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
@@ -310,7 +362,9 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
               <div key={idx} className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-2.5 space-y-1">
                 <div className="flex items-center justify-between font-semibold">
                   <span style={{ color: PLANET_META[al.planet].color }}>
-                    {tPlanet(al.planet)} · {alI18n.kind}
+                    {isScholar
+                      ? `${tPlanet(al.planet)} · ${alI18n.kind}`
+                      : al.plainKind || alI18n.kind}
                   </span>
                 </div>
                 <div className="font-mono-tech text-[11px] text-[var(--accent-sindoor)]">
@@ -324,15 +378,17 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
         </div>
       )}
 
-      {/* 12-Month Transit & Dasha Month-by-Month Forecasts */}
+      {/* 12-Month Forecast */}
       <div className="jyotish-card p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
-              Month-by-Month Horoscope &amp; Transit Forecast (Jan – Dec {targetYear})
+              Month-by-Month Guide (Jan – Dec {targetYear})
             </h3>
             <p className="text-xs text-[var(--ink-muted)]">
-              Calculated from exact monthly longitudes of Sun, Mars, Mercury, Venus, Jupiter &amp; Saturn paired with your running Mahadasha/Antardasha.
+              {isScholar
+                ? 'Calculated from exact monthly longitudes of Sun, Mars, Mercury, Venus, Jupiter & Saturn paired with your running Mahadasha/Antardasha.'
+                : 'Click any month bar below to focus on a single month and see what it favors most.'}
             </p>
           </div>
           <div className="flex flex-wrap gap-1">
@@ -414,9 +470,11 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
                     <div className="font-serif-display text-lg font-bold text-[var(--ink-primary)]">
                       {mI18n.monthTitle}
                     </div>
-                    <div className="font-mono-tech text-[10px] text-[var(--ink-muted)]">
-                      {tPlanet(m.activeMD)} / {tPlanet(m.activeAD)} / {tPlanet(m.activePD)}
-                    </div>
+                    {isScholar && (
+                      <div className="font-mono-tech text-[10px] text-[var(--ink-muted)]">
+                        {tPlanet(m.activeMD)} / {tPlanet(m.activeAD)} / {tPlanet(m.activePD)}
+                      </div>
+                    )}
                   </div>
                   <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${ratingBadge(m.rating)}`}>
                     {m.score}/100 · {mI18n.rating}
@@ -427,23 +485,25 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
                   Focus: {m.focusArea}
                 </div>
 
-                <div className="flex flex-wrap gap-1.5 font-mono-tech text-[10px] text-[var(--ink-muted)]">
-                  <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">{tPlanet('Sun')} H{m.sunHouseLagna}</span>
-                  <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">{tPlanet('Mars')} H{m.marsHouseLagna}</span>
-                  <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">{tPlanet('Venus')} H{m.venusHouseLagna}</span>
-                  <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">{tPlanet('Jupiter')} M{m.jupiterHouseMoon}</span>
-                  <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">{tPlanet('Saturn')} M{m.saturnHouseMoon}</span>
-                  {m.jupKakshya && (
-                    <span className="px-1.5 py-0.5 rounded bg-[var(--badge-benefic-bg)]/50 text-[var(--badge-benefic-ink)]">
-                      Kakshya: {m.jupKakshya}
-                    </span>
-                  )}
-                  {m.vedhaNotes && m.vedhaNotes.length > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]">
-                      {m.vedhaNotes[0]}
-                    </span>
-                  )}
-                </div>
+                {isScholar && (
+                  <div className="flex flex-wrap gap-1.5 font-mono-tech text-[10px] text-[var(--ink-muted)]">
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">{tPlanet('Sun')} H{m.sunHouseLagna}</span>
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">{tPlanet('Mars')} H{m.marsHouseLagna}</span>
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">{tPlanet('Venus')} H{m.venusHouseLagna}</span>
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">{tPlanet('Jupiter')} M{m.jupiterHouseMoon}</span>
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">{tPlanet('Saturn')} M{m.saturnHouseMoon}</span>
+                    {m.jupKakshya && (
+                      <span className="px-1.5 py-0.5 rounded bg-[var(--badge-benefic-bg)]/50 text-[var(--badge-benefic-ink)]">
+                        Kakshya: {m.jupKakshya}
+                      </span>
+                    )}
+                    {m.vedhaNotes && m.vedhaNotes.length > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]">
+                        {m.vedhaNotes[0]}
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 <p className="text-[var(--ink-secondary)] leading-relaxed">{mI18n.summary}</p>
               </div>
@@ -452,21 +512,27 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
         </div>
       </div>
 
-      {/* Annual Remedies */}
+      {/* Annual Remedies / Simple Habits */}
       <div className="jyotish-card p-5 space-y-3">
         <h3 className="font-serif-display text-xl font-bold text-[var(--ink-primary)] flex items-center gap-2">
           <ShieldCheck className="w-5 h-5 text-[var(--accent-peacock)]" />
-          Recommended {targetYear} Remedies &amp; Harmonizers
+          {isScholar
+            ? `Recommended ${targetYear} Remedies & Harmonizers`
+            : `Simple Everyday Habits to Support Your ${targetYear}`}
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
           {yr.annualRemedies.map((rem) => (
             <div key={rem.planet} className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-3 space-y-1.5">
-              <div className="font-serif-display text-base font-bold text-[var(--accent-sindoor)]">
-                {tPlanet(rem.planet)}
-              </div>
-              <div className="text-[var(--ink-muted)]">{rem.reason}</div>
-              <div><strong>Action:</strong> {rem.action}</div>
-              <div><strong>Mantra:</strong> <span className="italic">{rem.mantra}</span></div>
+              {isScholar && (
+                <div className="font-serif-display text-base font-bold text-[var(--accent-sindoor)]">
+                  {tPlanet(rem.planet)}
+                </div>
+              )}
+              <div className="font-medium text-[var(--ink-primary)]">{rem.reason}</div>
+              <div className="text-[var(--ink-secondary)]"><strong>What to do:</strong> {rem.action}</div>
+              {isScholar && (
+                <div><strong>Mantra:</strong> <span className="italic">{rem.mantra}</span></div>
+              )}
             </div>
           ))}
         </div>
