@@ -583,9 +583,13 @@ describe('Jyotish Astronomical & Vedic Engine', () => {
     expect(Math.abs(btr[0].offsetMinutes - btr[1].offsetMinutes) % 2).toBe(0);
 
     const yrPlain = computeFullYearPredictions(geoChart, 2027);
+    const yrNext = computeFullYearPredictions(geoChart, 2028);
     expect(yrPlain.executiveSummary).not.toMatch(/SAV |BAV |Kakshya|Muntha|Antardasha/i);
     expect(yrPlain.months[0].summary).not.toMatch(/SAV |BAV |Kakshya|Vedha|PD:/i);
     expect(yrPlain.months[0].scholarNote).toBeTruthy();
     expect(yrPlain.majorTransits[0].plainTheme).toBeTruthy();
+    expect(yrPlain.months[0].summary).not.toBe(yrPlain.months[1].summary);
+    expect(yrPlain.months[1].summary).not.toBe(yrPlain.months[2].summary);
+    expect(yrPlain.months[0].summary).not.toBe(yrNext.months[0].summary);
   });
 });

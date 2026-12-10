@@ -403,9 +403,11 @@ export function computeFullYearPredictions(
     const satKakshyaInfo = computeTransitKakshya(natalChart, 'Saturn', satSidLon);
 
     const sunHL = houseFrom(sunSign, lagnaSign);
+    const mercHL = houseFrom(mercSign, lagnaSign);
     const marsHL = houseFrom(marsSign, lagnaSign);
     const venHL = houseFrom(venSign, lagnaSign);
     const jupHL = houseFrom(jupSign, lagnaSign);
+    const satHL = houseFrom(satSign, lagnaSign);
 
     // Score calculation grounded in classical Gochar + Vedha + BAV/Kakshya + SAV + Shadbala Dasha lord
     let mScore = 54;
@@ -450,39 +452,56 @@ export function computeFullYearPredictions(
     const rating: YearlyMonthForecast['rating'] =
       mScore >= 76 ? 'Peak Month' : mScore >= 62 ? 'Favorable' : mScore >= 49 ? 'Balanced' : 'Mindful';
 
-    // Identify primary house spotlight
-    const focusHouse = GOCHAR_FAVORABLE_SET.Sun.has(sunHM) ? sunHL : jupHL;
+    // Identify primary monthly house spotlight (Sun shifts every month; Mars/Venus/PD differentiate years)
+    const pdPos = natalChart.planets[dasha.pd];
+    const focusHouse = GOCHAR_FAVORABLE_SET.Sun.has(sunHM)
+      ? sunHL
+      : GOCHAR_FAVORABLE_SET.Venus.has(venHM)
+        ? venHL
+        : GOCHAR_FAVORABLE_SET.Mars.has(marsHM)
+          ? marsHL
+          : sunHL;
     const focusArea = areaText(focusHouse).replace(/\b\w/g, (c) => c.toUpperCase());
 
-    const adHouseTheme = areaText(adPos.houseWholeSign);
-    const sunNote =
-      GOCHAR_FAVORABLE_SET.Sun.has(sunHM)
-        ? `Your confidence and visibility shine in ${areaText(sunHL)}`
-        : `Attention naturally turns toward ${areaText(sunHL)}`;
+    const monthName = MONTH_NAMES[m - 1];
+    const pdTheme = areaText(pdPos.houseWholeSign);
+    const sunArea = areaText(sunHL);
+    const venArea = areaText(venHL);
+    const marsArea = areaText(marsHL);
+    const mercArea = areaText(mercHL);
+
+    const openers = [
+      `${monthName} ${targetYear} spotlights ${sunArea}, while short-term timing brings ${plainPlanetTheme(dasha.pd)} to ${pdTheme}.`,
+      `In ${monthName} ${targetYear}, daily momentum centers on ${sunArea} alongside fresh movement around ${marsArea}.`,
+      `During ${monthName} ${targetYear}, your attention turns naturally toward ${sunArea}, supported by conversations and planning in ${mercArea}.`,
+      `${monthName} ${targetYear} opens new energy around ${sunArea}, while your short-term chapter highlights ${pdTheme}.`,
+    ];
+    const opener = openers[(m + targetYear) % openers.length];
+
     const venMarsNote =
       GOCHAR_FAVORABLE_SET.Venus.has(venHM)
-        ? `warmth and cooperation make relationships and daily comforts smoother`
+        ? `Warmth and cooperation lift ${venArea}`
         : GOCHAR_FAVORABLE_SET.Mars.has(marsHM)
-          ? `energy runs high for taking decisive, practical action`
-          : `steady pacing works much better than rushing`;
-    const jupSupportNote =
-      GOCHAR_FAVORABLE_SET.Jupiter.has(jupHM) && !jupVedha
-        ? `Overall luck and supportive timing are on your side`
-        : vedhaNotes.length > 0
-          ? `A minor background cross-current means you should double-check details before committing`
-          : `Quiet background preparation helps your plans mature`;
+          ? `Drive and confidence help you push ahead in ${marsArea}`
+          : `Relationships around ${venArea} and action in ${marsArea} both reward steady pacing over rushing`;
 
-    const summary =
-      `This month keeps your main focus on ${adHouseTheme}. ` +
-      `${sunNote}, while ${venMarsNote}. ${jupSupportNote} — ${
-        rating === 'Peak Month'
-          ? 'an ideal window for important launches, agreements, and visible milestones.'
-          : rating === 'Favorable'
-            ? 'great for steady progress on structured work and financial plans.'
-            : rating === 'Balanced'
-              ? 'a mixed pace that rewards patient follow-through over big risks.'
-              : 'take extra care of rest, budgeting, and calm communication.'
-      }`;
+    const backdropNote =
+      GOCHAR_FAVORABLE_SET.Jupiter.has(jupHM) && !jupVedha
+        ? `Broader luck supports growth in ${areaText(jupHL)}`
+        : vedhaNotes.length > 0
+          ? `A brief background cross-current asks you to double-check details in ${areaText(satHL)}`
+          : `Consistent effort in ${areaText(satHL)} keeps plans grounded`;
+
+    const closingNote =
+      rating === 'Peak Month'
+        ? 'an ideal window for important launches, agreements, and visible milestones.'
+        : rating === 'Favorable'
+          ? 'great for steady progress on structured work and financial plans.'
+          : rating === 'Balanced'
+            ? 'a balanced pace that rewards patient follow-through over big risks.'
+            : 'prioritize rest, smart budgeting, and calm communication.';
+
+    const summary = `${opener} ${venMarsNote}. ${backdropNote} — ${closingNote}`;
 
     months.push({
       month: m,
