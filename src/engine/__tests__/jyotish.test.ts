@@ -591,5 +591,47 @@ describe('Jyotish Astronomical & Vedic Engine', () => {
     expect(yrPlain.months[0].summary).not.toBe(yrPlain.months[1].summary);
     expect(yrPlain.months[1].summary).not.toBe(yrPlain.months[2].summary);
     expect(yrPlain.months[0].summary).not.toBe(yrNext.months[0].summary);
+
+    // Personalization, plain-language and concrete decisions verification
+    const chartB = buildKundaliChart(SAMPLE_PROFILES[1]);
+    const yrA = computeFullYearPredictions(geoChart, 2026);
+    const yrB = computeFullYearPredictions(chartB, 2026);
+
+    expect(yrA.decisions).toHaveLength(4);
+    for (const dec of yrA.decisions ?? []) {
+      expect(['Go Ahead', 'Pick Right Timing', 'Wait & Prepare']).toContain(dec.verdict);
+      expect(dec.bestWindow.length).toBeGreaterThan(2);
+      expect(dec.reason).not.toMatch(/SAV |BAV |Kakshya|Muntha|Antardasha|Vedha|Mahadasha|Varshaphala|KP |Yogakaraka/i);
+    }
+
+    for (const cat of yrA.categories) {
+      expect(cat.whyForYou).toBeTruthy();
+      expect(cat.whyForYou).not.toMatch(/SAV |BAV |Kakshya|Muntha|Antardasha|Vedha|Mahadasha|Varshaphala|KP |Yogakaraka|Lagna/i);
+    }
+
+    expect(yrA.categories[0].whyForYou).not.toBe(yrB.categories[0].whyForYou);
+    expect(yrA.executiveSummary).not.toBe(yrB.executiveSummary);
+    expect(yrA.months.some((m, idx) => m.personalTrigger !== yrB.months[idx].personalTrigger)).toBe(true);
+
+    // Live Enquiry plain-language + birth-chart accuracy verification
+    const enqA = answerLiveEnquiry(geoChart, 'Should I buy property or switch jobs this year?', { now: fixedNow });
+    const enqB = answerLiveEnquiry(chartB, 'Should I buy property or switch jobs this year?', { now: fixedNow });
+
+    expect(enqA.confidenceScore).toBeGreaterThanOrEqual(25);
+    expect(enqA.confidenceScore).toBeLessThanOrEqual(96);
+    expect(enqA.decisionSummary).toBeTruthy();
+    expect(enqA.whyThisApplies).toBeTruthy();
+    expect(enqA.whatToDo?.length).toBeGreaterThanOrEqual(2);
+    expect(enqA.whatToAvoid?.length).toBeGreaterThanOrEqual(1);
+    expect(enqA.directAnswer).not.toMatch(/Mahadasha|Antardasha|SAV |BAV |Kakshya|Arudha|Lagna|BCP|BNN/i);
+    expect(enqA.whyThisApplies).not.toMatch(/Mahadasha|Antardasha|SAV |BAV |Arudha|Lagna|KP /i);
+    expect(enqA.evidence).toHaveLength(5);
+    for (const ev of enqA.evidence) {
+      expect(ev.plainTitle).toBeTruthy();
+      expect(ev.scholarNote).toBeTruthy();
+      expect(ev.summary).not.toMatch(/SAV |BAV |Arudha|BNN|BCP|Lagna/i);
+    }
+    expect(enqA.whyThisApplies).not.toBe(enqB.whyThisApplies);
+    expect(enqA.directAnswer).not.toBe(enqB.directAnswer);
   });
 });

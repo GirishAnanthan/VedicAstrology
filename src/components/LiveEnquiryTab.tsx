@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Bot, FileDown, MessageSquare, Send, Sparkles, Trash2 } from 'lucide-react';
+import { AlertTriangle, Bot, CheckCircle2, FileDown, MessageSquare, Send, Sparkles, Trash2 } from 'lucide-react';
 import type { KundaliChart } from '../engine/types';
 import { answerLiveEnquiry, type EnquiryResponse } from '../engine/enquiry';
 import { askAICopilot, type AIProvider } from '../engine/aiCopilot';
 import { exportPrintableKundaliReport } from '../utils/pdfReport';
 import { useLang } from '../i18n/LanguageContext';
+import { useReaderMode } from '../context/ReaderModeContext';
 import { localizeEnquiryAnswer } from '../i18n/localizedNarrative';
 
 interface LiveEnquiryTabProps {
@@ -30,6 +31,8 @@ interface ExtendedEnquiry extends EnquiryResponse {
 
 export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
   const { lang, tTerm, tSign, tPlanet } = useLang();
+  const { readerMode, setReaderMode } = useReaderMode();
+  const isScholar = readerMode === 'scholar';
   const profileKey = `${ENQUIRY_STORAGE_PREFIX}${chart.input.id || chart.input.name}`;
 
   const [history, setHistory] = useState<ExtendedEnquiry[]>(() => {
@@ -141,7 +144,7 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
     }
 
     setHistory((prev) => [entry, ...prev]);
-    setExpandedEvidence((prev) => ({ ...prev, [entry.id]: true }));
+    setExpandedEvidence((prev) => ({ ...prev, [entry.id]: isScholar }));
     setQuestionInput('');
   };
 
@@ -186,27 +189,57 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
               Works 100% offline with zero API key needed — plus optional AI Copilot mode if you choose to connect your own Gemini or OpenAI key.
             </p>
           </div>
-          <div className="text-right text-xs text-[var(--ink-secondary)] space-y-1">
-            <div>
-              {tSign(chart.ascendant.signIndex)} · {tSign(chart.planets.Moon.signIndex)}
+          <div className="text-right text-xs text-[var(--ink-secondary)] space-y-1.5">
+            {isScholar ? (
+              <>
+                <div>
+                  {tSign(chart.ascendant.signIndex)} · {tSign(chart.planets.Moon.signIndex)}
+                </div>
+                <div className="text-[var(--accent-peacock)] font-semibold">
+                  {tTerm('runningChapter')}: {tPlanet(activeMD?.planet || 'Sun')} / {tPlanet(activeAD?.planet || 'Sun')}
+                </div>
+              </>
+            ) : (
+              <div className="text-[var(--accent-peacock)] font-semibold">
+                Personalized Guidance for {chart.input.name}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setReaderMode('everyday')}
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer ${
+                    !isScholar ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs' : 'text-[var(--ink-muted)]'
+                  }`}
+                >
+                  Simple Language
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReaderMode('scholar')}
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer ${
+                    isScholar ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs' : 'text-[var(--ink-muted)]'
+                  }`}
+                >
+                  Astrologer Details
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  exportPrintableKundaliReport(chart, {
+                    sections: ['enquiry'],
+                    enquiryHistory: history,
+                    lang,
+                  })
+                }
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 font-semibold text-[var(--ink-primary)] hover:opacity-90 cursor-pointer"
+              >
+                <FileDown className="w-3.5 h-3.5 text-[var(--accent-brass)]" />
+                Export Q&amp;A PDF
+              </button>
             </div>
-            <div className="text-[var(--accent-peacock)] font-semibold">
-              {tTerm('runningChapter')}: {tPlanet(activeMD?.planet || 'Sun')} / {tPlanet(activeAD?.planet || 'Sun')}
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                exportPrintableKundaliReport(chart, {
-                  sections: ['enquiry'],
-                  enquiryHistory: history,
-                  lang,
-                })
-              }
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 font-semibold text-[var(--ink-primary)] hover:opacity-90 cursor-pointer"
-            >
-              <FileDown className="w-3.5 h-3.5 text-[var(--accent-brass)]" />
-              Export Q&amp;A PDF
-            </button>
           </div>
         </div>
 
@@ -351,7 +384,7 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
       ) : (
         <div className="space-y-4">
           {history.map((item) => {
-            const showDetails = expandedEvidence[item.id] ?? true;
+            const showDetails = expandedEvidence[item.id] ?? isScholar;
             const locItem = localizeEnquiryAnswer(item, chart, lang);
             return (
               <div key={item.id} className="jyotish-card p-5 space-y-4">
@@ -373,14 +406,27 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
                     </h3>
                   </div>
 
-                  <span
-                    className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold ${verdictBadge(
-                      item.verdict
-                    )}`}
-                  >
-                    {locItem.verdict}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {item.confidenceScore !== undefined && (
+                      <span className="px-2 py-1 rounded-full text-xs font-mono-tech font-bold bg-[var(--bg-subtle)] text-[var(--ink-primary)]">
+                        {item.confidenceScore}/100
+                      </span>
+                    )}
+                    <span
+                      className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold ${verdictBadge(
+                        item.verdict
+                      )}`}
+                    >
+                      {locItem.verdict}
+                    </span>
+                  </div>
                 </div>
+
+                {lang === 'en' && item.decisionSummary && (
+                  <div className="text-xs font-semibold text-[var(--accent-sindoor)]">
+                    Bottom Line: {item.decisionSummary}
+                  </div>
+                )}
 
                 {item.aiNarrative && (
                   <div className="rounded-lg border border-[var(--accent-peacock)]/40 bg-[var(--badge-benefic-bg)]/35 p-3.5 space-y-1.5">
@@ -398,11 +444,21 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
                   {locItem.directAnswer}
                 </p>
 
+                {/* Why This Applies to Your Birth Chart */}
+                {lang === 'en' && item.whyThisApplies && (
+                  <div className="rounded-lg bg-[var(--bg-subtle)]/70 border border-[var(--border-hairline)] px-3.5 py-2.5 text-xs text-[var(--ink-primary)] leading-relaxed">
+                    <span className="font-semibold text-[var(--accent-peacock)]">
+                      Why this applies to your birth chart:{' '}
+                    </span>
+                    {item.whyThisApplies}
+                  </div>
+                )}
+
                 {/* Upcoming Timing Windows */}
                 {item.timingWindows.length > 0 && (
                   <div className="space-y-2">
                     <div className="text-xs font-semibold text-[var(--ink-secondary)]">
-                      Best Upcoming Dates & Windows:
+                      Best Upcoming Dates &amp; Windows:
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                       {item.timingWindows.map((win, idx) => (
@@ -410,16 +466,23 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
                           key={idx}
                           className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-2.5 text-xs space-y-1"
                         >
-                          <div className="flex items-center justify-between font-semibold">
-                            <span className="text-[var(--accent-sindoor)]">{win.label}</span>
-                            <span className="font-mono-tech text-[11px] text-[var(--accent-peacock)]">
+                          <div className="flex items-center justify-between font-semibold gap-1">
+                            <span className="text-[var(--accent-sindoor)]">
+                              {isScholar && win.scholarLabel ? win.scholarLabel : win.label}
+                            </span>
+                            <span className="font-mono-tech text-[11px] text-[var(--accent-peacock)] shrink-0">
                               {win.score}% match
                             </span>
                           </div>
                           <div className="font-mono-tech text-[11px] text-[var(--ink-primary)]">
                             {win.startDate} → {win.endDate}
                           </div>
-                          <div className="text-[11px] text-[var(--ink-muted)]">{win.reason}</div>
+                          <div className="text-[11px] text-[var(--ink-secondary)]">{win.reason}</div>
+                          {win.actionCue && (
+                            <div className="text-[10px] text-[var(--accent-brass)] font-medium">
+                              {win.actionCue}
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -427,22 +490,48 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
                 )}
 
                 {/* Guidance & Remedies */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                  <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3">
-                    <div className="font-semibold text-[var(--accent-peacock)] mb-1">
-                      What You Can Do Next
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                  <div className="rounded-lg bg-[var(--badge-benefic-bg)]/35 border border-[var(--accent-peacock)]/20 p-3 space-y-1">
+                    <div className="font-semibold text-[var(--badge-benefic-ink)] flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      What to Do Next
                     </div>
-                    <p className="text-[var(--ink-secondary)]">{item.actionableGuidance}</p>
+                    {lang === 'en' && item.whatToDo && item.whatToDo.length > 0 ? (
+                      <ul className="space-y-1 text-[var(--ink-primary)]">
+                        {item.whatToDo.map((d, idx) => (
+                          <li key={idx}>• {d}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-[var(--ink-secondary)]">{item.actionableGuidance}</p>
+                    )}
                   </div>
-                  <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3">
-                    <div className="font-semibold text-[var(--accent-brass)] mb-1">
+
+                  <div className="rounded-lg bg-[var(--badge-mixed-bg)]/40 border border-[var(--accent-brass)]/20 p-3 space-y-1">
+                    <div className="font-semibold text-[var(--badge-mixed-ink)] flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      What to Avoid
+                    </div>
+                    {lang === 'en' && item.whatToAvoid && item.whatToAvoid.length > 0 ? (
+                      <ul className="space-y-1 text-[var(--ink-primary)]">
+                        {item.whatToAvoid.map((a, idx) => (
+                          <li key={idx}>• {a}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-[var(--ink-secondary)]">Avoid rushing major decisions without double-checking details.</p>
+                    )}
+                  </div>
+
+                  <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3 space-y-1">
+                    <div className="font-semibold text-[var(--accent-brass)]">
                       Helpful Daily Practice
                     </div>
                     <p className="text-[var(--ink-secondary)]">{item.upayaTip}</p>
                   </div>
                 </div>
 
-                {/* 5-System Evidence Toggle */}
+                {/* Chart Breakdown Toggle */}
                 <div>
                   <button
                     type="button"
@@ -452,8 +541,12 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
                     className="text-xs font-semibold text-[var(--accent-indigo)] hover:underline cursor-pointer"
                   >
                     {showDetails
-                      ? 'Hide Chart Details Behind This Answer ▲'
-                      : 'See Chart Details Behind This Answer ▼'}
+                      ? isScholar
+                        ? 'Hide Multi-System Evidence ▲'
+                        : 'Hide How Your Chart Supports This ▲'
+                      : isScholar
+                        ? 'Show Multi-System Evidence (Parashari, KP, Jaimini, Nadi, Prashna) ▼'
+                        : 'See How Your Birth Chart Supports This ▼'}
                   </button>
 
                   {showDetails && (
@@ -464,9 +557,14 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
                           className="rounded-lg border border-[var(--border-hairline)] p-2.5 space-y-1"
                         >
                           <div className="font-semibold text-[var(--accent-sindoor)]">
-                            {ev.system}
+                            {isScholar ? ev.system : ev.plainTitle || ev.system}
                           </div>
                           <p className="text-[var(--ink-secondary)] leading-relaxed">{ev.summary}</p>
+                          {isScholar && ev.scholarNote && (
+                            <p className="font-mono-tech text-[10px] text-[var(--ink-muted)] pt-1 border-t border-[var(--border-hairline)]/60">
+                              {ev.scholarNote}
+                            </p>
+                          )}
                         </div>
                       ))}
                     </div>

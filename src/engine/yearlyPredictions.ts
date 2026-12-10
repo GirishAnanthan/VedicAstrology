@@ -6,9 +6,13 @@ import { BHAVA_METADATA, PLANET_REMEDIES } from '../knowledge/interpretations';
 import {
   checkGocharVedha,
   computeDoubleTransitHouses,
+  computeEffectivePlanetProfile,
   computeTransitKakshya,
+  getActiveYogasForPlanets,
 } from './accuracyModifiers';
-import { computeVarshaphala } from './varshaphala';
+import { computeKPAnalysis } from './kp';
+import { computeUpcomingEclipses } from './calendar';
+import { computeVarshaphala, type VarshaphalaResult } from './varshaphala';
 
 export interface YearlyAstronomicalAlert {
   planet: PlanetId;
@@ -20,6 +24,13 @@ export interface YearlyAstronomicalAlert {
   scholarNote?: string;
 }
 
+export interface YearlyDecisionCard {
+  question: string;
+  verdict: 'Go Ahead' | 'Pick Right Timing' | 'Wait & Prepare';
+  bestWindow: string;
+  reason: string;
+}
+
 export interface YearlyCategoryScore {
   id: 'career' | 'finance' | 'love' | 'health' | 'education';
   title: string;
@@ -27,7 +38,10 @@ export interface YearlyCategoryScore {
   stars: number; // 1..5
   verdict: 'Excellent' | 'Favorable' | 'Balanced' | 'Needs Care';
   headline: string;
+  whyForYou?: string;
   detailedReading: string;
+  wins?: string[];
+  cautions?: string[];
   tips: string[];
 }
 
@@ -79,6 +93,12 @@ export interface YearlyMonthForecast {
   vedhaNotes?: string[];
   jupKakshya?: string;
   focusArea: string;
+  headline?: string;
+  bestFor?: string;
+  watchOut?: string;
+  personalTrigger?: string;
+  muddaPlanet?: PlanetId;
+  hasEclipse?: boolean;
   summary: string;
   scholarNote?: string;
 }
@@ -92,6 +112,12 @@ export interface YearlyHoroscopeReport {
     | 'Mixed — Effort & Strategy'
     | 'Karmic Restructuring';
   executiveSummary: string;
+  yearHeadline?: string;
+  decisions?: YearlyDecisionCard[];
+  topOpportunities?: string[];
+  keyWatchouts?: string[];
+  bestTimingByGoal?: Array<{ goal: string; months: string; advice: string }>;
+  eclipseAlerts?: Array<{ date: string; kind: 'Solar' | 'Lunar'; area: string; guidance: string }>;
   activeDashaWindows: Array<{
     label: string;
     plainLabel?: string;
@@ -185,6 +211,102 @@ const PLAIN_PLANET_THEME: Record<PlanetId, string> = {
 function plainPlanetTheme(p: PlanetId): string {
   return PLAIN_PLANET_THEME[p] ?? 'steady personal growth';
 }
+
+const SUN_MONTH_BRIEF: Record<
+  number,
+  { headline: string; bestFor: string; summary: string }
+> = {
+  1: {
+    headline: 'Personal Spotlight & Fresh Start',
+    bestFor: 'Starting personal goals, interviews, and taking the lead',
+    summary: 'Your visibility and confidence are noticeably higher this month, making it easier to step forward and set your own agenda.',
+  },
+  2: {
+    headline: 'Money Talks & Family Finances',
+    bestFor: 'Salary negotiations, budgeting, and family financial planning',
+    summary: 'Attention centers on cashflow, savings, and clear conversations about money or shared family resources.',
+  },
+  3: {
+    headline: 'Networking, Proposals & Short Trips',
+    bestFor: 'Sending pitches, sales calls, writing, and short travel',
+    summary: 'Quick communication and initiative pay off — reach out to contacts, follow up on applications, and share your ideas.',
+  },
+  4: {
+    headline: 'Home Upgrades & Family Matters',
+    bestFor: 'Property decisions, home repairs, and quality family time',
+    summary: 'Your focus turns to home stability, vehicle or property paperwork, and making your living space calmer.',
+  },
+  5: {
+    headline: 'Creativity, Romance & Smart Bets',
+    bestFor: 'Creative launches, dating, children’s plans, and learning',
+    summary: 'Fresh inspiration and joy stand out — a great month for creative work, meaningful romance, or studying something new.',
+  },
+  6: {
+    headline: 'Competitive Edge & Problem-Solving',
+    bestFor: 'Job interviews, clearing backlog, fitness, and legal/admin tasks',
+    summary: 'Your focus and stamina for tackling tough tasks are strong; clear overdue work and tighten daily health routines.',
+  },
+  7: {
+    headline: 'Partnerships, Clients & Agreements',
+    bestFor: 'Signing agreements, client meetings, and relationship talks',
+    summary: 'One-on-one partnerships take priority — collaboration and honest negotiation move key deals or relationship plans forward.',
+  },
+  8: {
+    headline: 'Behind-the-Scenes Reset & Shared Money',
+    bestFor: 'Taxes, insurance, debt cleanup, research, and quiet strategy',
+    summary: 'A month for deep research and sorting out shared finances or paperwork rather than chasing noisy publicity.',
+  },
+  9: {
+    headline: 'Travel, Mentors & Big-Picture Growth',
+    bestFor: 'Higher studies, visas/travel, legal approvals, and seeking advice',
+    summary: 'Doors open through experienced mentors, long-distance connections, and broadening your horizons.',
+  },
+  10: {
+    headline: 'Career Peak & Public Recognition',
+    bestFor: 'Asking for promotion, major launches, and executive pitches',
+    summary: 'Your work stands out to decision-makers — step up visibly, present your achievements, and claim leadership.',
+  },
+  11: {
+    headline: 'Income Wins & Supportive Allies',
+    bestFor: 'Bonuses, closing pending deals, group events, and big goals',
+    summary: 'Friends, professional networks, and past efforts start paying tangible dividends in income and support.',
+  },
+  12: {
+    headline: 'Rest, Foreign Links & Quiet Planning',
+    bestFor: 'Rest, overseas work, spiritual retreat, and planning next steps',
+    summary: 'Keep a lower profile and recharge your batteries; quiet preparation now prevents burnout later.',
+  },
+};
+
+const MARS_CAUTION_BY_HOUSE: Record<number, string> = {
+  1: 'Watch impatience or sharp words — pause before reacting in heated moments.',
+  2: 'Avoid blunt remarks at the dinner table and skip impulsive spending.',
+  3: 'Channel high drive into work instead of arguing over minor miscommunications.',
+  4: 'Keep home conversations calm and drive patiently without rushing.',
+  5: 'Avoid speculative gambles or over-controlling creative/romantic plans.',
+  6: 'Push hard at work, but don’t skip sleep or strain your lower back/digestion.',
+  7: 'Listen first in close partnerships — avoid turning small disagreements into power struggles.',
+  8: 'Steer clear of risky financial shortcuts, speed, and unverified commitments.',
+  9: 'Respect differing viewpoints from elders, bosses, or mentors.',
+  10: 'Don’t clash with authority figures — let steady results make your case.',
+  11: 'Keep expectations realistic with friends or group investments.',
+  12: 'Guard against hidden expenses, late nights, and quiet stress.',
+};
+
+const VENUS_BOOST_BY_HOUSE: Record<number, string> = {
+  1: 'Personal charm and warmth draw helpful people toward you.',
+  2: 'Pleasant cashflow and warm family moments brighten the month.',
+  3: 'Friendly conversations and short getaways lift your mood.',
+  4: 'Home feels peaceful and comforting — good for hosting or decor.',
+  5: 'Romance, hobbies, and joyful social plans flow easily.',
+  6: 'Workday stress softens through helpful coworkers and better balance.',
+  7: 'Partnerships and one-on-one harmony get a clear boost.',
+  8: 'Shared resources, gifts, or partner support arrive unexpectedly.',
+  9: 'Travel, cultural events, or inspiring guidance bring optimism.',
+  10: 'Diplomacy at work improves your standing with clients and leaders.',
+  11: 'Social gatherings and supportive friends open new doors.',
+  12: 'Quiet relaxation, art, and restful nights restore your spirit.',
+};
 
 function fmtReadableSpan(startISO: string, endISO: string): string {
   const fmt = (iso: string) => {
@@ -354,6 +476,104 @@ export function computeFullYearPredictions(
     });
   }
 
+  // 2b. Birth-Chart Effective Planet Profiles, KP Promises, Varshaphala & Year Eclipses
+  const kpAnalysis = computeKPAnalysis(natalChart);
+  const getEff = (p: PlanetId) => computeEffectivePlanetProfile(natalChart, p);
+  const getFuncBonus = (p: PlanetId): number => {
+    const fn = natalChart.planets[p]?.functionalNature;
+    if (fn === 'Yogakaraka') return 3.5;
+    if (fn === 'Benefic') return 2;
+    if (fn === 'Malefic' || fn === 'Maraka') return -2.5;
+    return 0;
+  };
+
+  const activeMDSet = new Set<PlanetId>();
+  const activeADSet = new Set<PlanetId>();
+  for (const md of natalChart.vimshottariDashas) {
+    if (md.endDate.getTime() < jan1Ms || md.startDate.getTime() > dec31Ms) continue;
+    activeMDSet.add(md.planet);
+    for (const ad of md.children || []) {
+      if (ad.endDate.getTime() < jan1Ms || ad.startDate.getTime() > dec31Ms) continue;
+      activeADSet.add(ad.planet);
+    }
+  }
+
+  let varsha: VarshaphalaResult | null = null;
+  let varshaphalaFusion: YearlyHoroscopeReport['varshaphalaFusion'];
+  let varshaDelta = 0;
+  try {
+    varsha = computeVarshaphala(natalChart, targetYear);
+    const vPlanet = varsha.varshesha.planet;
+    const vPos = varsha.varshaChart.planets[vPlanet];
+    if ([1, 2, 4, 5, 7, 9, 10, 11].includes(varsha.muntha.houseInVarsha)) varshaDelta += 2;
+    else if ([6, 8, 12].includes(varsha.muntha.houseInVarsha)) varshaDelta -= 2;
+    if (['Exalted', 'Moolatrikona', 'Own Sign', 'Great Friend'].includes(vPos.dignity)) varshaDelta += 2;
+    else if (vPos.dignity === 'Debilitated') varshaDelta -= 2;
+    varshaphalaFusion = {
+      varshesha: vPlanet,
+      munthaSign: varsha.muntha.signName,
+      munthaHouse: varsha.muntha.houseInVarsha,
+      scoreDelta: varshaDelta,
+      summary: `Your annual solar-return outlook spotlights ${areaText(varsha.muntha.houseInVarsha)}, ${
+        varshaDelta > 0
+          ? 'reinforcing steady personal growth and timely breakthroughs'
+          : varshaDelta < 0
+            ? 'advising patient pacing and thoughtful planning'
+            : 'offering balanced, steady support throughout the year'
+      }.`,
+    };
+  } catch {
+    // Fallback if synthetic year predates valid ephemeris limits
+  }
+
+  const getMuddaAtDate = (d: Date): PlanetId | undefined => {
+    if (!varsha?.muddaDashas?.length) return undefined;
+    const iso = fmtISO(d);
+    const hit = varsha.muddaDashas.find((m) => iso >= m.startDate && iso < m.endDate);
+    return hit?.planet;
+  };
+
+  let yearEclipses: Array<{
+    month: number;
+    date: string;
+    kind: 'Solar' | 'Lunar';
+    natalHouse: number;
+  }> = [];
+  try {
+    const rawEclipses = computeUpcomingEclipses(natalChart, new Date(Date.UTC(targetYear, 0, 1, 0, 0, 0)));
+    yearEclipses = rawEclipses
+      .filter((e) => e.peakDate.startsWith(`${targetYear}-`))
+      .map((e) => {
+        const mm = Number(e.peakDate.slice(5, 7)) || 1;
+        return {
+          month: mm,
+          date: e.peakDate,
+          kind: e.kind.includes('Solar') ? ('Solar' as const) : ('Lunar' as const),
+          natalHouse: e.natalHouse,
+        };
+      });
+  } catch {
+    // Ignore eclipse search failures on extreme historical/future synthetic years
+  }
+
+  const eclipseAlerts: YearlyHoroscopeReport['eclipseAlerts'] = yearEclipses.map((e) => ({
+    date: e.date,
+    kind: e.kind,
+    area: areaText(e.natalHouse),
+    guidance: `${e.kind} eclipse spotlights ${areaText(e.natalHouse)} around ${e.date} — pause major launches or emotional decisions for 3–4 days around this date.`,
+  }));
+
+  // Key personal natal anchors for degree-orb transit checks (<= 6 deg)
+  const lord10 = natalChart.bhavas[9].lord;
+  const lord7 = natalChart.bhavas[6].lord;
+  const natalAnchors: Array<{ key: string; lon: number; label: string }> = [
+    { key: 'asc', lon: natalChart.ascendant.siderealLongitude, label: 'personal confidence and a fresh life direction' },
+    { key: 'moon', lon: natalChart.planets.Moon.siderealLongitude, label: 'emotional peace and home decisions' },
+    { key: 'sun', lon: natalChart.planets.Sun.siderealLongitude, label: 'recognition and personal energy' },
+    { key: 'lord10', lon: natalChart.planets[lord10].siderealLongitude, label: 'career momentum and key ambitions' },
+    { key: 'lord7', lon: natalChart.planets[lord7].siderealLongitude, label: 'close partnerships and commitments' },
+  ];
+
   // 3. Monthly 12-Month Astronomical Gochar & Scoring
   const months: YearlyMonthForecast[] = [];
   for (let m = 1; m <= 12; m++) {
@@ -364,15 +584,19 @@ export function computeFullYearPredictions(
 
     const sunSign = getSiderealSign(raw.Sun.tropicalLongitude, aya);
     const moonTrSign = getSiderealSign(raw.Moon.tropicalLongitude, aya);
-    const marsSign = getSiderealSign(raw.Mars.tropicalLongitude, aya);
+    const marsSidLon = norm360(raw.Mars.tropicalLongitude - aya);
+    const marsSign = Math.floor(marsSidLon / 30) % 12;
     const mercSign = getSiderealSign(raw.Mercury.tropicalLongitude, aya);
     const jupSidLon = norm360(raw.Jupiter.tropicalLongitude - aya);
     const jupSign = Math.floor(jupSidLon / 30) % 12;
-    const venSign = getSiderealSign(raw.Venus.tropicalLongitude, aya);
+    const venSidLon = norm360(raw.Venus.tropicalLongitude - aya);
+    const venSign = Math.floor(venSidLon / 30) % 12;
     const satSidLon = norm360(raw.Saturn.tropicalLongitude - aya);
     const satSign = Math.floor(satSidLon / 30) % 12;
+    const rahuSidLon = norm360(raw.Rahu.tropicalLongitude - aya);
 
     const dasha = getDashaAtDate(natalChart.vimshottariDashas, midDate.getTime());
+    const muddaPlanet = getMuddaAtDate(midDate);
 
     const sunHM = houseFrom(sunSign, moonSign);
     const moonHM = houseFrom(moonTrSign, moonSign);
@@ -403,26 +627,25 @@ export function computeFullYearPredictions(
     const satKakshyaInfo = computeTransitKakshya(natalChart, 'Saturn', satSidLon);
 
     const sunHL = houseFrom(sunSign, lagnaSign);
-    const mercHL = houseFrom(mercSign, lagnaSign);
     const marsHL = houseFrom(marsSign, lagnaSign);
     const venHL = houseFrom(venSign, lagnaSign);
     const jupHL = houseFrom(jupSign, lagnaSign);
     const satHL = houseFrom(satSign, lagnaSign);
 
-    // Score calculation grounded in classical Gochar + Vedha + BAV/Kakshya + SAV + Shadbala Dasha lord
+    // Score calculation grounded in classical Gochar + Natal Functional Nature + Degree Hits + Mudda + Eclipses
     let mScore = 54;
-    if (GOCHAR_FAVORABLE_SET.Jupiter.has(jupHM)) mScore += jupVedha ? 6 : 11;
+    if (GOCHAR_FAVORABLE_SET.Jupiter.has(jupHM)) mScore += (jupVedha ? 6 : 10) + getFuncBonus('Jupiter') * 0.5;
     else if ([1, 4, 10].includes(jupHL)) mScore += 5;
 
-    if (GOCHAR_FAVORABLE_SET.Saturn.has(satHM)) mScore += satVedha ? 4 : 7;
-    else if ([12, 1, 2, 8].includes(satHM)) mScore -= 6;
+    if (GOCHAR_FAVORABLE_SET.Saturn.has(satHM)) mScore += (satVedha ? 4 : 7) + Math.max(0, getFuncBonus('Saturn'));
+    else if ([12, 1, 2, 8].includes(satHM)) mScore -= natalChart.planets.Saturn.functionalNature === 'Yogakaraka' ? 3 : 6;
 
     if (GOCHAR_FAVORABLE_SET.Sun.has(sunHM)) mScore += sunVedha ? 3 : 6;
     else if (sunHM === 8 || sunHM === 12) mScore -= 4;
 
-    if (GOCHAR_FAVORABLE_SET.Venus.has(venHM)) mScore += 5;
-    if (GOCHAR_FAVORABLE_SET.Mercury.has(mercHM)) mScore += 4;
-    if (GOCHAR_FAVORABLE_SET.Mars.has(marsHM)) mScore += 5;
+    if (GOCHAR_FAVORABLE_SET.Venus.has(venHM)) mScore += 4 + Math.max(0, getFuncBonus('Venus') * 0.4);
+    if (GOCHAR_FAVORABLE_SET.Mercury.has(mercHM)) mScore += 3.5;
+    if (GOCHAR_FAVORABLE_SET.Mars.has(marsHM)) mScore += 4 + Math.max(0, getFuncBonus('Mars') * 0.5);
     else if ([1, 4, 7, 8, 12].includes(marsHM)) mScore -= 4;
 
     // BAV & Kakshya fine tuning
@@ -433,27 +656,73 @@ export function computeFullYearPredictions(
 
     const avgSav =
       (natalChart.ashtakavarga.sarva[jupSign] + natalChart.ashtakavarga.sarva[sunSign]) / 2;
-    if (avgSav >= 30) mScore += 5;
-    else if (avgSav < 25) mScore -= 5;
+    if (avgSav >= 30) mScore += 4;
+    else if (avgSav < 25) mScore -= 4;
 
-    const adPos = natalChart.planets[dasha.ad];
-    if (
-      adPos.dignity === 'Exalted' ||
-      adPos.dignity === 'Moolatrikona' ||
-      adPos.dignity === 'Own Sign' ||
-      adPos.functionalNature === 'Yogakaraka'
-    ) {
-      mScore += 6;
-    } else if (adPos.dignity === 'Debilitated') {
+    // Natal effective profile of active AD + PD + Mudda rulers
+    const adEff = getEff(dasha.ad);
+    if (adEff.effectiveScore >= 6.8 || natalChart.planets[dasha.ad].functionalNature === 'Yogakaraka') {
+      mScore += 5;
+    } else if (adEff.effectiveScore <= 3.8) {
       mScore -= 4;
+    }
+
+    if (muddaPlanet) {
+      const muddaEff = getEff(muddaPlanet);
+      if (muddaEff.effectiveScore >= 6.5) mScore += 2.5;
+      else if (muddaEff.effectiveScore <= 3.8) mScore -= 2.5;
+    }
+
+    // Exact degree-orb transit hits (<= 6 deg) to personal natal chart points
+    let personalTrigger = '';
+    for (const anchor of natalAnchors) {
+      const jupDiff = Math.abs(shortestAngleDiff(jupSidLon, anchor.lon));
+      if (jupDiff <= 6) {
+        mScore += 4;
+        if (!personalTrigger) {
+          personalTrigger = `Supportive growth alignment hits your ${anchor.label} directly this month — step up when an opening appears.`;
+        }
+        break;
+      }
+    }
+    if (!personalTrigger) {
+      for (const anchor of natalAnchors) {
+        const satDiff = Math.abs(shortestAngleDiff(satSidLon, anchor.lon));
+        const rahuDiff = Math.abs(shortestAngleDiff(rahuSidLon, anchor.lon));
+        if (satDiff <= 5) {
+          mScore -= natalChart.planets.Saturn.functionalNature === 'Yogakaraka' ? 1 : 3.5;
+          personalTrigger = `A reality-check pressure point focuses on your ${anchor.label} — favor patient preparation over rushed changes.`;
+          break;
+        }
+        if (rahuDiff <= 4.5) {
+          mScore -= 2;
+          personalTrigger = `Strong desire for change activates your ${anchor.label} — check facts carefully before jumping at sudden offers.`;
+          break;
+        }
+      }
+    }
+
+    const monthEclipses = yearEclipses.filter((e) => e.month === m);
+    const hasEclipse = monthEclipses.length > 0;
+    if (hasEclipse) {
+      mScore -= 3;
+      const ec = monthEclipses[0];
+      personalTrigger = `A ${ec.kind.toLowerCase()} eclipse falls across your ${areaText(ec.natalHouse)} around ${ec.date} — avoid high-stakes commitments within 3 days of that date.`;
+    }
+
+    if (!personalTrigger && muddaPlanet) {
+      const mPos = natalChart.planets[muddaPlanet];
+      personalTrigger = `Your annual solar rhythm activates ${areaText(mPos.houseWholeSign)}, nudging steady focus on ${plainPlanetTheme(muddaPlanet)}.`;
+    } else if (!personalTrigger) {
+      const pdPos = natalChart.planets[dasha.pd];
+      personalTrigger = `Your short-term cycle centers on ${areaText(pdPos.houseWholeSign)} and ${plainPlanetTheme(dasha.pd)}.`;
     }
 
     mScore = clamp(mScore, 34, 96);
     const rating: YearlyMonthForecast['rating'] =
       mScore >= 76 ? 'Peak Month' : mScore >= 62 ? 'Favorable' : mScore >= 49 ? 'Balanced' : 'Mindful';
 
-    // Identify primary monthly house spotlight (Sun shifts every month; Mars/Venus/PD differentiate years)
-    const pdPos = natalChart.planets[dasha.pd];
+    // Identify primary monthly house spotlight & concrete seeker guidance
     const focusHouse = GOCHAR_FAVORABLE_SET.Sun.has(sunHM)
       ? sunHL
       : GOCHAR_FAVORABLE_SET.Venus.has(venHM)
@@ -463,45 +732,33 @@ export function computeFullYearPredictions(
           : sunHL;
     const focusArea = areaText(focusHouse).replace(/\b\w/g, (c) => c.toUpperCase());
 
-    const monthName = MONTH_NAMES[m - 1];
-    const pdTheme = areaText(pdPos.houseWholeSign);
-    const sunArea = areaText(sunHL);
-    const venArea = areaText(venHL);
-    const marsArea = areaText(marsHL);
-    const mercArea = areaText(mercHL);
+    const sunBrief = SUN_MONTH_BRIEF[sunHL] ?? SUN_MONTH_BRIEF[1];
+    const venBoost = VENUS_BOOST_BY_HOUSE[venHL] ?? '';
+    const marsCaution = MARS_CAUTION_BY_HOUSE[marsHL] ?? 'Double-check details before committing.';
 
-    const openers = [
-      `${monthName} ${targetYear} spotlights ${sunArea}, while short-term timing brings ${plainPlanetTheme(dasha.pd)} to ${pdTheme}.`,
-      `In ${monthName} ${targetYear}, daily momentum centers on ${sunArea} alongside fresh movement around ${marsArea}.`,
-      `During ${monthName} ${targetYear}, your attention turns naturally toward ${sunArea}, supported by conversations and planning in ${mercArea}.`,
-      `${monthName} ${targetYear} opens new energy around ${sunArea}, while your short-term chapter highlights ${pdTheme}.`,
-    ];
-    const opener = openers[(m + targetYear) % openers.length];
+    const bestFor =
+      hasEclipse || rating === 'Mindful'
+        ? `Finishing open tasks, quiet review, and protecting steady routines in ${areaText(focusHouse)}`
+        : GOCHAR_FAVORABLE_SET.Venus.has(venHM) && !GOCHAR_FAVORABLE_SET.Sun.has(sunHM)
+          ? `${sunBrief.bestFor} · ${venBoost}`
+          : sunBrief.bestFor;
 
-    const venMarsNote =
-      GOCHAR_FAVORABLE_SET.Venus.has(venHM)
-        ? `Warmth and cooperation lift ${venArea}`
-        : GOCHAR_FAVORABLE_SET.Mars.has(marsHM)
-          ? `Drive and confidence help you push ahead in ${marsArea}`
-          : `Relationships around ${venArea} and action in ${marsArea} both reward steady pacing over rushing`;
+    const watchOut = hasEclipse
+      ? `Pause big financial, career, or relationship decisions around ${monthEclipses[0].date} — wait until dust settles.`
+      : rating === 'Mindful' || vedhaNotes.length > 0 || !GOCHAR_FAVORABLE_SET.Mars.has(marsHM)
+        ? marsCaution
+        : `Stay grounded around ${areaText(satHL)} and avoid overpromising.`;
 
-    const backdropNote =
-      GOCHAR_FAVORABLE_SET.Jupiter.has(jupHM) && !jupVedha
-        ? `Broader luck supports growth in ${areaText(jupHL)}`
-        : vedhaNotes.length > 0
-          ? `A brief background cross-current asks you to double-check details in ${areaText(satHL)}`
-          : `Consistent effort in ${areaText(satHL)} keeps plans grounded`;
-
-    const closingNote =
+    const ratingVerdictLine =
       rating === 'Peak Month'
-        ? 'an ideal window for important launches, agreements, and visible milestones.'
+        ? `Momentum runs high (${mScore}/100) — act confidently on your top priorities.`
         : rating === 'Favorable'
-          ? 'great for steady progress on structured work and financial plans.'
+          ? `Conditions support steady progress (${mScore}/100) when you follow through consistently.`
           : rating === 'Balanced'
-            ? 'a balanced pace that rewards patient follow-through over big risks.'
-            : 'prioritize rest, smart budgeting, and calm communication.';
+            ? `A mixed, middle-ground month (${mScore}/100) — prioritize execution over big gambles.`
+            : `Keep things low-risk this month (${mScore}/100) — protect rest, cash reserves, and calm dialogue.`;
 
-    const summary = `${opener} ${venMarsNote}. ${backdropNote} — ${closingNote}`;
+    const summary = `${sunBrief.summary} ${personalTrigger} ${ratingVerdictLine}`;
 
     months.push({
       month: m,
@@ -520,37 +777,15 @@ export function computeFullYearPredictions(
       vedhaNotes,
       jupKakshya: `${jupKakshyaInfo.kakshyaLord} (${jupKakshyaInfo.hasBindu ? 'Bindu' : '0'})`,
       focusArea,
+      headline: sunBrief.headline,
+      bestFor,
+      watchOut,
+      personalTrigger,
+      muddaPlanet,
+      hasEclipse,
       summary,
-      scholarNote: `${dasha.md}/${dasha.ad}/${dasha.pd} · Jupiter Moon H${jupHM} (SAV ${natalChart.ashtakavarga.sarva[jupSign]}, BAV ${jupKakshyaInfo.bavBindus}/8, ${jupKakshyaInfo.kakshyaLord} Kakshya)${vedhaNotes.length ? ` · ${vedhaNotes[0]}` : ''}`,
+      scholarNote: `${dasha.md}/${dasha.ad}/${dasha.pd}${muddaPlanet ? ` · Mudda ${muddaPlanet}` : ''} · Jupiter Moon H${jupHM} (SAV ${natalChart.ashtakavarga.sarva[jupSign]}, BAV ${jupKakshyaInfo.bavBindus}/8, ${jupKakshyaInfo.kakshyaLord} Kakshya)${vedhaNotes.length ? ` · ${vedhaNotes[0]}` : ''}`,
     });
-  }
-
-  // 4. Varshaphala Fusion (Muntha + Varshesha) & Multi-Dasha Confluence (Yogini + Chara)
-  let varshaphalaFusion: YearlyHoroscopeReport['varshaphalaFusion'];
-  let varshaDelta = 0;
-  try {
-    const varsha = computeVarshaphala(natalChart, targetYear);
-    const vPlanet = varsha.varshesha.planet;
-    const vPos = varsha.varshaChart.planets[vPlanet];
-    if ([1, 2, 4, 5, 7, 9, 10, 11].includes(varsha.muntha.houseInVarsha)) varshaDelta += 2;
-    else if ([6, 8, 12].includes(varsha.muntha.houseInVarsha)) varshaDelta -= 2;
-    if (['Exalted', 'Moolatrikona', 'Own Sign', 'Great Friend'].includes(vPos.dignity)) varshaDelta += 2;
-    else if (vPos.dignity === 'Debilitated') varshaDelta -= 2;
-    varshaphalaFusion = {
-      varshesha: vPlanet,
-      munthaSign: varsha.muntha.signName,
-      munthaHouse: varsha.muntha.houseInVarsha,
-      scoreDelta: varshaDelta,
-      summary: `Your annual solar-return outlook spotlights ${areaText(varsha.muntha.houseInVarsha)}, ${
-        varshaDelta > 0
-          ? 'reinforcing steady personal growth and timely breakthroughs'
-          : varshaDelta < 0
-            ? 'advising patient pacing and thoughtful planning'
-            : 'offering balanced, steady support throughout the year'
-      }.`,
-    };
-  } catch {
-    // Fallback if synthetic year predates valid ephemeris limits
   }
 
   const midMs = Date.UTC(targetYear, 6, 1);
@@ -667,17 +902,120 @@ export function computeFullYearPredictions(
     ),
   ];
 
-  // 6. GaneshaSpeaks-Style 5 Category Annual Scores & Multi-Sentence Forecasts
+  // 6. Birth-Chart Personalized 5 Category Annual Scores, "Why This Applies to You" & Guidance
   const midJup = jupSpans[jupSpans.length - 1];
   const midSat = satSpans[satSpans.length - 1];
   const natalShadbala = natalChart.shadbala;
 
-  const domainScore = (houses: number[], keyPlanets: SevenPlanetId[], favorableTransits: boolean): number => {
+  const getKpPromise = (topic: string) =>
+    kpAnalysis.eventAssessments.find((e) => e.topic === topic);
+
+  const bestMonthNames = [...months].sort((a, b) => b.score - a.score).slice(0, 3).map((m) => m.monthName);
+  const softMonthNames = [...months].sort((a, b) => a.score - b.score).slice(0, 2).map((m) => m.monthName);
+
+  const bestCareerMonths = [...months]
+    .sort((a, b) => (b.score + ([6, 10, 11].includes(b.sunHouseLagna) ? 10 : 0)) - (a.score + ([6, 10, 11].includes(a.sunHouseLagna) ? 10 : 0)))
+    .slice(0, 2)
+    .map((m) => m.monthName);
+  const bestMoneyMonths = [...months]
+    .sort((a, b) => (b.score + ([2, 5, 11].includes(b.sunHouseLagna) ? 10 : 0)) - (a.score + ([2, 5, 11].includes(a.sunHouseLagna) ? 10 : 0)))
+    .slice(0, 2)
+    .map((m) => m.monthName);
+  const bestLoveMonths = [...months]
+    .sort((a, b) => (b.score + ([5, 7, 11].includes(b.venusHouseLagna) ? 12 : 0)) - (a.score + ([5, 7, 11].includes(a.venusHouseLagna) ? 12 : 0)))
+    .slice(0, 2)
+    .map((m) => m.monthName);
+  const bestTravelMonths = [...months]
+    .sort((a, b) => (b.score + ([3, 9, 12].includes(b.sunHouseLagna) ? 10 : 0)) - (a.score + ([3, 9, 12].includes(a.sunHouseLagna) ? 10 : 0)))
+    .slice(0, 2)
+    .map((m) => m.monthName);
+
+  const computeCategorySignal = (
+    domainLabel: string,
+    houses: number[],
+    naturalPlanets: SevenPlanetId[],
+    kpTopic: string | undefined,
+    favorableTransits: boolean,
+    bestMonthsForCat: string[]
+  ): { score: number; whyForYou: string; kpVerdict?: string } => {
     const savAvg = houses.reduce((acc, h) => acc + natalChart.bhavas[h - 1].savBindus, 0) / houses.length;
-    const sbAvg = keyPlanets.reduce((acc, p) => acc + natalShadbala[p].ratio, 0) / keyPlanets.length;
-    let s = 48 + (savAvg - 26) * 2.1 + (sbAvg - 0.9) * 18 + (overallScore - 60) * 0.45;
-    if (favorableTransits) s += 8;
-    return clamp(s, 38, 96);
+    const houseLords = Array.from(new Set(houses.map((h) => natalChart.bhavas[h - 1].lord)));
+    const allKeyPlanets = Array.from(new Set<PlanetId>([...houseLords, ...naturalPlanets]));
+
+    const lordEffAvg =
+      houseLords.reduce((acc, p) => acc + getEff(p).effectiveScore, 0) / Math.max(1, houseLords.length);
+    const sbAvg =
+      naturalPlanets.reduce((acc, p) => acc + (natalShadbala[p]?.ratio ?? 1), 0) /
+      Math.max(1, naturalPlanets.length);
+
+    // Check if active year Dashas activate any of these house lords or sit in these houses
+    const dashaHit = houseLords.some((l) => activeMDSet.has(l) || activeADSet.has(l)) ||
+      Array.from(activeADSet).some((p) => houses.includes(natalChart.planets[p]?.houseWholeSign ?? 0));
+
+    // Check birth chart beneficial yogas connected to these house lords
+    const activeYogas = getActiveYogasForPlanets(natalChart, houseLords);
+    const hasYogaSupport = activeYogas.some(
+      (y) => y.strength !== 'Mild' && y.category !== 'Dosha' && y.category !== 'Arishta & Cancellation'
+    );
+
+    // KP natal promise
+    const kpItem = kpTopic ? getKpPromise(kpTopic) : undefined;
+    const kpDelta =
+      kpItem?.verdict === 'Strong Promise' ? 5 : kpItem?.verdict === 'Delayed or Challenging' ? -4 : 0;
+
+    // Varshaphala muntha spotlight
+    const varshaHit = varsha ? houses.includes(varsha.muntha.houseInVarsha) : false;
+
+    let s =
+      46 +
+      (savAvg - 26) * 1.7 +
+      (lordEffAvg - 5.2) * 3.4 +
+      (sbAvg - 0.9) * 10 +
+      (overallScore - 60) * 0.4 +
+      kpDelta;
+    if (favorableTransits) s += 6;
+    if (dashaHit) s += 4.5;
+    if (hasYogaSupport) s += 3.5;
+    if (varshaHit) s += 3;
+
+    // Degree-orb eclipse in this category's houses tempers score slightly
+    const hasCatEclipse = yearEclipses.some((e) => houses.includes(e.natalHouse));
+    if (hasCatEclipse) s -= 2.5;
+
+    const score = clamp(s, 36, 96);
+
+    const primaryLord = houseLords[0];
+    const primaryLordPos = natalChart.planets[primaryLord];
+    const primaryEff = getEff(primaryLord);
+    const birthNote =
+      primaryEff.effectiveScore >= 6.8
+        ? `your birth pattern gives natural strength in ${domainLabel} (supported by ${plainPlanetTheme(primaryLord)})`
+        : primaryEff.effectiveScore >= 4.8
+          ? `your birth blueprint shows balanced, buildable potential in ${domainLabel} through ${plainPlanetTheme(primaryLord)}`
+          : `your birth setup asks for patience and smart structure around ${plainPlanetTheme(primaryLord)}`;
+
+    const yearDriver = dashaHit
+      ? `your main ${targetYear} life cycle puts fresh energy directly onto this area`
+      : favorableTransits
+        ? `helpful yearly shifts open smoother momentum during ${bestMonthsForCat.join(' & ')}`
+        : `slow, consistent effort serves you better than risky leaps right now`;
+
+    const promiseAddon =
+      kpItem?.verdict === 'Strong Promise'
+        ? ` Strong long-term potential backs meaningful milestones when timed with ${bestMonthsForCat[0]}.`
+        : kpItem?.verdict === 'Delayed or Challenging'
+          ? ` Results come more reliably through steady persistence than rushing.`
+          : varshaHit
+            ? ` Your personal year-ahead cycle also spotlights this exact theme in ${targetYear}.`
+            : hasYogaSupport
+              ? ` Helpful birth strengths give extra reward for honest preparation.`
+              : allKeyPlanets.includes(primaryLord)
+                ? ` Practical choices in ${areaText(primaryLordPos.houseWholeSign)} shape your outcome.`
+                : '';
+
+    const whyForYou = `For ${natalChart.input.name}, ${birthNote}, and ${yearDriver}.${promiseAddon}`;
+
+    return { score, whyForYou, kpVerdict: kpItem?.verdict };
   };
 
   const makeVerdict = (score: number): YearlyCategoryScore['verdict'] =>
@@ -685,34 +1023,52 @@ export function computeFullYearPredictions(
 
   const makeStars = (score: number) => Math.max(1, Math.min(5, Math.round(score / 20)));
 
-  const careerScore = domainScore(
+  const careerSig = computeCategorySignal(
+    'career and recognition',
     [10, 6, 11],
     ['Sun', 'Saturn', 'Mercury'],
-    [10, 11, 2, 6, 7].includes(midJup.houseFromLagna) || midSat.isFavorableFromMoon
+    'Career & Promotion',
+    [10, 11, 2, 6, 7].includes(midJup.houseFromLagna) || midSat.isFavorableFromMoon,
+    bestCareerMonths
   );
-  const financeScore = domainScore(
+  const financeSig = computeCategorySignal(
+    'money and asset growth',
     [2, 11, 5],
     ['Jupiter', 'Venus', 'Mercury'],
-    midJup.isFavorableFromMoon || [2, 11, 9, 5].includes(midJup.houseFromLagna)
+    'Wealth & Financial Gains',
+    midJup.isFavorableFromMoon || [2, 11, 9, 5].includes(midJup.houseFromLagna),
+    bestMoneyMonths
   );
-  const loveScore = domainScore(
+  const loveSig = computeCategorySignal(
+    'relationships and home harmony',
     [7, 5, 4],
     ['Venus', 'Moon', 'Jupiter'],
-    [1, 5, 7, 11].includes(midJup.houseFromLagna)
+    'Marriage & Partnership',
+    [1, 5, 7, 11].includes(midJup.houseFromLagna),
+    bestLoveMonths
   );
-  const healthScore = domainScore(
+  const healthSig = computeCategorySignal(
+    'stamina and emotional balance',
     [1, 6, 8],
     ['Sun', 'Mars', 'Moon'],
-    ![6, 8, 12].includes(midSat.houseFromMoon)
+    undefined,
+    ![6, 8, 12].includes(midSat.houseFromMoon),
+    [bestMonthNames[0], bestMonthNames[1] ?? bestMonthNames[0]]
   );
-  const eduScore = domainScore(
+  const eduSig = computeCategorySignal(
+    'learning, mentors, and travel',
     [4, 5, 9, 12],
     ['Mercury', 'Jupiter', 'Moon'],
-    [1, 5, 9, 12].includes(midJup.houseFromLagna)
+    'Higher Education',
+    [1, 5, 9, 12].includes(midJup.houseFromLagna),
+    bestTravelMonths
   );
 
-  const bestMonthNames = [...months].sort((a, b) => b.score - a.score).slice(0, 3).map((m) => m.monthName);
-  const softMonthNames = [...months].sort((a, b) => a.score - b.score).slice(0, 2).map((m) => m.monthName);
+  const careerScore = careerSig.score;
+  const financeScore = financeSig.score;
+  const loveScore = loveSig.score;
+  const healthScore = healthSig.score;
+  const eduScore = eduSig.score;
 
   const categories: YearlyCategoryScore[] = [
     {
@@ -723,17 +1079,25 @@ export function computeFullYearPredictions(
       verdict: makeVerdict(careerScore),
       headline:
         careerScore >= 70
-          ? `Strong momentum for growth, recognition, and new responsibility in ${targetYear}`
-          : `Steady work progress and skill-building in ${targetYear}`,
+          ? `Strong window for promotion, new roles & public credit`
+          : `Steady progress — build skills & prove reliability first`,
+      whyForYou: careerSig.whyForYou,
       detailedReading:
-        `In ${targetYear}, your career rhythm emphasizes ${areaText(midSat.houseFromLagna)} alongside growth in ${areaText(midJup.houseFromLagna)}. ${
-          careerScore >= 70
-            ? 'Your chart has strong natural backing for visible ownership, leadership, and career recognition.'
-            : 'Taking a structured, step-by-step approach and upgrading practical skills pays off reliably over shortcuts.'
-        } Expect your best openings for interviews, launches, or promotions during ${bestMonthNames.slice(0, 2).join(' and ')}.`,
+        careerScore >= 70
+          ? `Your career outlook scores ${careerScore}/100 in ${targetYear}. Decision-makers and clients are more receptive to your work, making ${bestCareerMonths.join(' & ')} prime months to pitch ideas, change roles, or ask for bigger scope.`
+          : `Career scores ${careerScore}/100 in ${targetYear}, meaning lasting gains come through documented results rather than sudden gambles. Sharpen your core craft and time major role pitches for ${bestCareerMonths.join(' & ')}.`,
+      wins: [
+        `Best months to interview, pitch, or ask for a raise: ${bestCareerMonths.join(' & ')}`,
+        careerScore >= 65
+          ? 'Higher visibility with decision-makers and supportive mentors'
+          : 'Reliable steady income when sticking to clear deliverables',
+      ],
+      cautions: [
+        `Avoid abrupt resignations or heated boss talks in ${softMonthNames.join(' & ')}`,
+      ],
       tips: [
-        `Schedule major launches, interviews, or role changes in ${bestMonthNames.join(', ')}.`,
-        'Document agreements clearly and let measurable results speak for you.',
+        `Target ${bestCareerMonths.join(' and ')} for job changes, big pitches, or promotions.`,
+        'Keep key promises and agreements in writing to avoid misunderstandings.',
       ],
     },
     {
@@ -744,17 +1108,25 @@ export function computeFullYearPredictions(
       verdict: makeVerdict(financeScore),
       headline:
         financeScore >= 70
-          ? `Healthy cashflow, growing savings, and smart asset decisions`
-          : `Careful budgeting builds lasting financial peace of mind`,
+          ? `Favorable cashflow & smart long-term wealth building`
+          : `Protect savings and avoid risky bets this year`,
+      whyForYou: financeSig.whyForYou,
       detailedReading:
-        `Your financial outlook in ${targetYear} is shaped by ${areaText(midJup.houseFromLagna)}. ${
-          financeScore >= 70
-            ? 'Your natural earning and saving capacity is well-supported this year, making it favorable for steady savings and long-term investments.'
-            : 'Steady budgeting and avoiding unnecessary debt will protect your finances smoothly.'
-        } Be extra cautious with risky or impulsive spending during ${softMonthNames.join(' and ')}.`,
+        financeScore >= 70
+          ? `Finances look healthy (${financeScore}/100) in ${targetYear}. Steady earnings and disciplined saving reinforce each other, making ${bestMoneyMonths.join(' & ')} ideal for salary negotiations, debt payoff, or vetted long-term assets.`
+          : `Finances sit at ${financeScore}/100 in ${targetYear} — cashflow stays manageable with a clear budget, while speculative trades, impulsive loans, or rushed property deals are best avoided.`,
+      wins: [
+        `Strongest months for salary talks, deals, or saving goals: ${bestMoneyMonths.join(' & ')}`,
+        financeScore >= 65
+          ? 'Favorable backdrop for long-term savings and steady asset growth'
+          : 'Good year for clearing old debts and simplifying expenses',
+      ],
+      cautions: [
+        `Hold off on risky speculation or big unbudgeted purchases in ${softMonthNames.join(' & ')}`,
+      ],
       tips: [
-        'Use stronger months to lock in long-term savings, pay down debt, or build real assets.',
-        `Avoid high-risk or impulsive financial commitments during ${softMonthNames.join(' and ')}.`,
+        `Automate savings or lock in safe investments during ${bestMoneyMonths.join(' & ')}.`,
+        `Wait 48 hours before any major purchase during ${softMonthNames.join(' & ')}.`,
       ],
     },
     {
@@ -765,17 +1137,25 @@ export function computeFullYearPredictions(
       verdict: makeVerdict(loveScore),
       headline:
         loveScore >= 70
-          ? `Warm companionship, relationship milestones, and family joy`
-          : `Patience, empathy, and open conversation strengthen bonds`,
+          ? `Warm companionship, milestones & deeper family closeness`
+          : `Clear, patient communication keeps bonds steady`,
+      whyForYou: loveSig.whyForYou,
       detailedReading:
-        `Close relationships in ${targetYear} encourage balancing ${areaText(rahuSpans[0].houseFromLagna)} with ${areaText(midJup.houseFromLagna)}. ${
-          loveScore >= 70
-            ? 'Warmth and mutual understanding come naturally, supporting meaningful milestones with your partner and family.'
-            : 'Slowing down to listen without rushing to conclusions clears up misunderstandings and builds trust.'
-        }`,
+        loveScore >= 70
+          ? `Relationships score ${loveScore}/100 in ${targetYear}. Emotional warmth and mutual support come more naturally — especially around ${bestLoveMonths.join(' & ')}, favoring meaningful milestones, family events, or genuine new connections.`
+          : `Relationships score ${loveScore}/100 in ${targetYear}. Busy schedules or unspoken expectations can create small friction unless you slow down and listen calmly — let ${bestLoveMonths.join(' & ')} guide important family talks.`,
+      wins: [
+        `Warmest months for dates, family events, or commitment talks: ${bestLoveMonths.join(' & ')}`,
+        loveScore >= 65
+          ? 'Easier emotional openness and supportive partner energy'
+          : 'Opportunity to resolve old misunderstandings honestly',
+      ],
+      cautions: [
+        'Don’t bring work stress home or raise sensitive topics when exhausted',
+      ],
       tips: [
-        'Plan meaningful family celebrations or important relationship talks during your strongest months.',
-        'Listen patiently without jumping to conclusions during busy work weeks.',
+        `Plan quality trips or important family talks around ${bestLoveMonths.join(' & ')}.`,
+        'Pause and listen fully before reacting during stressful weeks.',
       ],
     },
     {
@@ -786,13 +1166,23 @@ export function computeFullYearPredictions(
       verdict: makeVerdict(healthScore),
       headline:
         healthScore >= 70
-          ? `Good physical resilience supported by balanced daily habits`
-          : `Protect your sleep, stress boundaries, and steady energy`,
+          ? `Strong vitality when backed by simple daily routines`
+          : `Watch burnout, sleep quality & stress boundaries`,
+      whyForYou: healthSig.whyForYou,
       detailedReading:
-        `Your energy and stress resilience in ${targetYear} depend on pacing yourself well. Over-scheduling during ${softMonthNames.join(' and ')} can leave you feeling drained, while regular sleep, hydration, morning sunlight, and light daily movement keep both body and mind calm.`,
+        healthScore >= 70
+          ? `Health and stamina look solid (${healthScore}/100) in ${targetYear}. You bounce back well from busy stretches when you protect regular sleep and light daily exercise.`
+          : `Energy sits at ${healthScore}/100 in ${targetYear} — over-committing or skipping rest during ${softMonthNames.join(' & ')} shows up quickly as fatigue, so simple daily recovery habits matter most.`,
+      wins: [
+        'Consistent morning routine and hydration quickly lift focus and mood',
+        `Highest physical energy arrives around ${bestMonthNames[0]}`,
+      ],
+      cautions: [
+        `Guard against late nights and overwork during ${softMonthNames.join(' & ')}`,
+      ],
       tips: [
-        'Keep regular sleep hours and take a 15-minute daily walk or breathing break.',
-        'Schedule routine health checkups before your busiest work months.',
+        'Protect a fixed sleep window and take a 15-minute daily walk or breathing break.',
+        'Book routine checkups before your busiest work quarter.',
       ],
     },
     {
@@ -803,13 +1193,23 @@ export function computeFullYearPredictions(
       verdict: makeVerdict(eduScore),
       headline:
         eduScore >= 70
-          ? `Great year for exams, certifications, helpful mentors, and travel`
-          : `Focused study and guidance from mentors bring steady mastery`,
+          ? `High clarity for exams, certifications & meaningful travel`
+          : `Structured study & mentor advice bring steady mastery`,
+      whyForYou: eduSig.whyForYou,
       detailedReading:
-        `Curiosity, learning, and big-picture planning open rewarding doors in ${targetYear}, especially through ${areaText(midJup.houseFromLagna)}. Students and professionals preparing for exams, new skills, or meaningful travel will find their sharpest momentum around ${bestMonthNames[0]}.`,
+        eduScore >= 70
+          ? `Learning and travel score ${eduScore}/100 in ${targetYear}. Mental focus is crisp — ideal around ${bestTravelMonths.join(' & ')} for competitive exams, upgrading skills, guidance from mentors, or purposeful journeys.`
+          : `Learning scores ${eduScore}/100 in ${targetYear}. Rather than spreading attention thin across too many goals, commit to one practical skill and build it consistently.`,
+      wins: [
+        `Best months for exams, courses, or travel plans: ${bestTravelMonths.join(' & ')}`,
+        'Strong benefit from teachers, coaches, and structured reading',
+      ],
+      cautions: [
+        'Double-check travel bookings, visa timelines, and study deadlines during caution windows',
+      ],
       tips: [
-        'Commit to a structured study routine or seek advice from an experienced mentor early in the year.',
-        'Plan major travel or relocation steps during your higher-scoring months.',
+        'Pick one major skill or certification and follow a weekly schedule.',
+        `Plan important travel or applications around ${bestTravelMonths.join(' & ')}.`,
       ],
     },
   ];
@@ -911,19 +1311,130 @@ export function computeFullYearPredictions(
     }
   }
 
-  const dtSummary =
-    doubleTransitHouses.length > 0
-      ? ` Strong combined support highlights ${doubleTransitHouses.map((h) => areaText(h)).join(' and ')}.`
-      : '';
-  const primaryPhase = activeDashaWindows[0]?.plainLabel?.toLowerCase() ?? 'steady personal growth';
-  const jupArea = areaText(jupSpans[0].houseFromLagna);
-  const satArea = areaText(satSpans[0].houseFromLagna);
+  const sortedCats = [...categories].sort((a, b) => b.score - a.score);
+  const topCat = sortedCats[0];
+  const secondCat = sortedCats[1];
+  const lowCat = sortedCats[sortedCats.length - 1];
+
+  const propKp = getKpPromise('Property & Vehicles');
+  const travelKp = getKpPromise('Foreign Travel & Settlement');
+  const venusPause = astronomicalAlerts.find(
+    (a) => a.planet === 'Venus' && a.kind === 'Combustion (Tara Asta)'
+  );
+  const moneyEclipse = yearEclipses.find((e) => [2, 4, 8, 11].includes(e.natalHouse));
+
+  const decisionVerdict = (
+    score: number,
+    kpVerdict?: string
+  ): YearlyDecisionCard['verdict'] => {
+    if (score >= 70 || (score >= 64 && kpVerdict === 'Strong Promise')) return 'Go Ahead';
+    if (score >= 54 && kpVerdict !== 'Delayed or Challenging') return 'Pick Right Timing';
+    return 'Wait & Prepare';
+  };
+
+  const decisions: YearlyDecisionCard[] = [
+    {
+      question: 'Should I switch jobs or expand my work?',
+      verdict: decisionVerdict(careerScore, careerSig.kpVerdict),
+      bestWindow: bestCareerMonths.join(' & '),
+      reason:
+        careerScore >= 70
+          ? `Career support is strong (${careerScore}/100) — negotiate boldly and pitch for leadership in ${bestCareerMonths.join(' & ')}.`
+          : careerScore >= 56
+            ? `Solid results come from timing your move during ${bestCareerMonths.join(' & ')} rather than rushing during slower months (${softMonthNames.join(' & ')}).`
+            : `Build visible proof in your current role first and wait for stronger tailwinds before abrupt exits.`,
+    },
+    {
+      question: 'Should I buy property or make a major investment?',
+      verdict: decisionVerdict(
+        Math.round((financeScore + (propKp?.verdict === 'Strong Promise' ? 74 : propKp?.verdict === 'Delayed or Challenging' ? 48 : financeScore)) / 2),
+        propKp?.verdict
+      ),
+      bestWindow: bestMoneyMonths.join(' & '),
+      reason: moneyEclipse
+        ? `Keep investments vetted and patient — an eclipse highlights money matters around ${moneyEclipse.date}, so commit only during ${bestMoneyMonths.join(' & ')}.`
+        : financeScore >= 68
+          ? `Steady asset building and property steps look supportive (${financeScore}/100) when finalized in ${bestMoneyMonths.join(' & ')}.`
+          : `Protect emergency savings, pay down expensive debt, and review every contract twice before locking capital.`,
+    },
+    {
+      question: 'Is this a good year for marriage or big family steps?',
+      verdict: decisionVerdict(loveScore, loveSig.kpVerdict),
+      bestWindow: bestLoveMonths.join(' & '),
+      reason: venusPause
+        ? `${loveScore >= 64 ? 'Warm family momentum arrives in ' + bestLoveMonths.join(' & ') : 'Prioritize calm dialogue'}, while scheduling big celebrations outside ${venusPause.startDate} – ${venusPause.endDate}.`
+        : loveScore >= 68
+          ? `Warmth and mutual clarity favor relationship milestones and family events around ${bestLoveMonths.join(' & ')}.`
+          : `Focus on everyday patience and honest listening; let warmer windows in ${bestLoveMonths.join(' & ')} guide major decisions.`,
+    },
+    {
+      question: 'Should I relocate, study, or plan long travel?',
+      verdict: decisionVerdict(
+        Math.round((eduScore + (travelKp?.verdict === 'Strong Promise' ? 75 : eduScore)) / 2),
+        travelKp?.verdict || eduSig.kpVerdict
+      ),
+      bestWindow: bestTravelMonths.join(' & '),
+      reason:
+        eduScore >= 68
+          ? `Sharp clarity supports exams, relocation paperwork, and meaningful travel especially during ${bestTravelMonths.join(' & ')}.`
+          : `Structure one clear learning goal or travel plan early and give extra buffer for applications in ${bestTravelMonths.join(' & ')}.`,
+    },
+  ];
+
+  const primaryFocusPlain =
+    activeDashaWindows[0]?.plainLabel?.replace(/^Focus on\s+/i, '') ||
+    topCat.title.split(',')[0].toLowerCase();
+
+  const yearHeadline = `${overallVerdict} (${overallScore}/100): Best growth in ${topCat.title.split(',')[0]} & ${secondCat.title.split(',')[0]}; go steady on ${lowCat.title.split(',')[0]}.`;
+
+  const topOpportunities = [
+    `${topCat.title.split(',')[0]} (${topCat.score}/100): ${topCat.headline}.`,
+    `Peak Action Months (${bestMonthNames.join(', ')}): Best window of ${targetYear} to launch projects, switch jobs, or sign important deals.`,
+    `${secondCat.title.split(',')[0]} (${secondCat.score}/100): ${secondCat.wins?.[0] || secondCat.headline}.`,
+  ];
+
+  const keyWatchouts = [
+    `${lowCat.title.split(',')[0]} (${lowCat.score}/100): ${lowCat.cautions?.[0] || lowCat.headline}.`,
+    `Slower Months (${softMonthNames.join(' & ')}): Avoid rushed decisions, major financial gambles, or over-scheduling.`,
+    eclipseAlerts.length > 0
+      ? `Eclipse Buffer (${eclipseAlerts[0].date}): Pause high-stakes launches around ${eclipseAlerts[0].area}.`
+      : astronomicalAlerts.length > 0
+        ? `Plan Carefully (${astronomicalAlerts[0].startDate} → ${astronomicalAlerts[0].endDate}): Review contracts & double-check logistics during this ${astronomicalAlerts[0].plainKind?.toLowerCase() || 'review window'}.`
+        : 'Keep written agreements and steady sleep routines throughout busy quarters.',
+  ];
+
+  const bestTimingByGoal = [
+    {
+      goal: 'Career & Job Switch',
+      months: bestCareerMonths.join(' & '),
+      advice: 'Best time for interviews, pitching ideas, and asking for recognition.',
+    },
+    {
+      goal: 'Money & Investments',
+      months: bestMoneyMonths.join(' & '),
+      advice: 'Strongest months for salary talks, savings targets, and steady assets.',
+    },
+    {
+      goal: 'Love & Family Events',
+      months: bestLoveMonths.join(' & '),
+      advice: 'Warmest timing for romance, family celebrations, and resolving tension.',
+    },
+    {
+      goal: 'Travel, Exams & Study',
+      months: bestTravelMonths.join(' & '),
+      advice: 'Sharpest focus for certifications, visas, mentors, and new journeys.',
+    },
+    {
+      goal: 'Rest & Caution',
+      months: softMonthNames.join(' & '),
+      advice: 'Slow down, protect sleep, and postpone high-risk commitments.',
+    },
+  ];
 
   const executiveSummary =
-    `For ${natalChart.input.name}, ${targetYear} scores ${overallScore}/100 overall — a ${overallVerdict} year. ` +
-    `Your main life theme centers on ${primaryPhase}, while long-term opportunities open around ${jupArea} and steady responsibility builds results in ${satArea}.` +
-    `${dtSummary} Your best, most rewarding months are ${bestMonthNames.join(', ')} — ideal for important decisions, launches, and big steps. ` +
-    `During ${softMonthNames.join(' and ')}, move a little slower, protect your rest, and double-check details.`;
+    `${natalChart.input.name}’s ${targetYear} chart centers on ${primaryFocusPlain}, with an overall strength of ${overallScore}/100 (${overallVerdict}). ` +
+    `Your strongest backing lands in ${topCat.title.split(',')[0]} (${topCat.score}/100) and ${secondCat.title.split(',')[0]} (${secondCat.score}/100), while ${lowCat.title.split(',')[0]} (${lowCat.score}/100) responds best to steady pacing. ` +
+    `Make big moves during ${bestMonthNames.join(', ')}, and stay conservative with commitments during ${softMonthNames.join(' and ')}.`;
 
   const primaryAD = activeDashaWindows[0]?.label.split('/')[1]?.trim().split(' ')[0] as PlanetId | undefined;
   const remedyPlanets: PlanetId[] = Array.from(
@@ -951,6 +1462,12 @@ export function computeFullYearPredictions(
     overallScore,
     overallVerdict,
     executiveSummary,
+    yearHeadline,
+    decisions,
+    topOpportunities,
+    keyWatchouts,
+    bestTimingByGoal,
+    eclipseAlerts,
     activeDashaWindows,
     categories,
     majorTransits,

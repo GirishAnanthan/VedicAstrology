@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarDays, Compass, FileDown, ShieldCheck, Sparkles, Star, TrendingUp } from 'lucide-react';
+import { AlertTriangle, CalendarDays, CheckCircle2, Compass, FileDown, ShieldCheck, Sparkles, Star, TrendingUp } from 'lucide-react';
 import type { KundaliChart } from '../engine/types';
 import { PLANET_META } from '../engine/constants';
 import { computeFullYearPredictions } from '../engine/yearlyPredictions';
@@ -143,48 +143,148 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
           </div>
 
           <div className="lg:col-span-9 space-y-3">
-            <p className="text-sm text-[var(--ink-primary)] leading-relaxed">
+            {yr.yearHeadline && lang === 'en' && (
+              <div className="text-base font-semibold text-[var(--ink-primary)]">
+                {yr.yearHeadline}
+              </div>
+            )}
+            <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
               {execI18n.executiveSummary}
             </p>
             <div className="flex flex-wrap gap-3 text-xs">
               <div className="rounded-lg bg-[var(--badge-benefic-bg)]/50 px-3 py-1.5 text-[var(--badge-benefic-ink)]">
-                <strong>Peak Months:</strong> {yr.peakMonths.join(', ')}
+                <strong>Best Months:</strong> {yr.peakMonths.join(', ')}
               </div>
               <div className="rounded-lg bg-[var(--badge-mixed-bg)]/60 px-3 py-1.5 text-[var(--badge-mixed-ink)]">
-                <strong>Mindful / Careful Months:</strong> {yr.cautionMonths.join(', ')}
+                <strong>Slow-Down Months:</strong> {yr.cautionMonths.join(', ')}
               </div>
             </div>
           </div>
         </div>
 
-        {/* Active Life Phases Inside Selected Year */}
-        <div className="pt-2 border-t border-[var(--border-hairline)]">
-          <div className="text-xs font-semibold text-[var(--ink-secondary)] mb-2 flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-[var(--accent-peacock)]" />
-            {isScholar
-              ? `Active Planetary Chapters (Vimshottari Mahadasha / Antardasha) During ${targetYear}`
-              : `Your Main Life Phases in ${targetYear}`}
+        {/* Concrete Decisions for targetYear */}
+        {lang === 'en' && yr.decisions && yr.decisions.length > 0 && (
+          <div className="pt-2 border-t border-[var(--border-hairline)] space-y-2.5">
+            <div className="text-xs font-semibold text-[var(--ink-secondary)]">
+              Practical Decisions for Your {targetYear}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+              {yr.decisions.map((d) => {
+                const badgeCls =
+                  d.verdict === 'Go Ahead'
+                    ? 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
+                    : d.verdict === 'Pick Right Timing'
+                      ? 'bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]'
+                      : 'bg-[var(--badge-malefic-bg)] text-[var(--badge-malefic-ink)]';
+                return (
+                  <div
+                    key={d.question}
+                    className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-3 flex flex-col justify-between gap-2"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="font-semibold text-[var(--ink-primary)] leading-snug">
+                          {d.question}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeCls}`}>
+                          {d.verdict}
+                        </span>
+                        <span className="text-[10px] font-mono-tech font-semibold text-[var(--accent-sindoor)]">
+                          Best: {d.bestWindow}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-[var(--ink-secondary)] leading-relaxed">{d.reason}</p>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
-            {yr.activeDashaWindows.map((w, i) => (
-              <div key={i} className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-2.5 space-y-1">
-                <div className="font-semibold text-[var(--accent-sindoor)]">
-                  {isScholar ? w.label : w.plainLabel || w.label}
-                </div>
-                <div className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
-                  {w.startDate} → {w.endDate}
-                </div>
-                <div className="text-[11px] text-[var(--ink-secondary)]">{w.focus}</div>
-                {isScholar && w.scholarNote && (
-                  <div className="text-[10px] font-mono-tech text-[var(--ink-muted)]">{w.scholarNote}</div>
-                )}
+        )}
+
+        {/* Concrete Opportunities & Watchouts + Best Months For... */}
+        {lang === 'en' && yr.topOpportunities && yr.keyWatchouts && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-[var(--border-hairline)] text-xs">
+            <div className="rounded-xl bg-[var(--badge-benefic-bg)]/40 border border-[var(--accent-peacock)]/25 p-3.5 space-y-2">
+              <div className="font-semibold text-[var(--badge-benefic-ink)] flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4" />
+                Biggest Opportunities in {targetYear}
               </div>
-            ))}
+              <ul className="space-y-1.5 text-[var(--ink-primary)]">
+                {yr.topOpportunities.map((op, i) => (
+                  <li key={i} className="leading-relaxed">• {op}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="rounded-xl bg-[var(--badge-mixed-bg)]/45 border border-[var(--accent-brass)]/25 p-3.5 space-y-2">
+              <div className="font-semibold text-[var(--badge-mixed-ink)] flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4" />
+                What to Watch Out For
+              </div>
+              <ul className="space-y-1.5 text-[var(--ink-primary)]">
+                {yr.keyWatchouts.map((wo, i) => (
+                  <li key={i} className="leading-relaxed">• {wo}</li>
+                ))}
+              </ul>
+            </div>
           </div>
-        </div>
+        )}
+
+        {lang === 'en' && yr.bestTimingByGoal && (
+          <div className="pt-1">
+            <div className="text-xs font-semibold text-[var(--ink-secondary)] mb-2">
+              Quick Timing Planner — Best Months For Your Goals
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs">
+              {yr.bestTimingByGoal.map((item) => (
+                <div
+                  key={item.goal}
+                  className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-2.5 space-y-1"
+                >
+                  <div className="text-[11px] font-semibold text-[var(--ink-muted)]">{item.goal}</div>
+                  <div className="font-mono-tech text-xs font-bold text-[var(--accent-sindoor)]">
+                    {item.months}
+                  </div>
+                  <div className="text-[11px] text-[var(--ink-secondary)] leading-snug">
+                    {item.advice}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Active Planetary Chapters (Scholar / Detailed View) */}
+        {isScholar && (
+          <div className="pt-2 border-t border-[var(--border-hairline)]">
+            <div className="text-xs font-semibold text-[var(--ink-secondary)] mb-2 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-[var(--accent-peacock)]" />
+              Active Planetary Chapters (Vimshottari Mahadasha / Antardasha) During {targetYear}
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+              {yr.activeDashaWindows.map((w, i) => (
+                <div key={i} className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-2.5 space-y-1">
+                  <div className="font-semibold text-[var(--accent-sindoor)]">
+                    {w.label}
+                  </div>
+                  <div className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
+                    {w.startDate} → {w.endDate}
+                  </div>
+                  <div className="text-[11px] text-[var(--ink-secondary)]">{w.focus}</div>
+                  {w.scholarNote && (
+                    <div className="text-[10px] font-mono-tech text-[var(--ink-muted)]">{w.scholarNote}</div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* GaneshaSpeaks-Style 5 Life Area Scorecards */}
+      {/* Layer 2: 5 Life Area Scorecards */}
       <div className="space-y-3">
         <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)] flex items-center gap-2">
           <TrendingUp className="w-5 h-5 text-[var(--accent-peacock)]" />
@@ -219,9 +319,33 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
                 </div>
               </div>
 
+              {lang === 'en' && cat.whyForYou && (
+                <div className="rounded-lg bg-[var(--bg-subtle)]/70 border border-[var(--border-hairline)] px-3 py-2 text-[11px] text-[var(--ink-primary)] leading-relaxed">
+                  <span className="font-semibold text-[var(--accent-peacock)]">Why this applies to you: </span>
+                  {cat.whyForYou}
+                </div>
+              )}
+
               <p className="text-xs sm:text-[13px] text-[var(--ink-secondary)] leading-relaxed">
                 {catI18n.detailedReading}
               </p>
+
+              {lang === 'en' && cat.wins && cat.cautions && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                  <div className="rounded-lg bg-[var(--badge-benefic-bg)]/35 px-2.5 py-2 space-y-1">
+                    <div className="font-semibold text-[var(--badge-benefic-ink)]">Green Lights</div>
+                    {cat.wins.map((w, i) => (
+                      <div key={i} className="text-[var(--ink-primary)]">✓ {w}</div>
+                    ))}
+                  </div>
+                  <div className="rounded-lg bg-[var(--badge-mixed-bg)]/40 px-2.5 py-2 space-y-1">
+                    <div className="font-semibold text-[var(--badge-mixed-ink)]">Be Careful</div>
+                    {cat.cautions.map((c, i) => (
+                      <div key={i} className="text-[var(--ink-primary)]">! {c}</div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <ul className="space-y-1 text-xs text-[var(--ink-muted)] list-disc pl-4">
                 {catI18n.tips.map((tip, i) => (
@@ -234,119 +358,107 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
         </div>
       </div>
 
-      {/* Big Yearly Themes (Slow-Moving Planetary Influences) */}
-      <div className="jyotish-card p-5 space-y-4">
-        <div>
-          <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)] flex items-center gap-2">
-            <Compass className="w-5 h-5 text-[var(--accent-sindoor)]" />
-            {isScholar
-              ? `Major Planetary Transits in ${targetYear} (Gochar Phala)`
-              : `Big Yearly Themes Shaping ${targetYear}`}
-          </h3>
-          <p className="text-xs text-[var(--ink-muted)]">
-            {isScholar
-              ? 'Slow-moving outer planets reshape your year’s overarching luck, responsibility, and breakthroughs based on their movement relative to your Moon & Lagna.'
-              : 'The four big background forces influencing your luck, work ethic, ambitions, and inner clarity this year.'}
-          </p>
-        </div>
+      {/* Astrologer Details Section: Outer Transits, Quarters, Double Transit & Varshaphala */}
+      {isScholar && (
+        <>
+          <div className="jyotish-card p-5 space-y-4">
+            <div>
+              <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)] flex items-center gap-2">
+                <Compass className="w-5 h-5 text-[var(--accent-sindoor)]" />
+                Major Planetary Transits in {targetYear} (Gochar Phala)
+              </h3>
+              <p className="text-xs text-[var(--ink-muted)]">
+                Slow-moving outer planets reshape your year’s overarching luck, responsibility, and breakthroughs based on their movement relative to your Moon &amp; Lagna.
+              </p>
+            </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {yr.majorTransits.map((mt) => {
-            const mtI18n = localizeYearlyTransit(mt, lang);
-            return (
-            <div key={mt.planet} className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-4 space-y-2.5 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="font-serif-display text-lg font-bold flex items-center gap-1.5" style={{ color: PLANET_META[mt.planet].color }}>
-                  <span>{PLANET_META[mt.planet].symbol}</span>
-                  <span>
-                    {isScholar
-                      ? `${tPlanet(mt.planet)} Transit`
-                      : mt.plainTheme || `${tPlanet(mt.planet)} Influence`}
-                  </span>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {yr.majorTransits.map((mt) => {
+                const mtI18n = localizeYearlyTransit(mt, lang);
+                return (
+                <div key={mt.planet} className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-4 space-y-2.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="font-serif-display text-lg font-bold flex items-center gap-1.5" style={{ color: PLANET_META[mt.planet].color }}>
+                      <span>{PLANET_META[mt.planet].symbol}</span>
+                      <span>{tPlanet(mt.planet)} Transit</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {mt.spans.map((sp, i) => (
+                        <span
+                          key={i}
+                          className={`px-2 py-0.5 rounded font-mono-tech text-[10px] font-semibold ${
+                            sp.isFavorableFromMoon
+                              ? 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
+                              : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
+                          }`}
+                        >
+                          {tSign(sp.signIndex)} · H{sp.houseFromLagna} (Moon H{sp.houseFromMoon}) · SAV {sp.savBindus}
+                          {sp.bavBindus !== undefined ? ` · BAV ${sp.bavBindus}/8` : ''}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="font-semibold text-[var(--ink-primary)]">{mtI18n.headline}</div>
+                  <p className="text-[var(--ink-secondary)] leading-relaxed">{mtI18n.reading}</p>
+                  <div className="rounded bg-[var(--bg-subtle)]/55 p-2 text-[11px] text-[var(--ink-muted)]">
+                    <strong>Helpful Tip:</strong> {mtI18n.remedyNote}
+                  </div>
                 </div>
-                {isScholar && (
-                  <div className="flex flex-wrap gap-1">
-                    {mt.spans.map((sp, i) => (
-                      <span
-                        key={i}
-                        className={`px-2 py-0.5 rounded font-mono-tech text-[10px] font-semibold ${
-                          sp.isFavorableFromMoon
-                            ? 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
-                            : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
-                        }`}
-                      >
-                        {tSign(sp.signIndex)} · H{sp.houseFromLagna} (Moon H{sp.houseFromMoon}) · SAV {sp.savBindus}
-                        {sp.bavBindus !== undefined ? ` · BAV ${sp.bavBindus}/8` : ''}
-                      </span>
-                    ))}
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {yr.quarters.map((q) => {
+              const qI18n = localizeYearlyQuarter(q, lang);
+              return (
+              <div key={q.quarter} className="jyotish-card p-4 space-y-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-[var(--ink-primary)]">{q.quarter}</span>
+                  <span className="font-mono-tech font-bold text-[var(--accent-peacock)]">{q.score}/100</span>
+                </div>
+                <div className="text-[11px] font-semibold text-[var(--accent-brass)]">{qI18n.theme}</div>
+                <p className="text-[var(--ink-secondary)] leading-relaxed">{qI18n.summary}</p>
+                <div className="text-[11px] text-[var(--ink-muted)] pt-1">
+                  <strong>Best Window:</strong> {qI18n.bestFor}
+                </div>
+              </div>
+              );
+            })}
+            {(yr.varshaphalaFusion || yr.multiDashaConfluence || yr.doubleTransitHouses.length > 0) && (
+              <div className="sm:col-span-2 lg:col-span-4 space-y-2 text-xs">
+                {yr.doubleTransitHouses.length > 0 && (
+                  <div className="rounded-lg border border-[var(--accent-peacock)]/40 bg-[var(--badge-benefic-bg)]/35 px-3.5 py-2.5 text-[var(--ink-primary)]">
+                    <strong className="text-[var(--accent-peacock)]">Classical Double Transit Activation (Jupiter + Saturn):</strong>{' '}
+                    House{yr.doubleTransitHouses.length > 1 ? 's' : ''} {yr.doubleTransitHouses.join(', ')} receive joint outer-planet delivery this year.
+                  </div>
+                )}
+                {yr.varshaphalaFusion && (
+                  <div className="rounded-lg border border-[var(--accent-brass)]/40 bg-[var(--bg-chart)] px-3.5 py-2 text-[var(--ink-primary)]">
+                    <strong className="text-[var(--accent-brass)]">Tajika Varshaphala Fusion:</strong>{' '}
+                    {yr.varshaphalaFusion.summary}
+                  </div>
+                )}
+                {yr.multiDashaConfluence && (
+                  <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 px-3.5 py-2 text-[var(--ink-secondary)]">
+                    <strong className="text-[var(--ink-primary)]">Multi-Dasha Confluence:</strong>{' '}
+                    {yr.multiDashaConfluence.summary}
                   </div>
                 )}
               </div>
-
-              <div className="font-semibold text-[var(--ink-primary)]">
-                {isScholar ? mtI18n.headline : mt.plainHeadline || mtI18n.headline}
-              </div>
-              <p className="text-[var(--ink-secondary)] leading-relaxed">{mtI18n.reading}</p>
-              <div className="rounded bg-[var(--bg-subtle)]/55 p-2 text-[11px] text-[var(--ink-muted)]">
-                <strong>Helpful Tip:</strong> {mtI18n.remedyNote}
-              </div>
-            </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Quarterly Synopsis */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {yr.quarters.map((q) => {
-          const qI18n = localizeYearlyQuarter(q, lang);
-          return (
-          <div key={q.quarter} className="jyotish-card p-4 space-y-1.5 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-[var(--ink-primary)]">{q.quarter}</span>
-              <span className="font-mono-tech font-bold text-[var(--accent-peacock)]">{q.score}/100</span>
-            </div>
-            <div className="text-[11px] font-semibold text-[var(--accent-brass)]">{qI18n.theme}</div>
-            <p className="text-[var(--ink-secondary)] leading-relaxed">{qI18n.summary}</p>
-            <div className="text-[11px] text-[var(--ink-muted)] pt-1">
-              <strong>Best Window:</strong> {qI18n.bestFor}
-            </div>
-          </div>
-          );
-        })}
-        {(yr.varshaphalaFusion || yr.multiDashaConfluence || (isScholar && yr.doubleTransitHouses.length > 0)) && (
-          <div className="sm:col-span-2 lg:col-span-4 space-y-2 text-xs">
-            {isScholar && yr.doubleTransitHouses.length > 0 && (
-              <div className="rounded-lg border border-[var(--accent-peacock)]/40 bg-[var(--badge-benefic-bg)]/35 px-3.5 py-2.5 text-[var(--ink-primary)]">
-                <strong className="text-[var(--accent-peacock)]">Classical Double Transit Activation (Jupiter + Saturn):</strong>{' '}
-                House{yr.doubleTransitHouses.length > 1 ? 's' : ''} {yr.doubleTransitHouses.join(', ')} receive joint outer-planet delivery this year.
-              </div>
-            )}
-            {yr.varshaphalaFusion && (
-              <div className="rounded-lg border border-[var(--accent-brass)]/40 bg-[var(--bg-chart)] px-3.5 py-2 text-[var(--ink-primary)]">
-                <strong className="text-[var(--accent-brass)]">
-                  {isScholar ? 'Tajika Varshaphala Fusion:' : 'Birthday-to-Birthday Spotlight:'}
-                </strong>{' '}
-                {yr.varshaphalaFusion.summary}
-              </div>
-            )}
-            {isScholar && yr.multiDashaConfluence && (
-              <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 px-3.5 py-2 text-[var(--ink-secondary)]">
-                <strong className="text-[var(--ink-primary)]">Multi-Dasha Confluence:</strong>{' '}
-                {yr.multiDashaConfluence.summary}
-              </div>
             )}
           </div>
-        )}
-      </div>
+        </>
+      )}
 
-      {/* Review & Caution Windows */}
-      {yr.astronomicalAlerts.length > 0 && (
+      {/* Review, Eclipse & Caution Windows */}
+      {(yr.astronomicalAlerts.length > 0 || (yr.eclipseAlerts && yr.eclipseAlerts.length > 0)) && (
         <div className="jyotish-card p-4 space-y-2.5">
           <div>
             <h3 className="font-serif-display text-lg font-bold text-[var(--ink-primary)]">
               {isScholar
-                ? `Retrograde (Vakri) & Tara Asta (Combustion) Windows in ${targetYear}`
+                ? `Retrograde (Vakri), Eclipses & Tara Asta Windows in ${targetYear}`
                 : `Dates to Slow Down & Double-Check Plans in ${targetYear}`}
             </h3>
             <p className="text-xs text-[var(--ink-muted)]">
@@ -355,6 +467,21 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
                 : 'Helpful calendar windows for reviewing ongoing work or planning big celebrations with fewer last-minute surprises.'}
             </p>
           </div>
+          {lang === 'en' && yr.eclipseAlerts && yr.eclipseAlerts.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+              {yr.eclipseAlerts.map((ec, i) => (
+                <div
+                  key={i}
+                  className="rounded-lg border border-[var(--accent-sindoor)]/30 bg-[var(--badge-mixed-bg)]/45 p-2.5 space-y-1"
+                >
+                  <div className="font-semibold text-[var(--accent-sindoor)]">
+                    {ec.kind} Eclipse Window · {ec.date}
+                  </div>
+                  <div className="text-[11px] text-[var(--ink-primary)]">{ec.guidance}</div>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
             {yr.astronomicalAlerts.map((al, idx) => {
               const alI18n = localizeYearlyAlert(al, lang);
@@ -481,9 +608,33 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
                   </span>
                 </div>
 
-                <div className="text-[11px] font-semibold text-[var(--accent-brass)]">
-                  Focus: {m.focusArea}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs font-semibold text-[var(--accent-sindoor)]">
+                    {lang === 'en' && m.headline ? m.headline : m.focusArea}
+                  </div>
+                  {m.hasEclipse && (
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)] text-[10px] font-semibold">
+                      Eclipse Care
+                    </span>
+                  )}
                 </div>
+
+                {lang === 'en' && m.bestFor && m.watchOut && (
+                  <div className="space-y-1 text-[11px]">
+                    <div className="rounded bg-[var(--badge-benefic-bg)]/45 px-2 py-1 text-[var(--badge-benefic-ink)]">
+                      <strong>Do:</strong> {m.bestFor}
+                    </div>
+                    <div className="rounded bg-[var(--badge-mixed-bg)]/45 px-2 py-1 text-[var(--badge-mixed-ink)]">
+                      <strong>Avoid:</strong> {m.watchOut}
+                    </div>
+                  </div>
+                )}
+
+                {lang === 'en' && m.personalTrigger && (
+                  <div className="rounded bg-[var(--bg-subtle)]/70 px-2 py-1 text-[11px] text-[var(--ink-primary)]">
+                    <strong className="text-[var(--accent-peacock)]">Personal Note:</strong> {m.personalTrigger}
+                  </div>
+                )}
 
                 {isScholar && (
                   <div className="flex flex-wrap gap-1.5 font-mono-tech text-[10px] text-[var(--ink-muted)]">
