@@ -37,6 +37,7 @@ import {
   synthesizeHouseAspectAndYuti,
 } from '../accuracyModifiers';
 import { parseFamilyVaultJSON } from '../../utils/familyVault';
+import { formatDateDMY, formatDatesInText, formatTimeDMY } from '../../utils/dateFormat';
 import { encodePdfRunLength } from '../../utils/pdfBinaryBuilder';
 import { generateKundaliPDFBytes, generatePrintableKundaliHTML, PDF_SECTIONS } from '../../utils/pdfReport';
 import { LANGUAGES, TAB_TRANSLATIONS } from '../../i18n/translations';
@@ -347,6 +348,8 @@ describe('Jyotish Astronomical & Vedic Engine', () => {
     });
 
     expect(fullHtml).toContain('<svg');
+    expect(fullHtml).toContain(formatDateDMY(c1.input.date));
+    expect(fullHtml).not.toContain(c1.input.date);
     expect(fullHtml).toContain('1. Janma Kundali');
     expect(fullHtml).toContain('2. Predictions &amp; Reports');
     expect(fullHtml).toContain('3. Live Enquiry &amp; AI');
@@ -754,8 +757,14 @@ describe('Jyotish Astronomical & Vedic Engine', () => {
     const chicago = evaluatePastEventAgainstChart(c1, '1893-09-11', 'career', 'Chicago Speech');
     expect(chicago.alignmentScore).toBeGreaterThanOrEqual(38);
     expect(chicago.alignmentScore).toBeLessThanOrEqual(98);
-    expect(chicago.plainExplanation).toContain('1893-09-11');
+    expect(chicago.plainExplanation).toContain('11-09-1893');
     expect(chicago.scholarBasis).toBeTruthy();
+
+    expect(formatDateDMY('2026-04-09')).toBe('09-04-2026');
+    expect(formatDateDMY('09-04-2026')).toBe('09-04-2026');
+    expect(formatDateDMY(new Date(Date.UTC(2026, 11, 5)))).toBe('05-12-2026');
+    expect(formatDatesInText('Window from 2026-01-05 to 2026-12-31.')).toBe('Window from 05-01-2026 to 31-12-2026.');
+    expect(formatTimeDMY('2026-04-09T14:30:00Z')).toContain('09-04-2026');
 
     const hl = computeBirthChartHighlights(c1);
     expect(hl.length).toBeGreaterThanOrEqual(6);

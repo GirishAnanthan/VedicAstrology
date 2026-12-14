@@ -13,6 +13,7 @@ import {
 import { computeKPAnalysis } from './kp';
 import { computeUpcomingEclipses } from './calendar';
 import { computeVarshaphala, type VarshaphalaResult } from './varshaphala';
+import { formatDateDMY } from '../utils/dateFormat';
 
 export interface YearlyAstronomicalAlert {
   planet: PlanetId;
@@ -560,7 +561,7 @@ export function computeFullYearPredictions(
     date: e.date,
     kind: e.kind,
     area: areaText(e.natalHouse),
-    guidance: `${e.kind} eclipse spotlights ${areaText(e.natalHouse)} around ${e.date} — pause major launches or emotional decisions for 3–4 days around this date.`,
+    guidance: `${e.kind} eclipse spotlights ${areaText(e.natalHouse)} around ${formatDateDMY(e.date)} — pause major launches or emotional decisions for 3–4 days around this date.`,
   }));
 
   // Key personal natal anchors for degree-orb transit checks (<= 6 deg)
@@ -707,7 +708,7 @@ export function computeFullYearPredictions(
     if (hasEclipse) {
       mScore -= 3;
       const ec = monthEclipses[0];
-      personalTrigger = `A ${ec.kind.toLowerCase()} eclipse falls across your ${areaText(ec.natalHouse)} around ${ec.date} — avoid high-stakes commitments within 3 days of that date.`;
+      personalTrigger = `A ${ec.kind.toLowerCase()} eclipse falls across your ${areaText(ec.natalHouse)} around ${formatDateDMY(ec.date)} — avoid high-stakes commitments within 3 days of that date.`;
     }
 
     if (!personalTrigger && muddaPlanet) {
@@ -744,7 +745,7 @@ export function computeFullYearPredictions(
           : sunBrief.bestFor;
 
     const watchOut = hasEclipse
-      ? `Pause big financial, career, or relationship decisions around ${monthEclipses[0].date} — wait until dust settles.`
+      ? `Pause big financial, career, or relationship decisions around ${formatDateDMY(monthEclipses[0].date)} — wait until dust settles.`
       : rating === 'Mindful' || vedhaNotes.length > 0 || !GOCHAR_FAVORABLE_SET.Mars.has(marsHM)
         ? marsCaution
         : `Stay grounded around ${areaText(satHL)} and avoid overpromising.`;
@@ -1382,7 +1383,7 @@ export function computeFullYearPredictions(
       ),
       bestWindow: bestMoneyMonths.join(' & '),
       reason: moneyEclipse
-        ? `Keep investments vetted and patient — an eclipse highlights money matters around ${moneyEclipse.date}, so commit only during ${bestMoneyMonths.join(' & ')}.`
+        ? `Keep investments vetted and patient — an eclipse highlights money matters around ${formatDateDMY(moneyEclipse.date)}, so commit only during ${bestMoneyMonths.join(' & ')}.`
         : financeScore >= 68
           ? `Steady asset building and property steps look supportive (${financeScore}/100) when finalized in ${bestMoneyMonths.join(' & ')}.`
           : `Protect emergency savings, pay down expensive debt, and review every contract twice before locking capital.`,
@@ -1392,7 +1393,7 @@ export function computeFullYearPredictions(
       verdict: decisionVerdict(loveScore, loveSig.kpVerdict),
       bestWindow: bestLoveMonths.join(' & '),
       reason: venusPause
-        ? `${loveScore >= 64 ? 'Warm family momentum arrives in ' + bestLoveMonths.join(' & ') : 'Prioritize calm dialogue'}, while scheduling big celebrations outside ${venusPause.startDate} – ${venusPause.endDate}.`
+        ? `${loveScore >= 64 ? 'Warm family momentum arrives in ' + bestLoveMonths.join(' & ') : 'Prioritize calm dialogue'}, while scheduling big celebrations outside ${formatDateDMY(venusPause.startDate)} – ${formatDateDMY(venusPause.endDate)}.`
         : loveScore >= 68
           ? `Warmth and mutual clarity favor relationship milestones and family events around ${bestLoveMonths.join(' & ')}.`
           : `Focus on everyday patience and honest listening; let warmer windows in ${bestLoveMonths.join(' & ')} guide major decisions.`,
@@ -1427,9 +1428,9 @@ export function computeFullYearPredictions(
     `${lowCat.title.split(',')[0]} (${lowCat.score}/100): ${lowCat.cautions?.[0] || lowCat.headline}.`,
     `Slower Months (${softMonthNames.join(' & ')}): Avoid rushed decisions, major financial gambles, or over-scheduling.`,
     eclipseAlerts.length > 0
-      ? `Eclipse Buffer (${eclipseAlerts[0].date}): Pause high-stakes launches around ${eclipseAlerts[0].area}.`
+      ? `Eclipse Buffer (${formatDateDMY(eclipseAlerts[0].date)}): Pause high-stakes launches around ${eclipseAlerts[0].area}.`
       : astronomicalAlerts.length > 0
-        ? `Plan Carefully (${astronomicalAlerts[0].startDate} → ${astronomicalAlerts[0].endDate}): Review contracts & double-check logistics during this ${astronomicalAlerts[0].plainKind?.toLowerCase() || 'review window'}.`
+        ? `Plan Carefully (${formatDateDMY(astronomicalAlerts[0].startDate)} → ${formatDateDMY(astronomicalAlerts[0].endDate)}): Review contracts & double-check logistics during this ${astronomicalAlerts[0].plainKind?.toLowerCase() || 'review window'}.`
         : 'Keep written agreements and steady sleep routines throughout busy quarters.',
   ];
 

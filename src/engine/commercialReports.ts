@@ -6,6 +6,7 @@ import {
   computeEffectivePlanetProfile,
   getActiveYogasForPlanets,
 } from './accuracyModifiers';
+import { formatDateDMY } from '../utils/dateFormat';
 
 export interface AscendantFullReport {
   headline: string;
@@ -302,15 +303,15 @@ export function buildCommercialHoroscopeReport(chart: KundaliChart): CommercialH
   const dashaReport: DashaNarrativeReport = {
     currentChapterHeadline: `${activeMD.planet} Major Chapter${activeAD ? ` · ${activeAD.planet} Sub-Chapter` : ''}${activePD ? ` · ${activePD.planet} Short Phase` : ''}`,
     mahadashaParagraph:
-      `You are currently moving through your ${activeMD.planet} Mahadasha (${activeMD.startDate.toISOString().slice(0, 10)} to ${activeMD.endDate.toISOString().slice(0, 10)}). ` +
+      `You are currently moving through your ${activeMD.planet} Mahadasha (${formatDateDMY(activeMD.startDate)} to ${formatDateDMY(activeMD.endDate)}). ` +
       `In your birth chart, ${activeMD.planet} is ${strengthTag(mdPos).toLowerCase()} in ${mdPos.signName} and shapes ${areaText(mdPos.houseWholeSign)}. ` +
       `${getPlanetInHouseReading(activeMD.planet, mdPos.houseWholeSign)}${yogaNote}`,
     antardashaParagraph: activeAD
-      ? `Inside this chapter, the active ${activeAD.planet} Antardasha (${activeAD.startDate.toISOString().slice(0, 10)} to ${activeAD.endDate.toISOString().slice(0, 10)}) turns your day-to-day attention toward ${areaText(adPos.houseWholeSign)}. ` +
+      ? `Inside this chapter, the active ${activeAD.planet} Antardasha (${formatDateDMY(activeAD.startDate)} to ${formatDateDMY(activeAD.endDate)}) turns your day-to-day attention toward ${areaText(adPos.houseWholeSign)}. ` +
         `${dashaPair.narrative} ${getPlanetInHouseReading(activeAD.planet, adPos.houseWholeSign)}`
       : '',
     pratyantardashaParagraph: activePD
-      ? `At the short-term level (${activePD.startDate.toISOString().slice(0, 10)} to ${activePD.endDate.toISOString().slice(0, 10)}), ${activePD.planet} highlights quick developments around ${areaText(pdPos.houseWholeSign)}.`
+      ? `At the short-term level (${formatDateDMY(activePD.startDate)} to ${formatDateDMY(activePD.endDate)}), ${activePD.planet} highlights quick developments around ${areaText(pdPos.houseWholeSign)}.`
       : '',
     practicalTakeaway:
       strengthTag(adPos) === 'Very Strong' || strengthTag(adPos) === 'Supportive'

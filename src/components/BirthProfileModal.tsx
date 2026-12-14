@@ -3,6 +3,7 @@ import { MapPin, Search, X } from 'lucide-react';
 import type { BirthInput } from '../engine/types';
 import { CITIES, type CityLocation } from '../data/cities';
 import { resolveHistoricalTimezoneMinutes } from '../engine/historicalTz';
+import { formatDateDMY } from '../utils/dateFormat';
 
 interface BirthProfileModalProps {
   initial?: BirthInput;
@@ -299,6 +300,11 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
                 <div>
                   <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
                     Date of Birth
+                    {date && (
+                      <span className="font-mono-tech text-[10px] text-[var(--accent-peacock)] ml-1.5">
+                        ({formatDateDMY(date)})
+                      </span>
+                    )}
                   </label>
                   <input
                     type="date"

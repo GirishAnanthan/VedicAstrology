@@ -13,6 +13,7 @@ import {
 import { computeHinduCalendar, computeUpcomingEclipses } from '../engine/calendar';
 import { KundaliChartSVG, type ChartStyle } from './KundaliChartSVG';
 import { useLang } from '../i18n/LanguageContext';
+import { formatDateDMY } from '../utils/dateFormat';
 
 interface GocharPanchangTabProps {
   natalChart: KundaliChart;
@@ -124,7 +125,7 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-2">
               <div>
                 <h3 className="font-serif-display text-xl font-bold">
-                  Drik Panchang & Samvat ({transitDate})
+                  Drik Panchang & Samvat ({formatDateDMY(transitDate)})
                 </h3>
                 <p className="text-xs text-[var(--ink-muted)]">
                   {extPanchang.hinduMasa} Masa · Vikram Samvat {extPanchang.vikramSamvat} · Shaka {extPanchang.shakaSamvat} · {extPanchang.ayana} · {extPanchang.ritu}
@@ -362,7 +363,7 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono-tech font-bold text-sm text-[var(--accent-sindoor)]">
-                      {m.date} ({m.weekday})
+                      {formatDateDMY(m.date)} ({m.weekday})
                     </span>
                     <span className="px-2 py-0.5 rounded bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)] font-mono-tech font-semibold">
                       {m.score}/100
@@ -462,7 +463,7 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
                         <span className="font-semibold text-[var(--accent-sindoor)]">
                           {ec.kind} ({ec.classification})
                         </span>
-                        <span className="font-mono-tech font-bold">{ec.peakDate}</span>
+                        <span className="font-mono-tech font-bold">{formatDateDMY(ec.peakDate)}</span>
                       </div>
                       <div className="text-[11px] text-[var(--ink-muted)]">
                         {ec.signName} · House {ec.natalHouse}
@@ -490,7 +491,7 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
                     }`}
                   >
                     <div className="flex items-center justify-between font-mono-tech">
-                      <span className="font-bold">{day.date}</span>
+                      <span className="font-bold">{formatDateDMY(day.date)}</span>
                       <span className="text-[10px] text-[var(--ink-muted)]">
                         ☾ {day.moonIlluminationPct}%
                       </span>

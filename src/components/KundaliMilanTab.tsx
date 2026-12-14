@@ -8,6 +8,7 @@ import { exportPrintableKundaliReport } from '../utils/pdfReport';
 import { useLang } from '../i18n/LanguageContext';
 import { useReaderMode } from '../context/ReaderModeContext';
 import { localizeMilanSummary } from '../i18n/localizedNarrative';
+import { formatDateDMY } from '../utils/dateFormat';
 
 interface KundaliMilanTabProps {
   profiles: BirthInput[];
@@ -110,7 +111,7 @@ export const KundaliMilanTab: React.FC<KundaliMilanTabProps> = ({
             >
               {profiles.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} ({p.date})
+                  {p.name} ({formatDateDMY(p.date)})
                 </option>
               ))}
             </select>
@@ -130,7 +131,7 @@ export const KundaliMilanTab: React.FC<KundaliMilanTabProps> = ({
             >
               {profiles.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} ({p.date})
+                  {p.name} ({formatDateDMY(p.date)})
                 </option>
               ))}
             </select>

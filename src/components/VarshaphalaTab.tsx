@@ -9,6 +9,7 @@ import { SudarshanaChakraSVG } from './SudarshanaChakraSVG';
 import { exportPrintableKundaliReport } from '../utils/pdfReport';
 import { useLang } from '../i18n/LanguageContext';
 import { localizeVarshaSummary } from '../i18n/localizedNarrative';
+import { formatDateDMY } from '../utils/dateFormat';
 
 interface VarshaphalaTabProps {
   chart: KundaliChart;
@@ -91,7 +92,7 @@ export const VarshaphalaTab: React.FC<VarshaphalaTabProps> = ({ chart, chartStyl
           <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3">
             <div className="text-[var(--ink-muted)]">{tTerm('solarReturn')}</div>
             <div className="font-mono-tech font-bold text-sm mt-0.5">
-              {varsha.solarReturnDate} · {varsha.solarReturnTime}
+              {formatDateDMY(varsha.solarReturnDate)} · {varsha.solarReturnTime}
             </div>
             <div className="text-[11px] text-[var(--ink-muted)]">Age {varsha.ageAtReturn}</div>
           </div>
@@ -184,7 +185,7 @@ export const VarshaphalaTab: React.FC<VarshaphalaTabProps> = ({ chart, chartStyl
                     </span>
                   </div>
                   <span className="font-mono-tech text-[11px]">
-                    {m.startDate} → {m.endDate}
+                    {formatDateDMY(m.startDate)} → {formatDateDMY(m.endDate)}
                   </span>
                 </div>
                 <div className="text-[11px] text-[var(--ink-secondary)]">

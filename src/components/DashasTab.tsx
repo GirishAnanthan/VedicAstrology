@@ -22,13 +22,14 @@ import { getMDADPairReading } from '../knowledge/rulebooks';
 import { useLang } from '../i18n/LanguageContext';
 import { useReaderMode, type CalibrationStatus } from '../context/ReaderModeContext';
 import { localizeDashaChapterSummary, localizePlanetConsiderationNarrative } from '../i18n/localizedNarrative';
+import { formatDateDMY } from '../utils/dateFormat';
 
 interface DashasTabProps {
   chart: KundaliChart;
 }
 
 function fmtDate(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  return formatDateDMY(d);
 }
 
 const PLAIN_CHAPTER_TITLE: Record<PlanetId, string> = {
@@ -403,7 +404,7 @@ export const DashasTab: React.FC<DashasTabProps> = ({ chart }) => {
                       {ev.description}
                     </div>
                     <div className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
-                      {ev.date} · {ev.category}
+                      {formatDateDMY(ev.date)} · {ev.category}
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -504,7 +505,7 @@ export const DashasTab: React.FC<DashasTabProps> = ({ chart }) => {
             <div className="jyotish-plate p-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="text-[11px] font-medium text-[var(--ink-muted)]">
-                  {isScholar ? tTerm('runningChapter') : 'Active Life Season'} · {lookupDate}
+                  {isScholar ? tTerm('runningChapter') : 'Active Life Season'} · {formatDateDMY(lookupDate)}
                 </div>
                 <div className="font-serif-display text-xl font-bold text-[var(--ink-primary)]">
                   {isScholar ? (

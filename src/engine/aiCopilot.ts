@@ -2,6 +2,7 @@ import type { KundaliChart } from './types';
 import { computeKPAnalysis } from './kp';
 import { computeDailyCosmicAlignment } from './dailyCosmic';
 import { LANGUAGES, type LangCode } from '../i18n/translations';
+import { formatDateDMY } from '../utils/dateFormat';
 
 export type AIProvider = 'gemini' | 'openai';
 
@@ -21,7 +22,7 @@ export function buildGroundedChartContext(chart: KundaliChart): string {
   const snapshot = {
     native: {
       name: chart.input.name,
-      birthDate: chart.input.date,
+      birthDate: formatDateDMY(chart.input.date),
       birthTime: chart.input.time,
       place: chart.input.placeName,
       ayanamsha: chart.ayanamshaName,
@@ -39,14 +40,14 @@ export function buildGroundedChartContext(chart: KundaliChart): string {
       karaka: p.jaiminiKaraka || null,
     })),
     activeDasha: {
-      mahadasha: activeMD ? `${activeMD.planet} (${activeMD.startDate.toISOString().slice(0, 10)} to ${activeMD.endDate.toISOString().slice(0, 10)})` : null,
-      antardasha: activeAD ? `${activeAD.planet} (${activeAD.startDate.toISOString().slice(0, 10)} to ${activeAD.endDate.toISOString().slice(0, 10)})` : null,
-      pratyantardasha: activePD ? `${activePD.planet} (${activePD.startDate.toISOString().slice(0, 10)} to ${activePD.endDate.toISOString().slice(0, 10)})` : null,
+      mahadasha: activeMD ? `${activeMD.planet} (${formatDateDMY(activeMD.startDate)} to ${formatDateDMY(activeMD.endDate)})` : null,
+      antardasha: activeAD ? `${activeAD.planet} (${formatDateDMY(activeAD.startDate)} to ${formatDateDMY(activeAD.endDate)})` : null,
+      pratyantardasha: activePD ? `${activePD.planet} (${formatDateDMY(activePD.startDate)} to ${formatDateDMY(activePD.endDate)})` : null,
     },
     upcomingAntardashas: (activeMD?.children || [])
       .filter((a) => a.endDate.getTime() > Date.now())
       .slice(0, 5)
-      .map((a) => `${activeMD.planet}/${a.planet}: ${a.startDate.toISOString().slice(0, 10)} to ${a.endDate.toISOString().slice(0, 10)}`),
+      .map((a) => `${activeMD.planet}/${a.planet}: ${formatDateDMY(a.startDate)} to ${formatDateDMY(a.endDate)}`),
     topYogas: chart.yogas.slice(0, 8).map((y) => `${y.name} (${y.polarity})`),
     kpEventVerdicts: kp.eventAssessments.map((e) => `${e.topic}: ${e.verdict} (CSL ${e.cuspSubLord})`),
     sadeSati: chart.sadeSati.phase,

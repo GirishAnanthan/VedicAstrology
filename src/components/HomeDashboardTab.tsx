@@ -18,6 +18,7 @@ import { compute7DayForecast } from '../engine/dailyCosmic';
 import { computeFullYearPredictions } from '../engine/yearlyPredictions';
 import { useReaderMode } from '../context/ReaderModeContext';
 import type { TabKey } from '../i18n/translations';
+import { formatDateDMY } from '../utils/dateFormat';
 
 interface HomeDashboardTabProps {
   chart: KundaliChart;
@@ -98,7 +99,7 @@ export const HomeDashboardTab: React.FC<HomeDashboardTabProps> = ({
           <div className="space-y-1">
             <div className="text-xs font-semibold text-[var(--accent-peacock)] flex items-center gap-1.5">
               <Sun className="w-4 h-4" />
-              {activeDay.shortWeekday} · {activeDay.dateLabel}
+              {activeDay.shortWeekday} · {formatDateDMY(activeDay.dateLabel)}
               {isScholar && ` · ${activeDay.todayMoonSign} (${activeDay.todayNakshatra})`}
             </div>
             <h2 className="font-serif-display text-2xl sm:text-3xl font-bold text-[var(--ink-primary)]">

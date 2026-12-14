@@ -1,6 +1,7 @@
 import type { KundaliChart, PlanetId, VargaId } from '../engine/types';
 import { BRAND_TITLES, LANGUAGES, TAB_TRANSLATIONS, type LangCode, type TabKey } from '../i18n/translations';
 import { PdfDocumentBuilder } from './pdfBinaryBuilder';
+import { formatDateDMY } from './dateFormat';
 import {
   localizeDignity,
   localizeHouseTheme,
@@ -114,7 +115,7 @@ function escapeHtml(text: unknown): string {
 }
 
 function fmtDate(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  return formatDateDMY(d);
 }
 
 function safeReadStoredEnquiryHistory(chart: KundaliChart): EnquiryHistorySnapshot[] {
@@ -445,7 +446,7 @@ export function generatePrintableKundaliHTML(
         }
 
         <div class="card avoid-break">
-          <div class="card-head"><strong>${escapeHtml(localizeTerm('dailyAlignment', lang))} (${escapeHtml(daily.dateLabel)})</strong> <span class="badge">${escapeHtml(locDaily.headline)}</span></div>
+          <div class="card-head"><strong>${escapeHtml(localizeTerm('dailyAlignment', lang))} (${escapeHtml(formatDateDMY(daily.dateLabel))})</strong> <span class="badge">${escapeHtml(locDaily.headline)}</span></div>
           <p>${escapeHtml(locDaily.guidance)}</p>
           <p><strong>${escapeHtml(localizeTerm('powerWindow', lang))}:</strong> ${escapeHtml(daily.powerWindow)} &nbsp;|&nbsp; <strong>${escapeHtml(localizeTerm('cautionWindow', lang))}:</strong> ${escapeHtml(daily.cautionWindow)}</p>
           <p><strong>${escapeHtml(localizeTerm('todaysDos', lang))}:</strong> ${escapeHtml(daily.dos.join('; '))}</p>
@@ -511,7 +512,7 @@ export function generatePrintableKundaliHTML(
       .map(
         (m) => `
       <tr>
-        <td><strong>${escapeHtml(m.period)}</strong><div class="muted">${escapeHtml(m.startDate)} → ${escapeHtml(m.endDate)}</div></td>
+        <td><strong>${escapeHtml(m.period)}</strong><div class="muted">${escapeHtml(formatDateDMY(m.startDate))} → ${escapeHtml(formatDateDMY(m.endDate))}</div></td>
         <td><strong>${escapeHtml(m.planets)}</strong><div class="muted">${escapeHtml(m.outlook)}</div></td>
         <td>${escapeHtml(m.narrative)}</td>
       </tr>`
@@ -524,11 +525,11 @@ export function generatePrintableKundaliHTML(
             .map(
               (item) => `
           <div class="card avoid-break">
-            <div class="card-head"><strong>Q: ${escapeHtml(item.question)}</strong>${item.askedAtISO ? `<span class="muted">${escapeHtml(item.askedAtISO.slice(0, 10))}</span>` : ''}</div>
+            <div class="card-head"><strong>Q: ${escapeHtml(item.question)}</strong>${item.askedAtISO ? `<span class="muted">${escapeHtml(formatDateDMY(item.askedAtISO.slice(0, 10)))}</span>` : ''}</div>
             <p>${escapeHtml(item.directAnswer)}</p>
             ${
               item.timingWindows && item.timingWindows.length > 0
-                ? `<p><strong>Key Timing Windows:</strong> ${item.timingWindows.map((w) => `${escapeHtml(w.label)} (${escapeHtml(w.startDate)} – ${escapeHtml(w.endDate)})`).join('; ')}</p>`
+                ? `<p><strong>Key Timing Windows:</strong> ${item.timingWindows.map((w) => `${escapeHtml(w.label)} (${escapeHtml(formatDateDMY(w.startDate))} – ${escapeHtml(formatDateDMY(w.endDate))})`).join('; ')}</p>`
                 : ''
             }
             ${item.actionableGuidance ? `<p><strong>Guidance:</strong> ${escapeHtml(item.actionableGuidance)}</p>` : ''}
@@ -617,17 +618,17 @@ export function generatePrintableKundaliHTML(
           <tr>
             <td><strong>Ashtottari (108-yr)</strong></td>
             <td>${escapeHtml(ashtottari.find((x) => x.isCurrent)?.planet || ashtottari[0]?.planet || '—')}</td>
-            <td>${ashtottari.slice(0, 6).map((x) => `${x.planet} (${fmtDate(x.startDate).slice(0, 4)}–${fmtDate(x.endDate).slice(0, 4)})`).join(', ')}</td>
+            <td>${ashtottari.slice(0, 6).map((x) => `${x.planet} (${x.startDate.getUTCFullYear()}–${x.endDate.getUTCFullYear()})`).join(', ')}</td>
           </tr>
           <tr>
             <td><strong>Kalachakra</strong></td>
             <td>${escapeHtml(kalachakra.find((x) => x.isCurrent)?.signName || kalachakra[0]?.signName || '—')} (${escapeHtml(kalachakra[0]?.group || '')})</td>
-            <td>${kalachakra.slice(0, 6).map((x) => `${x.signName} (${fmtDate(x.startDate).slice(0, 4)}–${fmtDate(x.endDate).slice(0, 4)})`).join(', ')}</td>
+            <td>${kalachakra.slice(0, 6).map((x) => `${x.signName} (${x.startDate.getUTCFullYear()}–${x.endDate.getUTCFullYear()})`).join(', ')}</td>
           </tr>
           <tr>
             <td><strong>Narayana Rashi</strong></td>
             <td>${escapeHtml(narayana.find((x) => x.isCurrent)?.signName || narayana[0]?.signName || '—')}</td>
-            <td>${narayana.slice(0, 6).map((x) => `${x.signName} (${fmtDate(x.startDate).slice(0, 4)}–${fmtDate(x.endDate).slice(0, 4)})`).join(', ')}</td>
+            <td>${narayana.slice(0, 6).map((x) => `${x.signName} (${x.startDate.getUTCFullYear()}–${x.endDate.getUTCFullYear()})`).join(', ')}</td>
           </tr>
         </tbody>
       </table>
@@ -690,8 +691,8 @@ export function generatePrintableKundaliHTML(
         (m) => `
       <tr class="${m.isCurrent ? 'hl-row' : ''}">
         <td><strong>${escapeHtml(m.planet)}</strong>${m.isCurrent ? ' (Current)' : ''}</td>
-        <td>${escapeHtml(m.startDate)}</td>
-        <td>${escapeHtml(m.endDate)}</td>
+        <td>${escapeHtml(formatDateDMY(m.startDate))}</td>
+        <td>${escapeHtml(formatDateDMY(m.endDate))}</td>
         <td>${m.days.toFixed(1)} days</td>
       </tr>`
       )
@@ -722,7 +723,7 @@ export function generatePrintableKundaliHTML(
         <div class="two-col">
           <div class="card">
             <h3>${escapeHtml(localizeTerm('varshaphalaTitle', lang))}</h3>
-            <p><strong>${escapeHtml(localizeTerm('solarReturn', lang))}:</strong> ${escapeHtml(varsha.solarReturnDate)} · ${escapeHtml(varsha.solarReturnTime)}</p>
+            <p><strong>${escapeHtml(localizeTerm('solarReturn', lang))}:</strong> ${escapeHtml(formatDateDMY(varsha.solarReturnDate))} · ${escapeHtml(varsha.solarReturnTime)}</p>
             <p><strong>Ascendant:</strong> ${escapeHtml(localizeSignName(varsha.varshaChart.ascendant.signIndex, lang))} (${varsha.varshaChart.ascendant.degreeInSign.toFixed(2)}°)</p>
             <p><strong>${escapeHtml(localizeTerm('muntha', lang))}:</strong> ${escapeHtml(localizeSignName(varsha.muntha.signIndex, lang))} · H${varsha.muntha.houseInVarsha} (${escapeHtml(localizePlanetName(varsha.muntha.lord, lang))})</p>
             <p><strong>${escapeHtml(localizeTerm('varshesha', lang))}:</strong> ${escapeHtml(localizePlanetName(varsha.varshesha.planet, lang))}</p>
@@ -1011,11 +1012,11 @@ export function generatePrintableKundaliHTML(
       .join('');
 
     const calRows = cal
-      .map((e) => `<tr><td>${escapeHtml(e.date)}</td><td>${escapeHtml(e.paksha)} ${escapeHtml(e.tithiName)} (${e.moonIlluminationPct}%)</td><td>${escapeHtml(e.observances.join(', ') || e.highlightType)}</td></tr>`)
+      .map((e) => `<tr><td>${escapeHtml(formatDateDMY(e.date))}</td><td>${escapeHtml(e.paksha)} ${escapeHtml(e.tithiName)} (${e.moonIlluminationPct}%)</td><td>${escapeHtml(e.observances.join(', ') || e.highlightType)}</td></tr>`)
       .join('');
 
     const eclRows = eclipses
-      .map((e) => `<tr><td>${escapeHtml(e.peakDate)}</td><td>${escapeHtml(e.kind)} (${escapeHtml(e.classification)})</td><td>${escapeHtml(e.signName)} · H${e.natalHouse}</td><td>${escapeHtml(e.interpretation)}</td></tr>`)
+      .map((e) => `<tr><td>${escapeHtml(formatDateDMY(e.peakDate))}</td><td>${escapeHtml(e.kind)} (${escapeHtml(e.classification)})</td><td>${escapeHtml(e.signName)} · H${e.natalHouse}</td><td>${escapeHtml(e.interpretation)}</td></tr>`)
       .join('');
 
     chunks.push(`
@@ -1044,7 +1045,7 @@ export function generatePrintableKundaliHTML(
           </div>
           <div class="card">
             <h3>Top Auspicious Muhurtas (Next 30 Days)</h3>
-            <table><thead><tr><th>Date</th><th>Nakshatra / Tara</th><th>Score</th></tr></thead><tbody>${muhurtas.map((m) => `<tr><td>${escapeHtml(m.date)} (${escapeHtml(m.weekday)})</td><td>${escapeHtml(m.nakshatra)} · ${escapeHtml(m.taraBala)}</td><td>${m.score}/100 (${escapeHtml(m.bestWindow)})</td></tr>`).join('')}</tbody></table>
+            <table><thead><tr><th>Date</th><th>Nakshatra / Tara</th><th>Score</th></tr></thead><tbody>${muhurtas.map((m) => `<tr><td>${escapeHtml(formatDateDMY(m.date))} (${escapeHtml(m.weekday)})</td><td>${escapeHtml(m.nakshatra)} · ${escapeHtml(m.taraBala)}</td><td>${m.score}/100 (${escapeHtml(m.bestWindow)})</td></tr>`).join('')}</tbody></table>
           </div>
         </div>
 
@@ -1462,7 +1463,7 @@ export function generatePrintableKundaliHTML(
     <div class="brand">${escapeHtml(BRAND_TITLES[lang])} · ${escapeHtml(subtitleScope)}</div>
     <h1>${escapeHtml(chart.input.name)}</h1>
     <div class="meta-grid">
-      <div><strong>Date &amp; Time:</strong> ${escapeHtml(chart.input.date)} · ${escapeHtml(chart.input.time)}</div>
+      <div><strong>Date &amp; Time:</strong> ${escapeHtml(formatDateDMY(chart.input.date))} · ${escapeHtml(chart.input.time)}</div>
       <div><strong>Place:</strong> ${escapeHtml(chart.input.placeName)} (${chart.input.latitude.toFixed(3)}°, ${chart.input.longitude.toFixed(3)}°)</div>
       <div><strong>Ayanamsha:</strong> ${escapeHtml(chart.ayanamshaName)} (${chart.ayanamshaValue.toFixed(4)}°)</div>
       <div><strong>${escapeHtml(localizeTerm('risingSign', lang))}:</strong> ${escapeHtml(localizeSignName(chart.ascendant.signIndex, lang))} (${chart.ascendant.degreeInSign.toFixed(2)}°)</div>
@@ -1535,7 +1536,7 @@ export function generateKundaliPDFBytes(
   const activeMD = chart.vimshottariDashas.find((d) => d.isCurrent);
   const doc = new PdfDocumentBuilder(
     `Jyotish Siddhanta - ${chart.input.name} Horoscope Report`,
-    `Jyotish Siddhanta | ${chart.input.name} | ${chart.input.date}`
+    `Jyotish Siddhanta | ${chart.input.name} | ${formatDateDMY(chart.input.date)}`
   );
 
   const scopeLabel =
@@ -1546,7 +1547,7 @@ export function generateKundaliPDFBytes(
           .join(' | ');
 
   doc.addDocumentHeader(chart.input.name, scopeLabel, [
-    ['Birth Date & Time', `${chart.input.date} at ${chart.input.time}`],
+    ['Birth Date & Time', `${formatDateDMY(chart.input.date)} at ${chart.input.time}`],
     ['Birth Place', `${chart.input.placeName} (${chart.input.latitude.toFixed(3)}, ${chart.input.longitude.toFixed(3)})`],
     ['Ascendant (Lagna)', `${chart.ascendant.signName} (${chart.ascendant.degreeInSign.toFixed(2)} deg)`],
     ['Moon & Nakshatra', `${chart.planets.Moon.signName} | ${chart.planets.Moon.nakshatraName} P${chart.planets.Moon.nakshatraPada}`],
@@ -1632,7 +1633,7 @@ export function generateKundaliPDFBytes(
     doc.addChapterHeading('2. Daily Alignment, Avakhada & Life Predictions');
 
     doc.addCallout(
-      `Today's Alignment (${daily.dateLabel} | ${daily.score}/100 - ${daily.dayRating})`,
+      `Today's Alignment (${formatDateDMY(daily.dateLabel)} | ${daily.score}/100 - ${daily.dayRating})`,
       `Moon in ${daily.todayMoonSign} (${daily.todayNakshatra}). Tara Bala: ${daily.taraBala.name} (${daily.taraBala.quality}). Chandrabala: H${daily.chandrabala.houseFromNatalMoon}. Power: ${daily.powerWindow}. Caution: ${daily.cautionWindow}.`
     );
     doc.addParagraph(daily.dos.join('; '), { boldPrefix: "Today's Do's" });
@@ -1707,7 +1708,7 @@ export function generateKundaliPDFBytes(
 
     doc.addTable(
       ['Period', 'Dates', 'Planets & Outlook', 'Forecast'],
-      timeline.map((m) => [m.period, `${m.startDate} to ${m.endDate}`, `${m.planets} (${m.outlook})`, m.narrative]),
+      timeline.map((m) => [m.period, `${formatDateDMY(m.startDate)} to ${formatDateDMY(m.endDate)}`, `${m.planets} (${m.outlook})`, m.narrative]),
       [18, 20, 22, 40]
     );
 
@@ -1770,9 +1771,9 @@ export function generateKundaliPDFBytes(
     doc.addTable(
       ['System', 'Active / Starting', 'Next Periods'],
       [
-        ['Ashtottari (108y)', ashtottari.find((x) => x.isCurrent)?.planet || ashtottari[0]?.planet || '-', ashtottari.slice(0, 6).map((x) => `${x.planet} (${fmtDate(x.startDate).slice(0, 4)}-${fmtDate(x.endDate).slice(0, 4)})`).join(', ')],
-        ['Kalachakra', `${kalachakra.find((x) => x.isCurrent)?.signName || kalachakra[0]?.signName || '-'} (${kalachakra[0]?.group || ''})`, kalachakra.slice(0, 6).map((x) => `${x.signName} (${fmtDate(x.startDate).slice(0, 4)}-${fmtDate(x.endDate).slice(0, 4)})`).join(', ')],
-        ['Narayana Rashi', narayana.find((x) => x.isCurrent)?.signName || narayana[0]?.signName || '-', narayana.slice(0, 6).map((x) => `${x.signName} (${fmtDate(x.startDate).slice(0, 4)}-${fmtDate(x.endDate).slice(0, 4)})`).join(', ')],
+        ['Ashtottari (108y)', ashtottari.find((x) => x.isCurrent)?.planet || ashtottari[0]?.planet || '-', ashtottari.slice(0, 6).map((x) => `${x.planet} (${x.startDate.getUTCFullYear()}-${x.endDate.getUTCFullYear()})`).join(', ')],
+        ['Kalachakra', `${kalachakra.find((x) => x.isCurrent)?.signName || kalachakra[0]?.signName || '-'} (${kalachakra[0]?.group || ''})`, kalachakra.slice(0, 6).map((x) => `${x.signName} (${x.startDate.getUTCFullYear()}-${x.endDate.getUTCFullYear()})`).join(', ')],
+        ['Narayana Rashi', narayana.find((x) => x.isCurrent)?.signName || narayana[0]?.signName || '-', narayana.slice(0, 6).map((x) => `${x.signName} (${x.startDate.getUTCFullYear()}-${x.endDate.getUTCFullYear()})`).join(', ')],
       ],
       [22, 24, 54]
     );
@@ -1801,7 +1802,7 @@ export function generateKundaliPDFBytes(
       null,
       chartStyle
     );
-    doc.addParagraph(`${varsha.solarReturnDate} at ${varsha.solarReturnTime}`, { boldPrefix: 'Solar Return Moment' });
+    doc.addParagraph(`${formatDateDMY(varsha.solarReturnDate)} at ${varsha.solarReturnTime}`, { boldPrefix: 'Solar Return Moment' });
     doc.addParagraph(`${varsha.muntha.signName} in H${varsha.muntha.houseInVarsha} (Lord: ${varsha.muntha.lord}) - ${varsha.muntha.interpretation}`, { boldPrefix: 'Muntha' });
     doc.addParagraph(`${varsha.varshesha.planet} (${varsha.varshesha.reason}) - ${varsha.varshesha.outlook}`, { boldPrefix: 'Varshesha (Year Lord)' });
     doc.addParagraph(varsha.annualSummary, { boldPrefix: 'Annual Overview' });
@@ -1809,7 +1810,7 @@ export function generateKundaliPDFBytes(
     doc.addSubheading('Mudda Dasha (365-Day Sub-Periods)');
     doc.addTable(
       ['Planet', 'Start', 'End', 'Days'],
-      varsha.muddaDashas.map((m) => [`${m.planet}${m.isCurrent ? ' *' : ''}`, m.startDate, m.endDate, `${m.days.toFixed(1)} d`]),
+      varsha.muddaDashas.map((m) => [`${m.planet}${m.isCurrent ? ' *' : ''}`, formatDateDMY(m.startDate), formatDateDMY(m.endDate), `${m.days.toFixed(1)} d`]),
       [25, 28, 28, 19]
     );
 
@@ -1985,7 +1986,7 @@ export function generateKundaliPDFBytes(
           c ? c.name : '-',
           c ? c.quality : '-',
           c ? `${c.startTime}-${c.endTime}` : '-',
-          m ? `${m.date} (${m.nakshatra})` : '-',
+          m ? `${formatDateDMY(m.date)} (${m.nakshatra})` : '-',
           m ? `${m.score}/100 (${m.bestWindow})` : '-',
         ];
       }),
@@ -1999,9 +2000,9 @@ export function generateKundaliPDFBytes(
         const ce = cal[i];
         const ec = eclipses[i];
         return [
-          ce ? ce.date : '-',
+          ce ? formatDateDMY(ce.date) : '-',
           ce ? `${ce.paksha} ${ce.tithiName}: ${ce.observances.join(', ') || ce.highlightType}` : '-',
-          ec ? ec.peakDate : '-',
+          ec ? formatDateDMY(ec.peakDate) : '-',
           ec ? `${ec.kind} in ${ec.signName} H${ec.natalHouse} - ${ec.interpretation}` : '-',
         ];
       }),
@@ -2136,7 +2137,7 @@ export function generateKundaliPDFBytes(
         ['Planet', 'Phenomenon', 'Date Span', 'Guidance'],
         yr.astronomicalAlerts.map((al) => {
           const alI18n = localizeYearlyAlert(al, lang);
-          return [al.planet, alI18n.kind, `${al.startDate} to ${al.endDate}`, alI18n.advice];
+          return [al.planet, alI18n.kind, `${formatDateDMY(al.startDate)} to ${formatDateDMY(al.endDate)}`, alI18n.advice];
         }),
         [14, 24, 24, 38]
       );
@@ -2145,7 +2146,7 @@ export function generateKundaliPDFBytes(
     doc.addSubheading(`Active Vimshottari Dashas in ${yr.targetYear}`);
     doc.addTable(
       ['Dasha Period', 'Dates', 'Focus'],
-      yr.activeDashaWindows.map((w) => [w.label, `${w.startDate} to ${w.endDate}`, w.focus]),
+      yr.activeDashaWindows.map((w) => [w.label, `${formatDateDMY(w.startDate)} to ${formatDateDMY(w.endDate)}`, w.focus]),
       [28, 22, 50]
     );
 

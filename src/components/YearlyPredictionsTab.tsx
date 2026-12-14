@@ -14,6 +14,7 @@ import {
   localizeYearlyTransit,
 } from '../i18n/localizedNarrative';
 import { exportPrintableKundaliReport } from '../utils/pdfReport';
+import { formatDateDMY } from '../utils/dateFormat';
 
 interface YearlyPredictionsTabProps {
   chart: KundaliChart;
@@ -271,7 +272,7 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
                     {w.label}
                   </div>
                   <div className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
-                    {w.startDate} → {w.endDate}
+                    {formatDateDMY(w.startDate)} → {formatDateDMY(w.endDate)}
                   </div>
                   <div className="text-[11px] text-[var(--ink-secondary)]">{w.focus}</div>
                   {w.scholarNote && (
@@ -475,7 +476,7 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
                   className="rounded-lg border border-[var(--accent-sindoor)]/30 bg-[var(--badge-mixed-bg)]/45 p-2.5 space-y-1"
                 >
                   <div className="font-semibold text-[var(--accent-sindoor)]">
-                    {ec.kind} Eclipse Window · {ec.date}
+                    {ec.kind} Eclipse Window · {formatDateDMY(ec.date)}
                   </div>
                   <div className="text-[11px] text-[var(--ink-primary)]">{ec.guidance}</div>
                 </div>
@@ -495,7 +496,7 @@ export const YearlyPredictionsTab: React.FC<YearlyPredictionsTabProps> = ({ char
                   </span>
                 </div>
                 <div className="font-mono-tech text-[11px] text-[var(--accent-sindoor)]">
-                  {al.startDate} → {al.endDate}
+                  {formatDateDMY(al.startDate)} → {formatDateDMY(al.endDate)}
                 </div>
                 <div className="text-[11px] text-[var(--ink-secondary)]">{alI18n.advice}</div>
               </div>

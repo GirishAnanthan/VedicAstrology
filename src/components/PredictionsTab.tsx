@@ -21,6 +21,7 @@ import {
   localizeMoonParagraphs,
   localizePlanetConsiderationNarrative,
 } from '../i18n/localizedNarrative';
+import { formatDateDMY } from '../utils/dateFormat';
 
 interface PredictionsTabProps {
   chart: KundaliChart;
@@ -83,7 +84,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
           <div>
             <div className="text-xs font-semibold text-[var(--accent-peacock)] flex items-center gap-1.5">
               <Sun className="w-4 h-4" />
-              {tTerm('dailyAlignment')} ({daily.dateLabel})
+              {tTerm('dailyAlignment')} ({formatDateDMY(daily.dateLabel)})
             </div>
             <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)] mt-0.5">
               {locDaily.headline}
@@ -499,7 +500,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
                   </span>
                 </div>
                 <div className="font-mono-tech text-[11px] text-[var(--ink-primary)]">
-                  {m.startDate} → {m.endDate}
+                  {formatDateDMY(m.startDate)} → {formatDateDMY(m.endDate)}
                 </div>
                 <p className="text-[var(--ink-secondary)] leading-relaxed">{m.narrative}</p>
               </div>

@@ -8,6 +8,7 @@ import {
   computeEffectivePlanetProfile,
 } from './accuracyModifiers';
 import { scoreDashaHarmony } from './dashas';
+import { formatDateDMY } from '../utils/dateFormat';
 
 export interface LifePredictorYear {
   year: number;
@@ -295,6 +296,7 @@ export function evaluatePastEventAgainstChart(
         ? 'Supportive Turning Point'
         : 'Resilient Growth Lesson';
 
+  const evDisplay = formatDateDMY(eventDateISO);
   return {
     date: eventDateISO,
     category,
@@ -304,8 +306,8 @@ export function evaluatePastEventAgainstChart(
     activeCyclePlain: `${PLAIN_THEME[adPlanet]} (within ${PLAIN_THEME[mdPlanet].toLowerCase()})`,
     plainExplanation:
       hits.length > 0
-        ? `Strong match (${finalScore}%): Around ${eventDateISO}, ${hits.join(' and ')}, triggering real-world movement in ${category}.`
-        : `Moderate match (${finalScore}%): That milestone arrived under a quiet inner building phase (${PLAIN_THEME[adPlanet].toLowerCase()}) rather than an obvious surface spike — typical of foundational turning points.`,
+        ? `Strong match (${finalScore}%): Around ${evDisplay}, ${hits.join(' and ')}, triggering real-world movement in ${category}.`
+        : `Moderate match (${finalScore}%): That milestone (${evDisplay}) arrived under a quiet inner building phase (${PLAIN_THEME[adPlanet].toLowerCase()}) rather than an obvious surface spike — typical of foundational turning points.`,
     scholarBasis: `Dasha: ${mdPlanet}/${adPlanet}/${pdPlanet} · Jup H${jupHL}, Sat H${satHL} · DT H[${dtHouses.join(', ') || 'None'}] · Target H[${houses.join(', ')}]`,
   };
 }

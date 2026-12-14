@@ -10,6 +10,7 @@ import {
 import type { ChartStyle } from './KundaliChartSVG';
 import { TAB_TRANSLATIONS, type LangCode, type TabKey } from '../i18n/translations';
 import { useLang } from '../i18n/LanguageContext';
+import { formatDateDMY } from '../utils/dateFormat';
 
 interface PDFExportModalProps {
   chart: KundaliChart;
@@ -241,7 +242,7 @@ export const PDFExportModal: React.FC<PDFExportModalProps> = ({
                       const val = p.id || p.name;
                       return (
                         <option key={val} value={val}>
-                          {p.name} ({p.date})
+                          {p.name} ({formatDateDMY(p.date)})
                         </option>
                       );
                     })}

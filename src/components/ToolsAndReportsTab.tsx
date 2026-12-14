@@ -15,6 +15,7 @@ import {
 } from '../utils/familyVault';
 import { useLang } from '../i18n/LanguageContext';
 import { useReaderMode } from '../context/ReaderModeContext';
+import { formatDateDMY } from '../utils/dateFormat';
 
 interface ToolsAndReportsTabProps {
   chart: KundaliChart;
@@ -213,7 +214,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
                     >
                       <div className="font-semibold text-sm">{p.name}</div>
                       <div className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
-                        {p.date} · {p.time} · {p.placeName}
+                        {formatDateDMY(p.date)} · {p.time} · {p.placeName}
                       </div>
                     </button>
                     {p.id && (
@@ -463,7 +464,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             <div className="rounded-lg bg-[var(--bg-subtle)]/50 p-3 space-y-2">
-              <div className="font-semibold">Life Event 1</div>
+              <div className="font-semibold">Life Event 1 ({formatDateDMY(ev1Date)})</div>
               <div className="flex flex-col gap-2">
                 <input
                   type="date"
@@ -485,7 +486,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
             </div>
 
             <div className="rounded-lg bg-[var(--bg-subtle)]/50 p-3 space-y-2">
-              <div className="font-semibold">Life Event 2 (Optional)</div>
+              <div className="font-semibold">Life Event 2 (Optional{ev2Date ? ` · ${formatDateDMY(ev2Date)}` : ''})</div>
               <div className="flex flex-col gap-2">
                 <input
                   type="date"
@@ -507,7 +508,7 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
             </div>
 
             <div className="rounded-lg bg-[var(--bg-subtle)]/50 p-3 space-y-2">
-              <div className="font-semibold">Life Event 3 (Optional)</div>
+              <div className="font-semibold">Life Event 3 (Optional{ev3Date ? ` · ${formatDateDMY(ev3Date)}` : ''})</div>
               <div className="flex flex-col gap-2">
                 <input
                   type="date"

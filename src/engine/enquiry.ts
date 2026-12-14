@@ -26,6 +26,7 @@ import { computeKundaliMilan } from './compatibility';
 import { computeSynastryTimeline } from './synastryTimeline';
 import { createRightNowPrashna } from '../data/sampleCharts';
 import { BHAVA_METADATA, PLANET_REMEDIES } from '../knowledge/interpretations';
+import { formatDateDMY } from '../utils/dateFormat';
 import { getHouseLordPlacementReading, getMDADPairReading } from '../knowledge/rulebooks';
 
 export type EnquiryTopic =
@@ -801,7 +802,7 @@ export function answerLiveEnquiry(
     : '';
 
   const doubleOrEclipseNote = nearbyTopicEclipse
-    ? ` Note: a near-term eclipse highlights ${areaFocus(topic.primaryHouse)} around ${nearbyTopicEclipse.date}, so leave a few extra days of buffer around big commitments.`
+    ? ` Note: a near-term eclipse highlights ${areaFocus(topic.primaryHouse)} around ${formatDateDMY(nearbyTopicEclipse.date)}, so leave a few extra days of buffer around big commitments.`
     : doubleTransitActive
       ? ` Multiple long-term timing forces also spotlight this exact area right now.`
       : '';
@@ -898,7 +899,7 @@ export function answerLiveEnquiry(
   if (asksRisk) {
     conversationalAddon += ` Key caution to watch: ${
       nearbyTopicEclipse
-        ? `leave buffer around ${nearbyTopicEclipse.date} before locking irreversible agreements.`
+        ? `leave buffer around ${formatDateDMY(nearbyTopicEclipse.date)} before locking irreversible agreements.`
         : natalChart.sadeSati.active || satDegreePressure
           ? `progress is steadier without rushing or over-promising right now.`
           : `double-check terms in writing during slower phases rather than acting on impulse.`
@@ -928,7 +929,7 @@ export function answerLiveEnquiry(
 
   const whatToAvoid: string[] = [
     nearbyTopicEclipse
-      ? `Avoid signing irreversible agreements within 3–4 days of ${nearbyTopicEclipse.date}.`
+      ? `Avoid signing irreversible agreements within 3–4 days of ${formatDateDMY(nearbyTopicEclipse.date)}.`
       : satDegreePressure || natalChart.sadeSati.active
         ? `Avoid shortcuts or emotional impatience when progress feels slower than expected.`
         : `Avoid rushing unverified commitments without reviewing terms in writing.`,

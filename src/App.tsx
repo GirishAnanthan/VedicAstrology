@@ -36,6 +36,7 @@ import { CommandPaletteModal } from './components/CommandPaletteModal';
 import { ChartCompareModal } from './components/ChartCompareModal';
 import { LanguageProvider } from './i18n/LanguageContext';
 import { ReaderModeProvider, type ReaderMode } from './context/ReaderModeContext';
+import { formatDateDMY } from './utils/dateFormat';
 
 const PredictionsTab = React.lazy(() =>
   import('./components/PredictionsTab').then((m) => ({ default: m.PredictionsTab }))
@@ -382,7 +383,7 @@ export default function App() {
               <div className="hidden lg:flex items-center gap-2 text-[11px] text-[var(--ink-secondary)]">
                 <span className="font-semibold text-[var(--ink-primary)]">{activeInput.name}</span>
                 <span className="font-mono-tech text-[var(--ink-muted)]">
-                  {activeInput.date} · {effectiveTime}
+                  {formatDateDMY(activeInput.date)} · {effectiveTime}
                   {timeNudgeMinutes !== 0 ? ` (${timeNudgeMinutes > 0 ? '+' : ''}${timeNudgeMinutes}m)` : ''}
                 </span>
                 <span className="text-[var(--accent-sindoor)] font-medium">
@@ -409,7 +410,7 @@ export default function App() {
                   <optgroup label="Family Vault (Saved)">
                     {customProfiles.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.name} ({p.date})
+                        {p.name} ({formatDateDMY(p.date)})
                       </option>
                     ))}
                   </optgroup>
@@ -417,7 +418,7 @@ export default function App() {
                 <optgroup label="Reference Historical Charts">
                   {SAMPLE_PROFILES.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} ({p.date})
+                      {p.name} ({formatDateDMY(p.date)})
                     </option>
                   ))}
                 </optgroup>

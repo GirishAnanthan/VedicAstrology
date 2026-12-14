@@ -12,6 +12,7 @@ import type {
   YearlyQuarterlyOutlook,
 } from '../engine/yearlyPredictions';
 import type { LangCode } from './translations';
+import { formatDateDMY, formatDatesInText } from '../utils/dateFormat';
 import {
   localizeDignity,
   localizeHouseTheme,
@@ -335,10 +336,10 @@ export function localizeEnquiryAnswer(resp: EnquiryResponse, chart: KundaliChart
   const md = chart.vimshottariDashas.find((d) => d.isCurrent) ?? chart.vimshottariDashas[0];
   const mdName = localizePlanetName(md.planet, lang);
   const win = resp.timingWindows[0];
-  const winTxt = win ? `${win.label} (${win.startDate} – ${win.endDate})` : '';
+  const winTxt = win ? `${win.label} (${formatDateDMY(win.startDate)} – ${formatDateDMY(win.endDate)})` : '';
 
   const T: Record<Exclude<LangCode, 'en'>, string> = {
-    hi: `निष्कर्ष: ${verdict}। वर्तमान महादशा (${mdName}) और संबंधित भाव बल के आधार पर यह प्रश्न "${resp.topicLabel}" क्षेत्र से जुड़ा है। ${winTxt ? `प्रमुख समय: ${winTxt}।` : ''} (${resp.directAnswer})`,
+    hi: `निष्कर्ष: ${verdict}। वर्तमान महादशा (${mdName}) और संबंधित भाव बल के आधार पर यह प्रश्न "${resp.topicLabel}" क्षेत्र से जुड़ा है। ${winTxt ? `प्रमुख समय: ${winTxt}।` : ''} (${formatDatesInText(resp.directAnswer)})`,
     ta: `முடிவு: ${verdict}. தற்போதைய ${mdName} மகா தசை மற்றும் பாவ வலிமையின் அடிப்படையில் "${resp.topicLabel}" பிரிவின் பலன் காணப்படுகிறது. ${winTxt ? `சிறந்த காலம்: ${winTxt}.` : ''}`,
     te: `ఫలితం: ${verdict}. ప్రస్తుత ${mdName} మహాదశ మరియు భావ బలం ఆధారంగా "${resp.topicLabel}" అంశంపై శుభ సూచనలు ఉన్నాయి. ${winTxt ? `ప్రధాన సమయం: ${winTxt}.` : ''}`,
     kn: `ತೀರ್ಮಾನ: ${verdict}. ಪ್ರಸ್ತುತ ${mdName} ಮಹಾದಶೆ ಮತ್ತು ಭಾವ ಬಲದ ಆಧಾರದ ಮೇಲೆ "${resp.topicLabel}" ವಿಷಯದ ಫಲವಿದೆ. ${winTxt ? `ಮುಖ್ಯ ಅವಧಿ: ${winTxt}.` : ''}`,

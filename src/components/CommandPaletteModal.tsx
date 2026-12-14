@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Command, Compass, Search, Sparkles, User, X } from 'lucide-react';
 import type { BirthInput } from '../engine/types';
 import type { TabKey } from '../i18n/translations';
+import { formatDateDMY } from '../utils/dateFormat';
 
 interface CommandAction {
   id: string;
@@ -56,7 +57,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         id: `prof-${p.id || p.name}`,
         group: 'Profiles' as const,
         title: p.name,
-        subtitle: `${p.date} · ${p.placeName}`,
+        subtitle: `${formatDateDMY(p.date)} · ${p.placeName}`,
         onRun: () => {
           onSelectProfile(p);
           onClose();

@@ -8,6 +8,7 @@ import { exportPrintableKundaliReport } from '../utils/pdfReport';
 import { useLang } from '../i18n/LanguageContext';
 import { useReaderMode, type CalibrationStatus } from '../context/ReaderModeContext';
 import { localizeEnquiryAnswer } from '../i18n/localizedNarrative';
+import { formatDateDMY, formatTimeDMY } from '../utils/dateFormat';
 
 interface LiveEnquiryTabProps {
   chart: KundaliChart;
@@ -444,7 +445,7 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({
                     <div className="flex flex-wrap items-center justify-end gap-2 text-[10px] opacity-85">
                       <span>{item.topicLabel}</span>
                       {item.partnerContextUsed && <span>· With {item.partnerContextUsed}</span>}
-                      <span>· {new Date(item.askedAtISO).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                      <span>· {formatTimeDMY(item.askedAtISO)}</span>
                       {item.horaryNumberUsed && <span>· #{item.horaryNumberUsed}</span>}
                     </div>
                   </div>
@@ -528,7 +529,7 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({
                             </span>
                           </div>
                           <div className="font-mono-tech text-[11px] text-[var(--ink-primary)]">
-                            {win.startDate} → {win.endDate}
+                            {formatDateDMY(win.startDate)} → {formatDateDMY(win.endDate)}
                           </div>
                           <div className="text-[11px] text-[var(--ink-secondary)]">{win.reason}</div>
                           {win.actionCue && (
