@@ -1,15 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Bot, CheckCircle2, FileDown, MessageSquare, Send, Sparkles, Trash2 } from 'lucide-react';
-import type { KundaliChart } from '../engine/types';
+import { AlertTriangle, Bot, CheckCircle2, FileDown, HeartHandshake, MessageSquare, Send, Sparkles, Trash2 } from 'lucide-react';
+import type { BirthInput, KundaliChart } from '../engine/types';
+import { buildKundaliChart } from '../engine/chartBuilder';
 import { answerLiveEnquiry, type EnquiryResponse } from '../engine/enquiry';
 import { askAICopilot, type AIProvider } from '../engine/aiCopilot';
 import { exportPrintableKundaliReport } from '../utils/pdfReport';
 import { useLang } from '../i18n/LanguageContext';
-import { useReaderMode } from '../context/ReaderModeContext';
+import { useReaderMode, type CalibrationStatus } from '../context/ReaderModeContext';
 import { localizeEnquiryAnswer } from '../i18n/localizedNarrative';
 
 interface LiveEnquiryTabProps {
   chart: KundaliChart;
+  profiles?: BirthInput[];
+  pendingQuestion?: string | null;
+  onConsumePendingQuestion?: () => void;
 }
 
 const SUGGESTED_QUESTIONS = [
@@ -29,9 +33,14 @@ interface ExtendedEnquiry extends EnquiryResponse {
   aiNarrative?: string;
 }
 
-export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
+export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({
+  chart,
+  profiles = [],
+  pendingQuestion,
+  onConsumePendingQuestion,
+}) => {
   const { lang, tTerm, tSign, tPlanet } = useLang();
-  const { readerMode, setReaderMode } = useReaderMode();
+  const { readerMode, setReaderMode, calibrations, setCalibration } = useReaderMode();
   const isScholar = readerMode === 'scholar';
   const profileKey = `${ENQUIRY_STORAGE_PREFIX}${chart.input.id || chart.input.name}`;
 
@@ -45,6 +54,7 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
   });
 
   const [questionInput, setQuestionInput] = useState('');
+  const [partnerId, setPartnerId] = useState<string>('');
   const [useHoraryNum, setUseHoraryNum] = useState(false);
   const [horaryNum, setHoraryNum] = useState(108);
   const [expandedEvidence, setExpandedEvidence] = useState<Record<string, boolean>>({});
@@ -105,6 +115,12 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
     [activeMD]
   );
 
+  const partnerChart = useMemo(() => {
+    if (!partnerId) return undefined;
+    const found = profiles.find((p) => p.id === partnerId);
+    return found ? buildKundaliChart(found) : undefined;
+  }, [partnerId, profiles]);
+
   const submitQuestion = async (qText: string) => {
     const trimmed = qText.trim();
     if (!trimmed) return;
@@ -113,7 +129,8 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
     // Always compute the instant, offline multi-system Vedic response
     const resp = answerLiveEnquiry(chart, trimmed, {
       horaryNumber: useHoraryNum ? horaryNum : undefined,
-      priorTopic: history[0]?.topic,
+      priorEnquiry: history[0],
+      partnerChart,
     });
 
     const entry: ExtendedEnquiry = { ...resp };
@@ -147,6 +164,15 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
     setExpandedEvidence((prev) => ({ ...prev, [entry.id]: isScholar }));
     setQuestionInput('');
   };
+
+  useEffect(() => {
+    if (pendingQuestion && pendingQuestion.trim()) {
+      const q = pendingQuestion;
+      onConsumePendingQuestion?.();
+      void submitQuestion(q);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingQuestion]);
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -273,6 +299,26 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
                 />
                 Add a lucky / question number (1–249)
               </label>
+              {profiles.length > 1 && (
+                <label className="inline-flex items-center gap-1.5 text-[var(--ink-secondary)]">
+                  <HeartHandshake className="w-3.5 h-3.5 text-[var(--accent-sindoor)]" />
+                  <select
+                    value={partnerId}
+                    onChange={(e) => setPartnerId(e.target.value)}
+                    aria-label="Optional partner profile"
+                    className="rounded border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-2 py-1 text-xs text-[var(--ink-primary)]"
+                  >
+                    <option value="">Just for {chart.input.name}</option>
+                    {profiles
+                      .filter((p) => p.id !== chart.input.id)
+                      .map((p) => (
+                        <option key={p.id || p.name} value={p.id || p.name}>
+                          Include Partner: {p.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              )}
               {useHoraryNum && (
                 <input
                   type="number"
@@ -382,28 +428,41 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
-          {history.map((item) => {
+        <div className="space-y-6">
+          {history.map((item, turnIdx) => {
             const showDetails = expandedEvidence[item.id] ?? isScholar;
             const locItem = localizeEnquiryAnswer(item, chart, lang);
+            const chartProfileKey = chart.input.id || chart.input.name;
+            const calKey = `enquiry:${item.id}`;
+            const calVal = calibrations[`${chartProfileKey}::${calKey}`];
             return (
-              <div key={item.id} className="jyotish-card p-5 space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--border-hairline)] pb-3">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--ink-muted)]">
-                      <span className="text-[var(--accent-brass)] font-semibold">{item.topicLabel}</span>
-                      <span>·</span>
-                      <span>{new Date(item.askedAtISO).toLocaleString()}</span>
-                      {item.horaryNumberUsed && (
-                        <>
-                          <span>·</span>
-                          <span>Question #{item.horaryNumberUsed}</span>
-                        </>
-                      )}
+              <div key={item.id} className="space-y-2.5">
+                {/* User Chat Bubble */}
+                <div className="flex justify-end">
+                  <div className="max-w-2xl rounded-2xl rounded-tr-sm bg-[var(--accent-sindoor)] text-white px-4 py-2.5 shadow-xs space-y-1">
+                    <div className="text-sm font-semibold">“{item.question}”</div>
+                    <div className="flex flex-wrap items-center justify-end gap-2 text-[10px] opacity-85">
+                      <span>{item.topicLabel}</span>
+                      {item.partnerContextUsed && <span>· With {item.partnerContextUsed}</span>}
+                      <span>· {new Date(item.askedAtISO).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                      {item.horaryNumberUsed && <span>· #{item.horaryNumberUsed}</span>}
                     </div>
-                    <h3 className="font-serif-display text-xl font-bold text-[var(--ink-primary)]">
-                      “{item.question}”
-                    </h3>
+                  </div>
+                </div>
+
+                {/* Assistant Chat Bubble */}
+                <div className="jyotish-card rounded-2xl rounded-tl-sm p-5 space-y-4 border-l-4 border-l-[var(--accent-peacock)]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-2.5">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink-primary)]">
+                    <span className="w-6 h-6 rounded-full bg-[var(--accent-peacock)]/15 text-[var(--accent-peacock)] flex items-center justify-center">
+                      <Sparkles className="w-3.5 h-3.5" />
+                    </span>
+                    <span>{isScholar ? 'Jyotish Engine Synthesis' : 'Personal Chart Guide'}</span>
+                    {lang === 'en' && item.decisionSummary && (
+                      <span className="text-[11px] font-medium text-[var(--accent-sindoor)]">
+                        · {item.decisionSummary}
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -421,12 +480,6 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
                     </span>
                   </div>
                 </div>
-
-                {lang === 'en' && item.decisionSummary && (
-                  <div className="text-xs font-semibold text-[var(--accent-sindoor)]">
-                    Bottom Line: {item.decisionSummary}
-                  </div>
-                )}
 
                 {item.aiNarrative && (
                   <div className="rounded-lg border border-[var(--accent-peacock)]/40 bg-[var(--badge-benefic-bg)]/35 p-3.5 space-y-1.5">
@@ -531,8 +584,29 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
                   </div>
                 </div>
 
-                {/* Chart Breakdown Toggle */}
-                <div>
+                {/* Contextual Follow-Up Question Chips on Latest Reply */}
+                {turnIdx === 0 && lang === 'en' && item.followUpSuggestions && item.followUpSuggestions.length > 0 && (
+                  <div className="pt-1 space-y-1.5">
+                    <div className="text-[11px] font-medium text-[var(--ink-muted)]">
+                      Ask a Follow-Up:
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {item.followUpSuggestions.map((fq) => (
+                        <button
+                          key={fq}
+                          type="button"
+                          onClick={() => void submitQuestion(fq)}
+                          className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-3 py-1 text-[11px] font-medium text-[var(--ink-secondary)] hover:border-[var(--accent-peacock)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+                        >
+                          {fq}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Chart Breakdown Toggle + Feedback Calibration */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border-hairline)]/60">
                   <button
                     type="button"
                     onClick={() =>
@@ -549,27 +623,58 @@ export const LiveEnquiryTab: React.FC<LiveEnquiryTabProps> = ({ chart }) => {
                         : 'See How Your Birth Chart Supports This ▼'}
                   </button>
 
-                  {showDetails && (
-                    <div className="mt-2.5 grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
-                      {item.evidence.map((ev) => (
-                        <div
-                          key={ev.system}
-                          className="rounded-lg border border-[var(--border-hairline)] p-2.5 space-y-1"
-                        >
-                          <div className="font-semibold text-[var(--accent-sindoor)]">
-                            {isScholar ? ev.system : ev.plainTitle || ev.system}
-                          </div>
-                          <p className="text-[var(--ink-secondary)] leading-relaxed">{ev.summary}</p>
-                          {isScholar && ev.scholarNote && (
-                            <p className="font-mono-tech text-[10px] text-[var(--ink-muted)] pt-1 border-t border-[var(--border-hairline)]/60">
-                              {ev.scholarNote}
-                            </p>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  <div className="flex items-center gap-1 text-[11px] text-[var(--ink-muted)]">
+                    <span>Resonates?</span>
+                    {(
+                      [
+                        ['spot_on', 'Spot On'],
+                        ['early', 'Partly'],
+                        ['missed', 'Not Quite'],
+                      ] as Array<[CalibrationStatus, string]>
+                    ).map(([status, label]) => (
+                      <button
+                        key={status}
+                        type="button"
+                        onClick={() =>
+                          setCalibration(chartProfileKey, {
+                            key: calKey,
+                            label: item.question.slice(0, 60),
+                            status,
+                          })
+                        }
+                        className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold cursor-pointer ${
+                          calVal?.status === status
+                            ? 'border-[var(--accent-peacock)] bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
+                            : 'border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
+
+                {showDetails && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+                    {item.evidence.map((ev) => (
+                      <div
+                        key={ev.system}
+                        className="rounded-lg border border-[var(--border-hairline)] p-2.5 space-y-1"
+                      >
+                        <div className="font-semibold text-[var(--accent-sindoor)]">
+                          {isScholar ? ev.system : ev.plainTitle || ev.system}
+                        </div>
+                        <p className="text-[var(--ink-secondary)] leading-relaxed">{ev.summary}</p>
+                        {isScholar && ev.scholarNote && (
+                          <p className="font-mono-tech text-[10px] text-[var(--ink-muted)] pt-1 border-t border-[var(--border-hairline)]/60">
+                            {ev.scholarNote}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
               </div>
             );
           })}

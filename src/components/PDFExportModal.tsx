@@ -8,12 +8,12 @@ import {
   type PDFSectionId,
 } from '../utils/pdfReport';
 import type { ChartStyle } from './KundaliChartSVG';
-import { TAB_TRANSLATIONS, type LangCode } from '../i18n/translations';
+import { TAB_TRANSLATIONS, type LangCode, type TabKey } from '../i18n/translations';
 import { useLang } from '../i18n/LanguageContext';
 
 interface PDFExportModalProps {
   chart: KundaliChart;
-  currentTab: PDFSectionId;
+  currentTab: TabKey;
   allProfiles: BirthInput[];
   chartStyle: ChartStyle;
   lang: LangCode;
@@ -29,8 +29,9 @@ export const PDFExportModal: React.FC<PDFExportModalProps> = ({
   onClose,
 }) => {
   const { tTerm } = useLang();
+  const effectivePdfTab: PDFSectionId = currentTab === 'home' ? 'predictions' : currentTab;
   const [selected, setSelected] = useState<Set<PDFSectionId>>(
-    () => new Set<PDFSectionId>([currentTab])
+    () => new Set<PDFSectionId>([effectivePdfTab])
   );
   const [partnerId, setPartnerId] = useState<string>(() => {
     const other = allProfiles.find(
@@ -111,7 +112,7 @@ export const PDFExportModal: React.FC<PDFExportModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               type="button"
-              onClick={() => handleRunExport([currentTab], 'download_pdf')}
+              onClick={() => handleRunExport([effectivePdfTab], 'download_pdf')}
               className="flex flex-col items-start rounded-xl border border-[var(--accent-brass)]/50 bg-[var(--accent-brass)]/10 p-3.5 text-left hover:bg-[var(--accent-brass)]/15 transition cursor-pointer"
             >
               <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink-primary)]">
@@ -119,7 +120,7 @@ export const PDFExportModal: React.FC<PDFExportModalProps> = ({
                 {tTerm('currentOptionPdf')}
               </span>
               <span className="text-xs text-[var(--ink-secondary)] mt-1">
-                {TAB_TRANSLATIONS[currentTab][lang]} · Direct .pdf download
+                {TAB_TRANSLATIONS[effectivePdfTab][lang]} · Direct .pdf download
               </span>
             </button>
 
@@ -149,7 +150,7 @@ export const PDFExportModal: React.FC<PDFExportModalProps> = ({
                   type="button"
                   onClick={() =>
                     setSelected(
-                      allSelected ? new Set([currentTab]) : new Set(PDF_SECTIONS.map((s) => s.id))
+                      allSelected ? new Set([effectivePdfTab]) : new Set(PDF_SECTIONS.map((s) => s.id))
                     )
                   }
                   className="text-[var(--accent-peacock)] hover:underline cursor-pointer"

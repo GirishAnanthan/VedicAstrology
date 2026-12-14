@@ -24,6 +24,18 @@ function fmtDate(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
+const PLAIN_CHAPTER_TITLE: Record<PlanetId, string> = {
+  Sun: 'Leadership & Visibility Era',
+  Moon: 'Home & Emotional Rhythm Era',
+  Mars: 'Bold Action & Property Era',
+  Mercury: 'Learning & Smart Strategy Era',
+  Jupiter: 'Growth, Wisdom & Fortune Era',
+  Venus: 'Love, Comfort & Harmony Era',
+  Saturn: 'Steady Career & Mastery Era',
+  Rahu: 'Ambition & Bold Shifts Era',
+  Ketu: 'Inner Focus & Simplifying Era',
+};
+
 const YOGINI_MEANINGS: Record<string, string> = {
   Mangala: 'A gentle, auspicious 1-year cycle favoring emotional peace, blessings, and smooth beginnings.',
   Pingala: 'An energetic 2-year cycle highlighting vitality, confidence, and bold leadership.',
@@ -37,7 +49,8 @@ const YOGINI_MEANINGS: Record<string, string> = {
 
 export const DashasTab: React.FC<DashasTabProps> = ({ chart }) => {
   const { lang, tTerm, tPlanet, tSign, tVerdict, tHouse } = useLang();
-  const { calibrations, setCalibration } = useReaderMode();
+  const { readerMode, setReaderMode, calibrations, setCalibration } = useReaderMode();
+  const isScholar = readerMode === 'scholar';
   const [system, setSystem] = useState<
     'vimshottari' | 'yogini' | 'chara' | 'ashtottari' | 'kalachakra' | 'narayana'
   >('vimshottari');
@@ -146,33 +159,62 @@ export const DashasTab: React.FC<DashasTabProps> = ({ chart }) => {
       {/* Controls */}
       <div className="jyotish-card p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              ['vimshottari', tTerm('vimshottari')],
-              ['yogini', tTerm('yogini')],
-              ['chara', tTerm('chara')],
-              ['ashtottari', tTerm('ashtottari')],
-              ['kalachakra', tTerm('kalachakra')],
-              ['narayana', tTerm('narayana')],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setSystem(id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                system === id
-                  ? 'bg-[var(--accent-sindoor)] text-white'
-                  : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--border-hairline)]'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+          {isScholar ? (
+            (
+              [
+                ['vimshottari', tTerm('vimshottari')],
+                ['yogini', tTerm('yogini')],
+                ['chara', tTerm('chara')],
+                ['ashtottari', tTerm('ashtottari')],
+                ['kalachakra', tTerm('kalachakra')],
+                ['narayana', tTerm('narayana')],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setSystem(id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                  system === id
+                    ? 'bg-[var(--accent-sindoor)] text-white'
+                    : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--border-hairline)]'
+                }`}
+              >
+                {label}
+              </button>
+            ))
+          ) : (
+            <div className="text-sm font-serif-display font-bold text-[var(--ink-primary)]">
+              Life Chapter Timeline — Past, Present &amp; Future Seasons
+            </div>
+          )}
         </div>
 
-        <div className="flex items-center gap-2 text-xs">
-          <label className="text-[var(--ink-muted)] font-medium">Find Chapter on Date:</label>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                setReaderMode('everyday');
+                setSystem('vimshottari');
+              }}
+              className={`px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer ${
+                !isScholar ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs' : 'text-[var(--ink-muted)]'
+              }`}
+            >
+              Simple Language
+            </button>
+            <button
+              type="button"
+              onClick={() => setReaderMode('scholar')}
+              className={`px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer ${
+                isScholar ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs' : 'text-[var(--ink-muted)]'
+              }`}
+            >
+              Astrologer Details
+            </button>
+          </div>
+          <label className="text-[var(--ink-muted)] font-medium">Check Date:</label>
           <input
             type="date"
             value={lookupDate}
@@ -188,18 +230,27 @@ export const DashasTab: React.FC<DashasTabProps> = ({ chart }) => {
             <div className="jyotish-plate p-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="text-[11px] font-medium text-[var(--ink-muted)]">
-                  {tTerm('runningChapter')} · {lookupDate}
+                  {isScholar ? tTerm('runningChapter') : 'Active Life Season'} · {lookupDate}
                 </div>
                 <div className="font-serif-display text-xl font-bold text-[var(--ink-primary)]">
-                  {tPlanet(runningChain.md.planet)}
-                  {runningChain.ad ? ` → ${tPlanet(runningChain.ad.planet)}` : ''}
-                  {runningChain.pd ? ` → ${tPlanet(runningChain.pd.planet)}` : ''}
-                  {runningChain.sd ? ` → ${tPlanet(runningChain.sd.planet)}` : ''}
+                  {isScholar ? (
+                    <>
+                      {tPlanet(runningChain.md.planet)}
+                      {runningChain.ad ? ` → ${tPlanet(runningChain.ad.planet)}` : ''}
+                      {runningChain.pd ? ` → ${tPlanet(runningChain.pd.planet)}` : ''}
+                      {runningChain.sd ? ` → ${tPlanet(runningChain.sd.planet)}` : ''}
+                    </>
+                  ) : (
+                    <>
+                      {PLAIN_CHAPTER_TITLE[runningChain.md.planet]}
+                      {runningChain.ad ? ` · ${PLAIN_CHAPTER_TITLE[runningChain.ad.planet].replace(' Era', ' Phase')}` : ''}
+                    </>
+                  )}
                 </div>
               </div>
               {runningChain.sd && (
                 <div className="font-mono-tech text-xs text-[var(--accent-peacock)] font-semibold">
-                  Micro Window: {fmtDate(runningChain.sd.startDate)} → {fmtDate(runningChain.sd.endDate)}
+                  Current Micro-Window: {fmtDate(runningChain.sd.startDate)} → {fmtDate(runningChain.sd.endDate)}
                 </div>
               )}
             </div>
@@ -277,12 +328,17 @@ export const DashasTab: React.FC<DashasTabProps> = ({ chart }) => {
               <div className="jyotish-card p-4 border-l-4 border-l-[var(--accent-brass)] space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-serif-display text-xl font-bold text-[var(--ink-primary)]">
-                    {tPlanet(activeMD.planet)} → {tPlanet(activeAD?.planet || activeMD.planet)} ({fmtDate(activeAD?.startDate || activeMD.startDate)} → {fmtDate(activeAD?.endDate || activeMD.endDate)})
+                    {isScholar
+                      ? `${tPlanet(activeMD.planet)} → ${tPlanet(activeAD?.planet || activeMD.planet)}`
+                      : `${PLAIN_CHAPTER_TITLE[activeMD.planet]} (${PLAIN_CHAPTER_TITLE[activeAD?.planet || activeMD.planet].replace(' Era', ' Phase')})`}{' '}
+                    ({fmtDate(activeAD?.startDate || activeMD.startDate)} → {fmtDate(activeAD?.endDate || activeMD.endDate)})
                   </h3>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--ink-secondary)] font-mono-tech text-[11px]">
-                      MD–AD {harmony.relationHouse}/12 · {harmony.tone} ({harmony.score}/100)
-                    </span>
+                    {isScholar && (
+                      <span className="px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--ink-secondary)] font-mono-tech text-[11px]">
+                        MD–AD {harmony.relationHouse}/12 · {harmony.tone} ({harmony.score}/100)
+                      </span>
+                    )}
                     <span className="px-2.5 py-0.5 rounded bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)] text-xs font-semibold">
                       {tVerdict(selectedPair.tone)}
                     </span>
@@ -291,18 +347,20 @@ export const DashasTab: React.FC<DashasTabProps> = ({ chart }) => {
                 <p className="text-xs sm:text-sm text-[var(--ink-primary)] leading-relaxed">
                   {localizeDashaChapterSummary(chart, selectedPair.narrative, lang)}
                 </p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-[var(--ink-secondary)] pt-1">
-                  <div className="rounded bg-[var(--bg-subtle)]/50 p-2.5">
-                    <strong>{tPlanet(activeMD.planet)} (H{selMdPos.houseWholeSign} · {tSign(selMdPos.signIndex)}):</strong>{' '}
-                    {localizePlanetConsiderationNarrative(chart, activeMD.planet, getPlanetInHouseReading(activeMD.planet, selMdPos.houseWholeSign), lang)}
-                  </div>
-                  {activeAD && (
+                {isScholar && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-[var(--ink-secondary)] pt-1">
                     <div className="rounded bg-[var(--bg-subtle)]/50 p-2.5">
-                      <strong>{tPlanet(activeAD.planet)} (H{selAdPos.houseWholeSign} · {tSign(selAdPos.signIndex)}):</strong>{' '}
-                      {localizePlanetConsiderationNarrative(chart, activeAD.planet, getPlanetInHouseReading(activeAD.planet, selAdPos.houseWholeSign), lang)}
+                      <strong>{tPlanet(activeMD.planet)} (H{selMdPos.houseWholeSign} · {tSign(selMdPos.signIndex)}):</strong>{' '}
+                      {localizePlanetConsiderationNarrative(chart, activeMD.planet, getPlanetInHouseReading(activeMD.planet, selMdPos.houseWholeSign), lang)}
                     </div>
-                  )}
-                </div>
+                    {activeAD && (
+                      <div className="rounded bg-[var(--bg-subtle)]/50 p-2.5">
+                        <strong>{tPlanet(activeAD.planet)} (H{selAdPos.houseWholeSign} · {tSign(selAdPos.signIndex)}):</strong>{' '}
+                        {localizePlanetConsiderationNarrative(chart, activeAD.planet, getPlanetInHouseReading(activeAD.planet, selAdPos.houseWholeSign), lang)}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Prediction Calibration Journal */}
                 <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 text-[11px]">

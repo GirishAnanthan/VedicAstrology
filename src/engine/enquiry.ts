@@ -21,6 +21,9 @@ import { computeVarshaphala, type VarshaphalaResult } from './varshaphala';
 import { computeUpcomingEclipses } from './calendar';
 import { analyzeTransits } from './predictions';
 import { computeDailyCosmicAlignment } from './dailyCosmic';
+import { computeFullYearPredictions } from './yearlyPredictions';
+import { computeKundaliMilan } from './compatibility';
+import { computeSynastryTimeline } from './synastryTimeline';
 import { createRightNowPrashna } from '../data/sampleCharts';
 import { BHAVA_METADATA, PLANET_REMEDIES } from '../knowledge/interpretations';
 import { getHouseLordPlacementReading, getMDADPairReading } from '../knowledge/rulebooks';
@@ -78,6 +81,8 @@ export interface EnquiryResponse {
   evidence: EnquiryEvidence[];
   whatToDo?: string[];
   whatToAvoid?: string[];
+  followUpSuggestions?: string[];
+  partnerContextUsed?: string;
   actionableGuidance: string;
   upayaTip: string;
   horaryNumberUsed?: number;
@@ -370,10 +375,13 @@ export function answerLiveEnquiry(
     kavadiOverride?: [number, number, number];
     now?: Date;
     priorTopic?: EnquiryTopic;
+    priorEnquiry?: EnquiryResponse;
+    partnerChart?: KundaliChart;
   }
 ): EnquiryResponse {
   const now = options?.now ?? new Date();
-  const matchedTopics = classifyQuestionTopics(question, options?.priorTopic);
+  const effectivePriorTopic = options?.priorEnquiry?.topic ?? options?.priorTopic;
+  const matchedTopics = classifyQuestionTopics(question, effectivePriorTopic);
   const topic = matchedTopics[0];
   const secondaryTopics = matchedTopics.slice(1);
   const combinedLabel =
@@ -821,6 +829,93 @@ export function answerLiveEnquiry(
     }` +
     `while fine timing ${kpVerdictPlain}.`;
 
+  // Contextual follow-up & explicit-year & partner cross-check synthesis
+  const nowYear = now.getUTCFullYear();
+  const explicitYearMatch = question.match(/\b(20\d{2})\b/);
+  const asksNextYear = /\bnext year\b/i.test(question);
+  const requestedYear = explicitYearMatch
+    ? Math.max(nowYear, Math.min(nowYear + 15, Number(explicitYearMatch[1])))
+    : asksNextYear
+      ? nowYear + 1
+      : null;
+
+  let conversationalAddon = '';
+  const asksExactDates = /\b(which month|exact date|when exactly|best month|best timing)\b/i.test(question);
+  const asksWhy = options?.priorEnquiry && /\b(why|how come|explain)\b/i.test(question);
+  const asksRisk = /\b(risk|avoid|careful|wait|delay|red flag|caution)\b/i.test(question);
+  const asksPartner =
+    Boolean(options?.partnerChart) &&
+    (topic.id === 'marriage' || /\b(partner|spouse|together|wife|husband|match|us|relationship)\b/i.test(question));
+
+  if (requestedYear) {
+    try {
+      const yrData = computeFullYearPredictions(natalChart, requestedYear);
+      const catId =
+        topic.id === 'career'
+          ? 'career'
+          : topic.id === 'wealth'
+            ? 'finance'
+            : topic.id === 'marriage' || topic.id === 'children'
+              ? 'love'
+              : topic.id === 'health'
+                ? 'health'
+                : 'education';
+      const cat = yrData.categories.find((c) => c.id === catId);
+      const bestWin =
+        yrData.bestTimingByGoal?.find((b) =>
+          b.goal.toLowerCase().includes(catId === 'love' ? 'love' : catId === 'finance' ? 'money' : catId)
+        )?.months ?? yrData.peakMonths.slice(0, 2).join(' & ');
+      conversationalAddon += ` Specifically for ${requestedYear}: this area scores ${cat?.score ?? yrData.overallScore}/100, with your strongest months landing in ${bestWin} and calmer caution advised during ${yrData.cautionMonths.join(' & ')}.`;
+    } catch {
+      // ignore bounds error
+    }
+  } else if (asksExactDates) {
+    try {
+      const yrData = computeFullYearPredictions(natalChart, nowYear);
+      const catId =
+        topic.id === 'career'
+          ? 'career'
+          : topic.id === 'wealth'
+            ? 'finance'
+            : topic.id === 'marriage' || topic.id === 'children'
+              ? 'love'
+              : topic.id === 'health'
+                ? 'health'
+                : 'education';
+      const goalTiming =
+        yrData.bestTimingByGoal?.find((b) =>
+          b.goal.toLowerCase().includes(catId === 'love' ? 'love' : catId === 'finance' ? 'money' : catId)
+        )?.months ?? yrData.peakMonths.slice(0, 2).join(' & ');
+      conversationalAddon += ` Looking strictly at calendar months in ${nowYear}, prioritize action during ${goalTiming}, and hold major risks during ${yrData.cautionMonths.join(' & ')}.`;
+    } catch {
+      // ignore
+    }
+  }
+
+  if (asksWhy) {
+    conversationalAddon += ` Specifically, this reading comes straight from your birth pattern: ${whyThisApplies}`;
+  }
+  if (asksRisk) {
+    conversationalAddon += ` Key caution to watch: ${
+      nearbyTopicEclipse
+        ? `leave buffer around ${nearbyTopicEclipse.date} before locking irreversible agreements.`
+        : natalChart.sadeSati.active || satDegreePressure
+          ? `progress is steadier without rushing or over-promising right now.`
+          : `double-check terms in writing during slower phases rather than acting on impulse.`
+    }`;
+  }
+
+  let partnerContextUsed: string | undefined;
+  if (asksPartner && options?.partnerChart) {
+    const milan = computeKundaliMilan(natalChart, options.partnerChart);
+    const syn = computeSynastryTimeline(natalChart, options.partnerChart);
+    const nextPeakSyn = [...syn].sort((a, b) => b.synergyScore - a.synergyScore)[0];
+    partnerContextUsed = options.partnerChart.input.name;
+    conversationalAddon += ` Cross-checking ${natalChart.input.name} & ${options.partnerChart.input.name} together: compatibility aligns at ${milan.totalPoints}/36 (${milan.verdict.toLowerCase()}), with your highest shared harmony year arriving around ${nextPeakSyn?.year ?? nowYear + 1} (${nextPeakSyn?.synergyScore ?? 75}% synergy).`;
+  }
+
+  const finalDirectAnswer = directAnswer + conversationalAddon;
+
   const whatToDo: string[] = [
     verdict === 'Strong Positive Outlook'
       ? `Take concrete, visible steps toward ${topic.label.toLowerCase()} during your strongest upcoming dates (${topWindows[0] ? `${fmtReadableDate(topWindows[0].startDate)} – ${fmtReadableDate(topWindows[0].endDate)}` : 'the next few months'}).`
@@ -842,6 +937,13 @@ export function answerLiveEnquiry(
     whatToAvoid.push(`Keep work and personal expectations realistic while contrasting priorities settle.`);
   }
 
+  const followUpSuggestions: string[] = [
+    `Which exact months in ${nowYear} are best for this?`,
+    `What about ${nowYear + 1} instead — does timing improve?`,
+    `Why does my birth chart point this way?`,
+    `What risks should I avoid here?`,
+  ];
+
   const upayaPlanet: PlanetId =
     primLord.functionalNature === 'Yogakaraka' || primLord.functionalNature === 'Benefic'
       ? primLord.id
@@ -861,7 +963,7 @@ export function answerLiveEnquiry(
     confidenceScore: combinedScore,
     decisionSummary,
     verdict,
-    directAnswer,
+    directAnswer: finalDirectAnswer,
     whyThisApplies,
     timingWindows: topWindows,
     evidence: [
@@ -898,6 +1000,8 @@ export function answerLiveEnquiry(
     ],
     whatToDo,
     whatToAvoid,
+    followUpSuggestions,
+    partnerContextUsed,
     actionableGuidance,
     upayaTip,
     horaryNumberUsed: options?.horaryNumber,

@@ -7,7 +7,7 @@ import { computeJaiminiAnalysis, getJaiminiRashiAspects } from '../jaimini';
 import { computeNadiAnalysis } from '../nadi';
 import { computeAshtamangalaPrashna } from '../prashna';
 import { answerLiveEnquiry, classifyQuestionTopic, classifyQuestionTopics, getUpcomingTimelineForecast } from '../enquiry';
-import { computeAvakhadaChakra, computeDailyCosmicAlignment } from '../dailyCosmic';
+import { compute7DayForecast, computeAvakhadaChakra, computeDailyCosmicAlignment } from '../dailyCosmic';
 import { buildCommercialHoroscopeReport } from '../commercialReports';
 import { computeVarshaphala } from '../varshaphala';
 import { computeAshtottariDashas, computeDashaSandhiStatus, computeKalachakraDashas, computeNarayanaDashas, scoreDashaHarmony } from '../dashas';
@@ -633,5 +633,29 @@ describe('Jyotish Astronomical & Vedic Engine', () => {
     }
     expect(enqA.whyThisApplies).not.toBe(enqB.whyThisApplies);
     expect(enqA.directAnswer).not.toBe(enqB.directAnswer);
+
+    // 7-day forecast + domain micro-meters + follow-up / partner chat verification
+    const week = compute7DayForecast(geoChart, fixedNow);
+    expect(week).toHaveLength(7);
+    expect(week[1].dayOffset).toBe(0);
+    expect(week[1].shortWeekday).toBe('Today');
+    expect(week[1].domainScores?.career).toBeGreaterThanOrEqual(25);
+    expect(week[1].activeNowStory).toBeTruthy();
+
+    const followUp = answerLiveEnquiry(geoChart, 'What about 2028 instead and why does my chart say this?', {
+      now: fixedNow,
+      priorEnquiry: enqA,
+      partnerChart: chartB,
+    });
+    expect(followUp.topic).toBe(enqA.topic);
+    expect(followUp.directAnswer).toContain('2028');
+    expect(followUp.followUpSuggestions?.length).toBeGreaterThanOrEqual(3);
+
+    const partnerEnq = answerLiveEnquiry(geoChart, 'Is our marriage relationship strong together?', {
+      now: fixedNow,
+      partnerChart: chartB,
+    });
+    expect(partnerEnq.partnerContextUsed).toBe(chartB.input.name);
+    expect(partnerEnq.directAnswer).toContain(chartB.input.name);
   });
 });

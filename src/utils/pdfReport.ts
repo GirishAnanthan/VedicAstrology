@@ -56,7 +56,7 @@ import { computeLalKitab, computeVedicNumerology } from '../engine/extras';
 import { computeFullYearPredictions } from '../engine/yearlyPredictions';
 import { BHAVA_METADATA } from '../knowledge/interpretations';
 
-export type PDFSectionId = TabKey;
+export type PDFSectionId = Exclude<TabKey, 'home'>;
 
 export interface PDFSectionMeta {
   id: PDFSectionId;

@@ -136,44 +136,66 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
         </div>
       </div>
 
-      {/* 2. Drik Panchang / AstroSage Avakhada Chakra & Lucky Profile */}
+      {/* 2. Lucky Cues (Simple Language) or Full Avakhada Chakra (Scholar) */}
       <div className="jyotish-card p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
-              {tTerm('avakhadaTitle')}
+              {readerMode === 'scholar' ? tTerm('avakhadaTitle') : 'Personal Lucky Colors, Numbers & Style'}
             </h3>
             <p className="text-xs text-[var(--ink-muted)]">
-              Traditional personal attributes, naming syllables (Namakshar), and favorable colors, numbers, and days
+              {readerMode === 'scholar'
+                ? 'Traditional personal attributes, naming syllables (Namakshar), and favorable colors, numbers, and days'
+                : 'Everyday favorable cues derived directly from your birth sign and star alignment'}
             </p>
           </div>
-          <span className="font-mono-tech text-xs px-2.5 py-1 rounded bg-[var(--bg-subtle)] text-[var(--accent-brass)] font-semibold">
-            Naming Syllable: “{avakhada.namakshar}” ({avakhada.allPadaSyllables.join(' · ')})
-          </span>
+          {readerMode === 'scholar' && (
+            <span className="font-mono-tech text-xs px-2.5 py-1 rounded bg-[var(--bg-subtle)] text-[var(--accent-brass)] font-semibold">
+              Naming Syllable: “{avakhada.namakshar}” ({avakhada.allPadaSyllables.join(' · ')})
+            </span>
+          )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 text-xs">
-          {[
-            ['Birth Paya', avakhada.paya],
-            ['Gana (Temperament)', avakhada.gana],
-            ['Nadi (Constitution)', avakhada.nadi],
-            ['Yoni (Instinct)', avakhada.yoni],
-            ['Varna / Vashya', `${avakhada.varna} / ${avakhada.vashya}`],
-            ['Tatva (Element)', avakhada.tatva],
-            ['Moon Sign Lord', tPlanet(avakhada.signLord)],
-            ['Birth Star Lord', tPlanet(avakhada.nakshatraLord)],
-            ['Lucky Numbers', avakhada.luckyNumbers.join(', ')],
-            ['Lucky Days', avakhada.luckyDays.join(', ')],
-            ['Lucky Colors', avakhada.luckyColors.join(', ')],
-            ['Starting Letter', avakhada.namakshar],
-          ].map(([k, v]) => (
-            <div key={k} className="rounded-lg bg-[var(--bg-subtle)]/50 p-2.5">
-              <div className="text-[10px] text-[var(--ink-muted)]">{k}</div>
-              <div className="font-semibold text-[var(--ink-primary)] mt-0.5">{v}</div>
+        {readerMode === 'scholar' ? (
+          <>
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 text-xs">
+              {[
+                ['Birth Paya', avakhada.paya],
+                ['Gana (Temperament)', avakhada.gana],
+                ['Nadi (Constitution)', avakhada.nadi],
+                ['Yoni (Instinct)', avakhada.yoni],
+                ['Varna / Vashya', `${avakhada.varna} / ${avakhada.vashya}`],
+                ['Tatva (Element)', avakhada.tatva],
+                ['Moon Sign Lord', tPlanet(avakhada.signLord)],
+                ['Birth Star Lord', tPlanet(avakhada.nakshatraLord)],
+                ['Lucky Numbers', avakhada.luckyNumbers.join(', ')],
+                ['Lucky Days', avakhada.luckyDays.join(', ')],
+                ['Lucky Colors', avakhada.luckyColors.join(', ')],
+                ['Starting Letter', avakhada.namakshar],
+              ].map(([k, v]) => (
+                <div key={k} className="rounded-lg bg-[var(--bg-subtle)]/50 p-2.5">
+                  <div className="text-[10px] text-[var(--ink-muted)]">{k}</div>
+                  <div className="font-semibold text-[var(--ink-primary)] mt-0.5">{v}</div>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <p className="text-xs text-[var(--ink-muted)]">{avakhada.payaMeaning}</p>
+            <p className="text-xs text-[var(--ink-muted)]">{avakhada.payaMeaning}</p>
+          </>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            {[
+              ['Lucky Colors', avakhada.luckyColors.join(', ')],
+              ['Lucky Numbers', avakhada.luckyNumbers.join(', ')],
+              ['Best Days of Week', avakhada.luckyDays.join(', ')],
+              ['Core Element', avakhada.tatva],
+            ].map(([k, v]) => (
+              <div key={k} className="rounded-lg bg-[var(--bg-subtle)]/50 p-3">
+                <div className="text-[10px] text-[var(--ink-muted)]">{k}</div>
+                <div className="font-semibold text-[var(--ink-primary)] mt-0.5">{v}</div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* 3. Full Ascendant & Moon Sign Narrative Reports (AstroSage / AstroVed style) */}
@@ -234,7 +256,8 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
         </div>
       </div>
 
-      {/* 4. Planetary Considerations (All 9 Planets) */}
+      {/* 4. Planetary Considerations (Scholar Details Mode) */}
+      {readerMode === 'scholar' && (
       <div className="jyotish-card p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -291,6 +314,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
           </p>
         </div>
       </div>
+      )}
 
       {/* 5. Detailed Multi-Paragraph Life Reports + Holistic Scorecards */}
       <div className="space-y-4">

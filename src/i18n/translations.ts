@@ -14,6 +14,7 @@ export const LANGUAGES: Array<{ code: LangCode; label: string; native: string }>
 ];
 
 export type TabKey =
+  | 'home'
   | 'overview'
   | 'predictions'
   | 'yearly'
@@ -30,6 +31,10 @@ export type TabKey =
   | 'tools';
 
 export const TAB_TRANSLATIONS: Record<TabKey, Record<LangCode, string>> = {
+  home: {
+    en: 'Today', hi: 'आज का दिन', ta: 'இன்று', te: 'ఈ రోజు',
+    kn: 'ಇಂದು', ml: 'ഇന്ന്', bn: 'আজ', mr: 'आज',
+  },
   overview: {
     en: 'Janma Kundali', hi: 'जन्म कुंडली', ta: 'ஜாதகம்', te: 'జన్మ కుండలి',
     kn: 'ಜನ್ಮ ಕುಂಡಲಿ', ml: 'ജാതകം', bn: 'জন্ম কুণ্ডলী', mr: 'जन्म कुंडली',

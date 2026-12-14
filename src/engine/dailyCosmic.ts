@@ -3,6 +3,7 @@ import { NAKSHATRAS, SIGNS } from './constants';
 import { buildKundaliChart } from './chartBuilder';
 import { createRightNowPrashna } from '../data/sampleCharts';
 import { PLANET_REMEDIES } from '../knowledge/interpretations';
+import { computeVarshaphala } from './varshaphala';
 
 // 27 Nakshatras x 4 Padas = 108 Namakshar (Auspicious starting syllables - Drik Panchang / AstroSage)
 export const NAKSHATRA_SYLLABLES: Array<[string, string, string, string]> = [
@@ -70,6 +71,20 @@ export interface DailyCosmicAlignment {
   };
   dayRating: 'Green (Peak Day)' | 'Amber (Balanced Day)' | 'Red (Quiet / Mindful Day)';
   score: number; // 0..100
+  plainHeadline?: string;
+  shortWeekday?: string;
+  shortDate?: string;
+  dayOffset?: number;
+  domainScores?: {
+    mood: number;
+    career: number;
+    money: number;
+    love: number;
+    energy: number;
+  };
+  luckyColor?: string;
+  luckyNumber?: number;
+  activeNowStory?: string;
   powerWindow: string;
   cautionWindow: string;
   dos: string[];
@@ -157,22 +172,52 @@ const TARA_NAMES: Array<{
   { name: 'Parama Mitra (9th)', quality: 'Very Auspicious', meaning: 'Supreme Ally Star day: high grace for auspicious commitments, learning, and breakthroughs.' },
 ];
 
+const PLAIN_CHAPTER_THEME: Record<PlanetId, string> = {
+  Sun: 'confidence, visibility, and leadership',
+  Moon: 'emotional balance, home, and intuition',
+  Mars: 'bold initiative, energy, and property matters',
+  Mercury: 'smart communication, learning, and strategy',
+  Jupiter: 'growth, mentors, finances, and blessings',
+  Venus: 'relationships, harmony, and material comfort',
+  Saturn: 'steady discipline, career foundations, and patience',
+  Rahu: 'ambition, bold pivots, and new horizons',
+  Ketu: 'quiet focus, letting go of clutter, and reflection',
+};
+
+const PLAIN_AREA: Record<number, string> = {
+  1: 'personal vitality & self-direction',
+  2: 'savings & family stability',
+  3: 'communication & skills',
+  4: 'home peace & property',
+  5: 'creativity, love & study',
+  6: 'daily work & wellness routines',
+  7: 'marriage & close partnerships',
+  8: 'deep resilience & shared finances',
+  9: 'mentors, luck & long journeys',
+  10: 'career standing & recognition',
+  11: 'income growth & supportive friends',
+  12: 'rest, inner peace & overseas plans',
+};
+
 export function computeDailyCosmicAlignment(
   natalChart: KundaliChart,
-  now: Date = new Date()
+  now: Date = new Date(),
+  dayOffset = 0
 ): DailyCosmicAlignment {
+  const targetDate = new Date(now.getTime() + dayOffset * 86400000);
   const todayInput = createRightNowPrashna(
     natalChart.input.latitude,
     natalChart.input.longitude,
     natalChart.input.timezoneOffsetMinutes,
     natalChart.input.placeName
   );
-  const todayChart = buildKundaliChart(todayInput, now);
+  const todayChart = buildKundaliChart(todayInput, targetDate);
   const birthNak = natalChart.planets.Moon.nakshatraIndex;
   const todayNak = todayChart.planets.Moon.nakshatraIndex;
   const taraIdx1 = (((todayNak - birthNak + 27) % 27) % 9) + 1;
   const taraInfo = TARA_NAMES[taraIdx1 - 1];
 
+  const lagnaSign = natalChart.ascendant.signIndex;
   const houseFromNatalMoon =
     ((todayChart.planets.Moon.signIndex - natalChart.planets.Moon.signIndex + 12) % 12) + 1;
   const chandraGood = [1, 3, 6, 7, 10, 11].includes(houseFromNatalMoon);
@@ -195,30 +240,118 @@ export function computeDailyCosmicAlignment(
         ? 'Amber (Balanced Day)'
         : 'Red (Quiet / Mindful Day)';
 
+  // Personalized 5 daily micro-meters derived from today's BAV + Moon/Venus/Mars/Mercury/Sun positions
+  const moonSign = todayChart.planets.Moon.signIndex;
+  const moonBav = natalChart.ashtakavarga.bhinna.Moon[moonSign] ?? 4;
+  const sunHL = ((todayChart.planets.Sun.signIndex - lagnaSign + 12) % 12) + 1;
+  const mercHL = ((todayChart.planets.Mercury.signIndex - lagnaSign + 12) % 12) + 1;
+  const venHL = ((todayChart.planets.Venus.signIndex - lagnaSign + 12) % 12) + 1;
+  const marsHL = ((todayChart.planets.Mars.signIndex - lagnaSign + 12) % 12) + 1;
+
+  const clampScore = (v: number) => Math.max(25, Math.min(97, Math.round(v)));
+  const moodScore = clampScore(
+    score * 0.6 + (chandraGood ? 28 : 14) + (moonBav - 4) * 3 - (natalChart.sadeSati.active ? 5 : 0)
+  );
+  const careerScore = clampScore(
+    55 +
+      ([1, 6, 10, 11].includes(sunHL) ? 16 : 0) +
+      ([1, 3, 6, 10, 11].includes(mercHL) ? 12 : 0) +
+      (score - 55) * 0.45
+  );
+  const moneyScore = clampScore(
+    52 +
+      (taraIdx1 === 2 || taraIdx1 === 9 ? 18 : taraIdx1 === 3 || taraIdx1 === 7 ? -10 : 4) +
+      ([2, 5, 9, 11].includes(venHL) ? 14 : 0) +
+      (moonBav >= 5 ? 8 : -4)
+  );
+  const loveScore = clampScore(
+    54 +
+      ([1, 4, 5, 7, 11].includes(venHL) ? 18 : 0) +
+      (chandraGood ? 12 : -6) +
+      ([1, 4, 7, 8, 12].includes(marsHL) ? -7 : 4)
+  );
+  const energyScore = clampScore(
+    56 +
+      ([1, 3, 6, 10, 11].includes(marsHL) ? 15 : -4) +
+      (todayChart.panchang.yoga.quality === 'Auspicious' ? 10 : 0) +
+      (score - 55) * 0.4
+  );
+
+  const topArea =
+    Math.max(careerScore, moneyScore, loveScore, moodScore) === careerScore
+      ? 'Work & Visibility'
+      : Math.max(moneyScore, loveScore, moodScore) === moneyScore
+        ? 'Money & Decisions'
+        : Math.max(loveScore, moodScore) === loveScore
+          ? 'Relationships & Harmony'
+          : 'Clarity & Peace';
+
+  const plainHeadline =
+    score >= 72
+      ? `Green-Light Day — Best for ${topArea}`
+      : score >= 52
+        ? `Steady Progress — Focus calmly on ${topArea}`
+        : `Take It Slow — Prioritize rest, review & calm conversations`;
+
   const dos: string[] = [];
   const donts: string[] = [];
 
   if (score >= 70) {
-    dos.push('Schedule key meetings, important launches, or financial decisions.');
-    dos.push('Reach out to mentors, clients, or supportive friends.');
-    donts.push('Do not hold back on high-value opportunities due to overthinking.');
+    dos.push(`Move forward boldly in ${topArea.toLowerCase()} — today supports visible progress.`);
+    dos.push('Schedule important calls or decisions during your peak midday hours.');
+    donts.push('Do not let minor delays distract you from your main priority.');
   } else if (score >= 48) {
-    dos.push('Focus on steady execution, completing pending tasks, and clear communication.');
-    dos.push('Use the Abhijit midday window for important calls.');
-    donts.push('Avoid rushing major contracts during Rahu Kalam.');
+    dos.push('Focus on steady execution, wrapping up open tasks, and clear communication.');
+    dos.push(`Use ${todayChart.panchang.abhijitMuhurta || 'midday hours'} for important conversations.`);
+    donts.push(`Avoid rushing irreversible contracts during ${todayChart.panchang.rahuKalam || 'the afternoon caution window'}.`);
   } else {
-    dos.push('Prioritize planning, research, meditation, and restorative rest.');
-    dos.push('Keep conversations gentle and stick to proven routines.');
-    donts.push('Avoid high-stakes arguments, impulsive spending, or major new launches today.');
+    dos.push('Prioritize planning, quiet research, light exercise, and restorative rest.');
+    dos.push('Keep expectations realistic and stick to familiar, low-stress routines.');
+    donts.push('Avoid heated debates, impulsive purchases, or high-stakes launches today.');
   }
 
+  const nowMs = targetDate.getTime();
   const activeMD =
-    natalChart.vimshottariDashas.find((d) => d.isCurrent) ?? natalChart.vimshottariDashas[0];
+    natalChart.vimshottariDashas.find((d) => nowMs >= d.startDate.getTime() && nowMs < d.endDate.getTime()) ??
+    natalChart.vimshottariDashas.find((d) => d.isCurrent) ??
+    natalChart.vimshottariDashas[0];
+  const activeAD =
+    activeMD?.children?.find((a) => nowMs >= a.startDate.getTime() && nowMs < a.endDate.getTime()) ??
+    activeMD?.children?.[0];
+  const adPos = activeAD ? natalChart.planets[activeAD.planet] : undefined;
+
+  let varshaHouseLine = '';
+  try {
+    const v = computeVarshaphala(natalChart, targetDate.getUTCFullYear(), targetDate);
+    varshaHouseLine = `, while this year’s annual spotlight rests on ${PLAIN_AREA[v.muntha.houseInVarsha] || 'steady growth'}`;
+  } catch {
+    // ignore outside bounds
+  }
+
+  const activeNowStory = activeMD && activeAD
+    ? `You are in an overarching life chapter centered on ${PLAIN_CHAPTER_THEME[activeMD.planet]}, currently paired with a focused phase bringing action around ${PLAIN_AREA[adPos?.houseWholeSign ?? 1] || 'personal priorities'}${varshaHouseLine}.`
+    : undefined;
+
   const dayLord = todayChart.panchang.vara.lord;
   const rem = PLANET_REMEDIES[dayLord];
+  const lucky = SIGN_LUCKY_PROFILE[natalChart.ascendant.signIndex];
+
+  const shortWeekday =
+    dayOffset === 0
+      ? 'Today'
+      : dayOffset === -1
+        ? 'Yesterday'
+        : dayOffset === 1
+          ? 'Tomorrow'
+          : targetDate.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+  const shortDate = targetDate.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
 
   return {
-    dateLabel: todayInput.date,
+    dateLabel: todayChart.input.date,
     todayNakshatra: todayChart.planets.Moon.nakshatraName,
     todayMoonSign: todayChart.planets.Moon.signName,
     taraBala: {
@@ -231,15 +364,38 @@ export function computeDailyCosmicAlignment(
       houseFromNatalMoon,
       isFavorable: chandraGood,
       meaning: chandraGood
-        ? `Moon is in a supportive position (${houseFromNatalMoon}th from your birth Moon), lifting mood and confidence.`
-        : `Moon is passing through a quieter phase (${houseFromNatalMoon}th from your birth Moon), favoring measured pacing.`,
+        ? `Emotional alignment is working in your favor today, lifting clarity and optimism.`
+        : `Emotional rhythm is quieter today, favoring steady habits and thoughtful pacing.`,
     },
     dayRating,
     score,
+    plainHeadline,
+    shortWeekday,
+    shortDate,
+    dayOffset,
+    domainScores: {
+      mood: moodScore,
+      career: careerScore,
+      money: moneyScore,
+      love: loveScore,
+      energy: energyScore,
+    },
+    luckyColor: lucky?.colors[(Math.abs(dayOffset + targetDate.getUTCDate()) % lucky.colors.length)] ?? 'Ivory',
+    luckyNumber: lucky?.numbers[(Math.abs(dayOffset + targetDate.getUTCDate()) % lucky.numbers.length)] ?? 5,
+    activeNowStory,
     powerWindow: todayChart.panchang.abhijitMuhurta || 'Midday Solar Noon',
     cautionWindow: todayChart.panchang.rahuKalam || 'Standard Caution',
     dos,
     donts,
-    dailyRitual: `Today is ruled by ${dayLord} (${todayChart.panchang.vara.name}) while your ${activeMD?.planet} life chapter is active: ${rem.lifestyle} Optional prayer: "${rem.beejMantra}".`,
+    dailyRitual: `${rem.lifestyle} (Focus today: ${PLAIN_CHAPTER_THEME[dayLord]}.)`,
   };
+}
+
+export function compute7DayForecast(
+  natalChart: KundaliChart,
+  baseDate: Date = new Date()
+): DailyCosmicAlignment[] {
+  return [-1, 0, 1, 2, 3, 4, 5].map((offset) =>
+    computeDailyCosmicAlignment(natalChart, baseDate, offset)
+  );
 }

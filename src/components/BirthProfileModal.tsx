@@ -35,6 +35,7 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
   const [elevationMeters, setElevationMeters] = useState(String(initial?.elevationMeters ?? 0));
   const [birthTimeUncertain, setBirthTimeUncertain] = useState(Boolean(initial?.birthTimeUncertain));
   const [gender, setGender] = useState<'male' | 'female' | 'other'>(initial?.gender || 'male');
+  const [step, setStep] = useState<1 | 2 | 3>(() => (initial ? 3 : 1));
   const [cityQuery, setCityQuery] = useState('');
   const [onlineResults, setOnlineResults] = useState<CityLocation[]>([]);
   const [searchingOnline, setSearchingOnline] = useState(false);
@@ -216,10 +217,12 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
         <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-3 mb-4">
           <div>
             <h2 className="font-serif-display text-2xl font-semibold text-[var(--ink-primary)]">
-              Janma Kundali Birth Details
+              {initial ? 'Update Birth Details' : 'Create Personal Horoscope'}
             </h2>
             <p className="text-xs text-[var(--ink-muted)]">
-              Enter exact birth date, time, and coordinates for astronomical precision
+              {initial
+                ? 'Edit exact birth date, time, or place for high astronomical precision'
+                : '3 quick steps — enter birth details once for daily guidance, Q&A & compatibility'}
             </p>
           </div>
           <button
@@ -232,95 +235,129 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
-                Name
-              </label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-3 py-2 text-sm text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-brass)]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
-                Gender (for Milan / Pronouns)
-              </label>
-              <select
-                value={gender}
-                onChange={(e) => setGender(e.target.value as 'male' | 'female' | 'other')}
-                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-3 py-2 text-sm text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-brass)]"
+        {/* Clean 3-Step Indicator */}
+        {!initial && (
+          <div className="grid grid-cols-3 gap-2 mb-4 text-[11px]">
+            {(
+              [
+                [1, '1. Who & Birth Time'],
+                [2, '2. Birth City'],
+                [3, '3. Confirm & Save'],
+              ] as const
+            ).map(([sNum, label]) => (
+              <button
+                key={sNum}
+                type="button"
+                onClick={() => setStep(sNum)}
+                className={`rounded-lg py-1.5 px-2 font-semibold border cursor-pointer transition-colors ${
+                  step === sNum
+                    ? 'border-[var(--accent-sindoor)] bg-[var(--accent-sindoor)]/10 text-[var(--accent-sindoor)]'
+                    : step > sNum
+                      ? 'border-[var(--accent-peacock)]/40 bg-[var(--badge-benefic-bg)]/40 text-[var(--badge-benefic-ink)]'
+                      : 'border-[var(--border-hairline)] text-[var(--ink-muted)]'
+                }`}
               >
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-                <option value="other">Other</option>
-              </select>
-            </div>
+                {label}
+              </button>
+            ))}
           </div>
+        )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
-                Date of Birth
-              </label>
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                required
-                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-3 py-2 text-sm font-mono-tech text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-brass)]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
-                Birth Time (24h HH:MM:SS)
-              </label>
-              <input
-                type="time"
-                step="1"
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-                required
-                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-3 py-2 text-sm font-mono-tech text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-brass)]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
-                Elevation (meters)
-              </label>
-              <input
-                type="number"
-                value={elevationMeters}
-                onChange={(e) => setElevationMeters(e.target.value)}
-                title="Altitude above sea level improves sunrise/sunset and Gulika precision"
-                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-3 py-2 text-sm font-mono-tech text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-brass)]"
-              />
-            </div>
-          </div>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {(initial || step === 1 || step === 3) && (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
+                    Name
+                  </label>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    required
+                    className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-3 py-2 text-sm text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-brass)]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
+                    Gender (for Pronouns &amp; Matching)
+                  </label>
+                  <select
+                    value={gender}
+                    onChange={(e) => setGender(e.target.value as 'male' | 'female' | 'other')}
+                    className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-3 py-2 text-sm text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-brass)]"
+                  >
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+              </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <label className="inline-flex items-center gap-2 text-[var(--ink-secondary)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={birthTimeUncertain}
-                onChange={(e) => setBirthTimeUncertain(e.target.checked)}
-                className="accent-[var(--accent-sindoor)]"
-              />
-              Approximate / uncertain birth time (highlights Moon/Dasha strengths &amp; BTR)
-            </label>
-            {date && date < '1945-10-16' && (
-              <span className="px-2 py-0.5 rounded bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)] font-mono-tech text-[10px]">
-                Historical Timezone Check Active ({date < '1906-01-01' ? 'Pre-1906 LMT' : '1942-45 War Time'})
-              </span>
-            )}
-          </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
+                    Date of Birth
+                  </label>
+                  <input
+                    type="date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    required
+                    className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-3 py-2 text-sm font-mono-tech text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-brass)]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
+                    Birth Time (24h HH:MM:SS)
+                  </label>
+                  <input
+                    type="time"
+                    step="1"
+                    value={time}
+                    onChange={(e) => setTime(e.target.value)}
+                    required
+                    className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-3 py-2 text-sm font-mono-tech text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-brass)]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
+                    Elevation (meters)
+                  </label>
+                  <input
+                    type="number"
+                    value={elevationMeters}
+                    onChange={(e) => setElevationMeters(e.target.value)}
+                    title="Altitude above sea level improves sunrise/sunset precision"
+                    className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-3 py-2 text-sm font-mono-tech text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-brass)]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <label className="inline-flex items-center gap-2 text-[var(--ink-secondary)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={birthTimeUncertain}
+                    onChange={(e) => setBirthTimeUncertain(e.target.checked)}
+                    className="accent-[var(--accent-sindoor)]"
+                  />
+                  Not sure of exact birth time (prioritizes reliable Moon sign, yearly cycles &amp; BTR)
+                </label>
+                {date && date < '1945-10-16' && (
+                  <span className="px-2 py-0.5 rounded bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)] font-mono-tech text-[10px]">
+                    Historical Timezone Check Active ({date < '1906-01-01' ? 'Pre-1906 LMT' : '1942-45 War Time'})
+                  </span>
+                )}
+              </div>
+            </>
+          )}
 
           {/* City Picker */}
-          <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/50 p-3 space-y-2">
+          {(initial || step === 2 || step === 3) && (
+            <>
+              <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/50 p-3 space-y-2">
             <label className="block text-xs font-medium text-[var(--ink-secondary)]">
               Birth Location Lookup
             </label>
@@ -440,21 +477,46 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
               </div>
             </div>
           </div>
+            </>
+          )}
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-hairline)]">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-lg border border-[var(--border-hairline)] text-sm text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-5 py-2 rounded-lg bg-[var(--accent-sindoor)] text-white text-sm font-medium hover:opacity-90 cursor-pointer"
-            >
-              Cast Kundali
-            </button>
+          <div className="flex justify-between items-center gap-2 pt-2 border-t border-[var(--border-hairline)]">
+            <div>
+              {!initial && step > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setStep((s) => (s === 3 ? 2 : 1))}
+                  className="px-3.5 py-2 rounded-lg border border-[var(--border-hairline)] text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                >
+                  ← Back
+                </button>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-lg border border-[var(--border-hairline)] text-sm text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+              >
+                Cancel
+              </button>
+              {!initial && step < 3 ? (
+                <button
+                  type="button"
+                  onClick={() => setStep((s) => (s === 1 ? 2 : 3))}
+                  className="px-5 py-2 rounded-lg bg-[var(--accent-peacock)] text-white text-sm font-medium hover:opacity-90 cursor-pointer"
+                >
+                  Next →
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-lg bg-[var(--accent-sindoor)] text-white text-sm font-medium hover:opacity-90 cursor-pointer"
+                >
+                  {initial ? 'Save Changes' : 'See My Horoscope'}
+                </button>
+              )}
+            </div>
           </div>
         </form>
       </div>

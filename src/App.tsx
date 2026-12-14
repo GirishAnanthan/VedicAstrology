@@ -29,6 +29,9 @@ import { createRightNowPrashna, SAMPLE_PROFILES } from './data/sampleCharts';
 import { type ChartStyle } from './components/KundaliChartSVG';
 import { BirthProfileModal } from './components/BirthProfileModal';
 import { OverviewTab } from './components/OverviewTab';
+const HomeDashboardTab = React.lazy(() =>
+  import('./components/HomeDashboardTab').then((m) => ({ default: m.HomeDashboardTab }))
+);
 import { CommandPaletteModal } from './components/CommandPaletteModal';
 import { ChartCompareModal } from './components/ChartCompareModal';
 import { LanguageProvider } from './i18n/LanguageContext';
@@ -121,13 +124,22 @@ function loadSavedPrefs(): SavedPrefs {
   }
 }
 
-type HubId = 'chart' | 'forecast' | 'live' | 'space' | 'tools';
+type HubId = 'today' | 'chart' | 'forecast' | 'live' | 'space' | 'tools';
 const HUB_DEFINITIONS: Array<{ id: HubId; label: string; tabs: TabKey[] }> = [
-  { id: 'chart', label: 'Chart', tabs: ['overview', 'strengths', 'yogas'] },
-  { id: 'forecast', label: 'Forecast', tabs: ['predictions', 'yearly', 'dashas', 'varshaphala'] },
+  { id: 'today', label: 'Today', tabs: ['home', 'predictions'] },
+  { id: 'forecast', label: 'Forecast', tabs: ['yearly', 'dashas', 'varshaphala'] },
   { id: 'live', label: 'Ask & Live', tabs: ['enquiry', 'gochar', 'kp_jaimini', 'nadi_prashna'] },
-  { id: 'space', label: 'Match & Space', tabs: ['milan', 'vastu_geo'] },
-  { id: 'tools', label: 'Tools & Vault', tabs: ['tools'] },
+  { id: 'chart', label: 'Birth Chart', tabs: ['overview', 'strengths', 'yogas'] },
+  { id: 'space', label: 'Relationships', tabs: ['milan', 'vastu_geo'] },
+  { id: 'tools', label: 'Vault & PDF', tabs: ['tools'] },
+];
+
+const EVERYDAY_HUB_DEFINITIONS: Array<{ id: HubId; label: string; tabs: TabKey[] }> = [
+  { id: 'today', label: 'Today', tabs: ['home', 'predictions'] },
+  { id: 'live', label: 'Ask Chart', tabs: ['enquiry', 'gochar'] },
+  { id: 'forecast', label: 'Year & Chapters', tabs: ['yearly', 'dashas'] },
+  { id: 'space', label: 'Relationships', tabs: ['milan', 'vastu_geo'] },
+  { id: 'chart', label: 'Birth Chart', tabs: ['overview', 'tools'] },
 ];
 
 function decodeSharedChart(): BirthInput | null {
@@ -176,9 +188,12 @@ export default function App() {
   const [houseSystem, setHouseSystem] = useState<HouseSystemType>(initialPrefs.houseSystem ?? 'whole_sign');
   const [dashaYearDays, setDashaYearDays] = useState<365.2425 | 360>(initialPrefs.dashaYearDays ?? 365.2425);
   const [chartStyle, setChartStyle] = useState<ChartStyle>(initialPrefs.chartStyle ?? 'north');
-  const [activeTab, setActiveTab] = useState<TabKey>(initialPrefs.activeTab ?? 'overview');
+  const [activeTab, setActiveTab] = useState<TabKey>(
+    initialPrefs.activeTab ?? ((initialPrefs.readerMode ?? 'everyday') === 'everyday' ? 'home' : 'overview')
+  );
   const [theme, setTheme] = useState<'almanac' | 'observatory'>(initialPrefs.theme ?? 'almanac');
   const [readerMode, setReaderMode] = useState<ReaderMode>(initialPrefs.readerMode ?? 'everyday');
+  const [pendingEnquiryQuestion, setPendingEnquiryQuestion] = useState<string | null>(null);
   const [lang, setLang] = useState<LangCode>(() => {
     try {
       const saved = localStorage.getItem('jyotish_lang_v1') as LangCode | null;
@@ -272,6 +287,9 @@ export default function App() {
     });
     setActiveInput(saved);
     setTimeNudgeMinutes(0);
+    if (modalMode === 'new' && readerMode === 'everyday') {
+      setActiveTab('home');
+    }
     setModalMode('closed');
   };
 
@@ -324,8 +342,9 @@ export default function App() {
   };
 
   const tabs: Array<{ id: TabKey; icon: React.ReactNode }> = [
+    { id: 'home', icon: <Sparkles className="w-3.5 h-3.5" /> },
     { id: 'overview', icon: <Compass className="w-3.5 h-3.5" /> },
-    { id: 'predictions', icon: <Sparkles className="w-3.5 h-3.5" /> },
+    { id: 'predictions', icon: <Sun className="w-3.5 h-3.5" /> },
     { id: 'yearly', icon: <CalendarRange className="w-3.5 h-3.5" /> },
     { id: 'enquiry', icon: <MessageSquare className="w-3.5 h-3.5" /> },
     { id: 'dashas', icon: <Clock className="w-3.5 h-3.5" /> },
@@ -343,7 +362,9 @@ export default function App() {
   const ui = UI_STRINGS[lang];
   const localizedLagna = SIGN_NAMES_I18N[lang][chart.ascendant.signIndex];
   const localizedMoon = SIGN_NAMES_I18N[lang][chart.planets.Moon.signIndex];
-  const activeHub = HUB_DEFINITIONS.find((h) => h.tabs.includes(activeTab)) ?? HUB_DEFINITIONS[0];
+  const hubPool = readerMode === 'scholar' ? HUB_DEFINITIONS : EVERYDAY_HUB_DEFINITIONS;
+  const activeHub = hubPool.find((h) => h.tabs.includes(activeTab)) ?? hubPool[0];
+  const quickProfiles = allProfiles.slice(0, 5);
 
   return (
     <LanguageProvider lang={lang}>
@@ -651,10 +672,53 @@ export default function App() {
             </div>
           </div>
 
-          {/* 5 Grouped Hubs + Contextual Sub-Tabs */}
+          {/* Family / Saved Profiles Quick Switcher + Navigation Hubs */}
+          {quickProfiles.length > 1 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pt-1 pb-0.5 text-[11px]">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)] shrink-0 pr-1">
+                Profiles:
+              </span>
+              {quickProfiles.map((p) => {
+                const isActiveP = (p.id || p.name) === (activeInput.id || activeInput.name);
+                const initials = p.name
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((w) => w[0]?.toUpperCase() || '')
+                  .join('');
+                return (
+                  <button
+                    key={p.id || p.name}
+                    type="button"
+                    onClick={() => {
+                      setActiveInput(p);
+                      setTimeNudgeMinutes(0);
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                      isActiveP
+                        ? 'border-[var(--accent-sindoor)] bg-[var(--accent-sindoor)]/10 text-[var(--ink-primary)]'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-chart)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
+                    }`}
+                  >
+                    <span
+                      className={`w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center ${
+                        isActiveP
+                          ? 'bg-[var(--accent-sindoor)] text-white'
+                          : 'bg-[var(--bg-subtle)] text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {initials}
+                    </span>
+                    <span>{p.name.split(' ')[0]}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Primary Hubs + Contextual Sub-Tabs */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2">
             <nav className="flex items-center gap-1 overflow-x-auto" aria-label="Primary Hubs">
-              {HUB_DEFINITIONS.map((hub) => {
+              {hubPool.map((hub) => {
                 const isActiveHub = activeHub.id === hub.id;
                 return (
                   <button
@@ -703,10 +767,27 @@ export default function App() {
       {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
         <Suspense fallback={<div className="jyotish-card p-8 text-center text-xs text-[var(--ink-muted)]">Loading chart module...</div>}>
+        {activeTab === 'home' && (
+          <HomeDashboardTab
+            chart={chart}
+            onAskQuestion={(q) => {
+              setPendingEnquiryQuestion(q);
+              setActiveTab('enquiry');
+            }}
+            onNavigateTab={(t) => setActiveTab(t)}
+          />
+        )}
         {activeTab === 'overview' && <OverviewTab chart={chart} chartStyle={chartStyle} />}
         {activeTab === 'predictions' && <PredictionsTab chart={chart} />}
         {activeTab === 'yearly' && <YearlyPredictionsTab chart={chart} />}
-        {activeTab === 'enquiry' && <LiveEnquiryTab chart={chart} />}
+        {activeTab === 'enquiry' && (
+          <LiveEnquiryTab
+            chart={chart}
+            profiles={allProfiles}
+            pendingQuestion={pendingEnquiryQuestion}
+            onConsumePendingQuestion={() => setPendingEnquiryQuestion(null)}
+          />
+        )}
         {activeTab === 'dashas' && <DashasTab chart={chart} />}
         {activeTab === 'varshaphala' && <VarshaphalaTab chart={chart} chartStyle={chartStyle} />}
         {activeTab === 'strengths' && <StrengthsVargasTab chart={chart} chartStyle={chartStyle} />}
