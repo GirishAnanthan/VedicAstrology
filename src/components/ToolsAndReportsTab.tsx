@@ -1,7 +1,9 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, Download, FileDown, Sparkles, Trash2, Upload } from 'lucide-react';
 import type { BirthInput, KundaliChart } from '../engine/types';
 import {
+  analyzeMobileOrVehicleNumber,
+  analyzeNameHarmony,
   computeLalKitab,
   computeVedicNumerology,
   rectifyBirthTime,
@@ -58,11 +60,24 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
   const [ev3Date, setEv3Date] = useState('');
   const [ev3Cat, setEv3Cat] = useState<'career' | 'marriage' | 'relocation' | 'education'>('relocation');
   const [btrResults, setBtrResults] = useState<BTRCandidate[] | null>(null);
+  const [candidateName, setCandidateName] = useState(chart.input.name);
+  const [phoneOrPlate, setPhoneOrPlate] = useState('9845012345');
+  useEffect(() => {
+    setCandidateName(chart.input.name);
+  }, [chart.input.id, chart.input.name]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const numerology = useMemo(
     () => computeVedicNumerology(chart.input.name, chart.input.date),
     [chart.input.name, chart.input.date]
+  );
+  const nameHarmony = useMemo(
+    () => analyzeNameHarmony(candidateName, chart),
+    [candidateName, chart]
+  );
+  const numberHarmony = useMemo(
+    () => analyzeMobileOrVehicleNumber(phoneOrPlate, chart),
+    [phoneOrPlate, chart]
   );
   const lalKitab = useMemo(() => computeLalKitab(chart), [chart]);
 
@@ -338,6 +353,88 @@ export const ToolsAndReportsTab: React.FC<ToolsAndReportsTabProps> = ({
                     </div>
                   );
                 })}
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive Baby Naming / Name Harmony + Mobile & Vehicle Number Luck */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div className="jyotish-card p-5 space-y-3 text-xs">
+              <div>
+                <h4 className="font-serif-display text-xl font-bold">
+                  Baby Naming (Namakaran) &amp; Name Vibration Checker
+                </h4>
+                <p className="text-[var(--ink-muted)]">
+                  Test any baby name, business name, or spelling variation against your Chaldean total, Mulank/Bhagyank, and Moon Nakshatra syllables ({nameHarmony.birthNakshatra} P{nameHarmony.birthPada}: <strong>{nameHarmony.exactPadaSyllable}</strong> · Group: {nameHarmony.allNakshatraSyllables.join(', ')}).
+                </p>
+              </div>
+              <input
+                type="text"
+                value={candidateName}
+                onChange={(e) => setCandidateName(e.target.value)}
+                placeholder="Type a name or baby name to test..."
+                aria-label="Test name or baby name"
+                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+              />
+              <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono-tech font-bold text-sm text-[var(--accent-sindoor)]">
+                    Total {nameHarmony.compoundNumber} → #{nameHarmony.singleDigit} ({tPlanet(nameHarmony.planet)})
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded font-semibold ${
+                      nameHarmony.harmonyScore >= 76
+                        ? 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
+                        : 'bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]'
+                    }`}
+                  >
+                    {nameHarmony.harmonyScore}/100 · {nameHarmony.verdict}
+                  </span>
+                </div>
+                <p className="text-[var(--ink-secondary)] leading-relaxed">{nameHarmony.summary}</p>
+                <div className="text-[11px] text-[var(--ink-muted)]">
+                  <strong>Best Target Single Digits:</strong> {nameHarmony.recommendedDigits.join(', ')} ·{' '}
+                  <strong>Compound:</strong> {nameHarmony.isAuspiciousCompound ? 'Auspicious Chaldean compound' : 'Standard — slight spelling tweak can boost to 5/6 or an auspicious total'}
+                </div>
+              </div>
+            </div>
+
+            <div className="jyotish-card p-5 space-y-3 text-xs">
+              <div>
+                <h4 className="font-serif-display text-xl font-bold">
+                  Mobile, Vehicle &amp; House Number Luck Analyzer
+                </h4>
+                <p className="text-[var(--ink-muted)]">
+                  Enter any phone number, car registration plate, or flat number to check compatibility and which missing Lo Shu energies it brings you.
+                </p>
+              </div>
+              <input
+                type="text"
+                value={phoneOrPlate}
+                onChange={(e) => setPhoneOrPlate(e.target.value)}
+                placeholder="e.g. 9845012345 or KA01AB1234"
+                aria-label="Test mobile or vehicle number"
+                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-3 py-2 text-sm font-mono-tech text-[var(--ink-primary)]"
+              />
+              <div className="rounded-lg bg-[var(--bg-subtle)]/55 p-3 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono-tech font-bold text-sm text-[var(--accent-peacock)]">
+                    Sum {numberHarmony.compoundSum} → #{numberHarmony.singleDigit} ({tPlanet(numberHarmony.planet)})
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded font-semibold ${
+                      numberHarmony.harmonyScore >= 76
+                        ? 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
+                        : 'bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]'
+                    }`}
+                  >
+                    {numberHarmony.harmonyScore}/100 · {numberHarmony.verdict}
+                  </span>
+                </div>
+                <p className="text-[var(--ink-secondary)] leading-relaxed">{numberHarmony.summary}</p>
+                <div className="text-[11px] text-[var(--ink-muted)]">
+                  <strong>Best Suited For:</strong> {numberHarmony.idealFor}
+                </div>
               </div>
             </div>
           </div>

@@ -10,7 +10,8 @@ import {
   findShubhaMuhurtas,
   type MuhurtaPurpose,
 } from '../engine/muhurta';
-import { computeHinduCalendar, computeUpcomingEclipses } from '../engine/calendar';
+import { computeAnnualHinduFestivals, computeHinduCalendar, computeUpcomingEclipses } from '../engine/calendar';
+import { computeSadeSatiTimeline } from '../engine/sadeSati';
 import { KundaliChartSVG, type ChartStyle } from './KundaliChartSVG';
 import { useLang } from '../i18n/LanguageContext';
 import { formatDateDMY } from '../utils/dateFormat';
@@ -38,7 +39,8 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
   const [transitDate, setTransitDate] = useState(nowLocal.date);
   const [transitTime, setTransitTime] = useState(nowLocal.time);
   const [muhurtaPurpose, setMuhurtaPurpose] = useState<MuhurtaPurpose>('business');
-  const [plannerTab, setPlannerTab] = useState<'choghadiya' | 'hora' | 'muhurta' | 'pakshi' | 'calendar'>('choghadiya');
+  const [plannerTab, setPlannerTab] = useState<'choghadiya' | 'gowri' | 'hora' | 'muhurta' | 'pakshi' | 'calendar'>('choghadiya');
+  const [showSadeTimeline, setShowSadeTimeline] = useState(false);
 
   const transitInput = useMemo<BirthInput>(
     () => ({
@@ -62,8 +64,16 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
     [natalChart, muhurtaPurpose, transitUtc]
   );
   const hinduCal = useMemo(() => computeHinduCalendar(natalChart, transitUtc, 30), [natalChart, transitUtc]);
+  const annualFestivals = useMemo(
+    () => computeAnnualHinduFestivals(natalChart, transitUtc.getUTCFullYear()),
+    [natalChart, transitUtc]
+  );
   const eclipses = useMemo(() => computeUpcomingEclipses(natalChart, transitUtc), [natalChart, transitUtc]);
   const pakshiDay = useMemo(() => computePanchaPakshiDay(natalChart, transitUtc), [natalChart, transitUtc]);
+  const sadeTimeline = useMemo(
+    () => computeSadeSatiTimeline(natalChart, transitUtc),
+    [natalChart, transitUtc]
+  );
 
   const transitRows = useMemo(
     () => analyzeTransits(natalChart, transitChart),
@@ -208,24 +218,87 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
             </p>
           </div>
 
-          <div className="jyotish-card p-4 border-l-4 border-l-[var(--accent-indigo)] space-y-1.5">
-            <div className="flex items-center justify-between">
+          <div className="jyotish-card p-4 border-l-4 border-l-[var(--accent-indigo)] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h4 className="font-serif-display text-lg font-bold">
-                Saturn Transit Status (Sade Sati & Dhaiya)
+                Saturn Transit Status (Sade Sati &amp; Dhaiya)
               </h4>
-              <span
-                className={`px-2 py-0.5 rounded text-xs font-semibold ${
-                  natalChart.sadeSati.active
-                    ? 'bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]'
-                    : 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
-                }`}
-              >
-                {natalChart.sadeSati.phase}
-              </span>
+              <div className="flex items-center gap-2">
+                <span
+                  className={`px-2 py-0.5 rounded text-xs font-semibold ${
+                    natalChart.sadeSati.active
+                      ? 'bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]'
+                      : 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
+                  }`}
+                >
+                  {natalChart.sadeSati.phase}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowSadeTimeline((v) => !v)}
+                  className="px-2.5 py-0.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[11px] font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-chart)] cursor-pointer"
+                >
+                  {showSadeTimeline ? 'Hide Life Timeline' : `Life Timeline (${sadeTimeline.spans.length} Phases)`}
+                </button>
+              </div>
             </div>
             <p className="text-xs text-[var(--ink-secondary)]">
               {natalChart.sadeSati.interpretation}
             </p>
+            {(sadeTimeline.activeSpan || sadeTimeline.nextMajorStart) && (
+              <div className="text-[11px] text-[var(--ink-muted)] flex flex-wrap gap-3">
+                {sadeTimeline.activeSpan && (
+                  <span>
+                    <strong className="text-[var(--ink-primary)]">Active Window:</strong>{' '}
+                    {formatDateDMY(sadeTimeline.activeSpan.startDate)} → {formatDateDMY(sadeTimeline.activeSpan.endDate)} ({sadeTimeline.activeSpan.intensity})
+                  </span>
+                )}
+                {sadeTimeline.nextMajorStart && (
+                  <span>
+                    <strong className="text-[var(--ink-primary)]">Next Cycle Starts:</strong> {sadeTimeline.nextMajorStart}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {showSadeTimeline && (
+              <div className="pt-2 border-t border-[var(--border-hairline)] space-y-2">
+                <div className="text-[11px] text-[var(--ink-muted)]">
+                  90-Year Saturn Cycles Relative to Natal Moon ({sadeTimeline.birthMoonSign}) · BAV-Calibrated Intensity
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1 text-[11px]">
+                  {sadeTimeline.spans.map((sp, i) => (
+                    <div
+                      key={`${sp.startDate}-${i}`}
+                      className={`rounded-lg border p-2.5 space-y-1 ${
+                        sp.status === 'Current'
+                          ? 'border-[var(--accent-sindoor)] bg-[var(--badge-mixed-bg)]/45'
+                          : 'border-[var(--border-hairline)] bg-[var(--bg-chart)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-semibold text-[var(--ink-primary)]">{sp.type}</span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                            sp.status === 'Current'
+                              ? 'bg-[var(--accent-sindoor)] text-white'
+                              : sp.status === 'Upcoming'
+                                ? 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
+                                : 'bg-[var(--bg-subtle)] text-[var(--ink-muted)]'
+                          }`}
+                        >
+                          {sp.status}
+                        </span>
+                      </div>
+                      <div className="font-mono-tech text-[10px] text-[var(--accent-peacock)] font-semibold">
+                        {formatDateDMY(sp.startDate)} → {formatDateDMY(sp.endDate)} · {sp.saturnSign} · {sp.intensity}
+                      </div>
+                      <p className="text-[var(--ink-secondary)] leading-relaxed">{sp.plainGuidance}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -237,10 +310,11 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
             {(
               [
                 ['choghadiya', 'Day & Night Choghadiya'],
+                ['gowri', 'Gowri Panchangam'],
                 ['hora', '24-Hour Hora Planner'],
                 ['muhurta', 'Good Time Finder (30 Days)'],
                 ['pakshi', 'Pancha Pakshi (5-Bird Biorhythm)'],
-                ['calendar', 'Vrata Calendar, Moon Phases & Eclipses'],
+                ['calendar', 'Festivals, Punya Kala & Eclipses'],
               ] as const
             ).map(([id, label]) => (
               <button
@@ -279,6 +353,48 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
             </select>
           )}
         </div>
+
+        {plannerTab === 'gowri' && (
+          <div className="space-y-3 text-xs">
+            <p className="text-[var(--ink-muted)]">
+              Classical South Indian <strong>Gowri Nalla Neram</strong> divides day and night into 8 windows. Pick <strong>Amirdha</strong>, <strong>Dhanam</strong>, <strong>Labam</strong>, <strong>Sugam</strong>, or <strong>Uthi</strong> for key tasks; pause risky starts during <strong>Rogam</strong>, <strong>Soram</strong>, or <strong>Visham</strong>.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {(['Day', 'Night'] as const).map((period) => (
+                <div key={period} className="space-y-2">
+                  <h4 className="font-serif-display text-lg font-bold">{period} Gowri Panchangam</h4>
+                  <div className="grid grid-cols-2 gap-2">
+                    {extPanchang.gowriPanchangam
+                      .filter((g) => g.period === period)
+                      .map((g, idx) => (
+                        <div
+                          key={idx}
+                          className="rounded-lg border border-[var(--border-hairline)] p-2 flex items-center justify-between gap-2"
+                        >
+                          <div>
+                            <div className="font-semibold">{g.name}</div>
+                            <div className="text-[10px] text-[var(--ink-muted)]">{g.meaning}</div>
+                            <div className="font-mono-tech text-[11px] text-[var(--ink-secondary)]">
+                              {g.startTime} – {g.endTime}
+                            </div>
+                          </div>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 ${
+                              g.quality === 'Best' || g.quality === 'Good'
+                                ? 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
+                                : 'bg-[var(--badge-malefic-bg)] text-[var(--badge-malefic-ink)]'
+                            }`}
+                          >
+                            {g.quality}
+                          </span>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {plannerTab === 'choghadiya' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
@@ -497,11 +613,45 @@ export const GocharPanchangTab: React.FC<GocharPanchangTabProps> = ({
                       </span>
                     </div>
                     <div className="font-medium">
-                      {day.paksha} {day.tithiName}
+                      {day.paksha} {day.tithiName} · <span className="text-[var(--ink-muted)]">{day.lunarMasa}</span>
                     </div>
                     {day.observances.length > 0 && (
                       <div className="text-[11px] font-semibold text-[var(--accent-sindoor)]">
                         {day.observances.join(' · ')}
+                      </div>
+                    )}
+                    {day.punyaKala && (
+                      <div className="text-[10px] font-mono-tech text-[var(--accent-peacock)]">
+                        {day.punyaKala}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Annual Named Hindu Festivals & Sankranti Punya Kala */}
+            <div className="space-y-2 pt-3 border-t border-[var(--border-hairline)]">
+              <h4 className="font-serif-display text-lg font-bold">
+                {transitUtc.getUTCFullYear()} Hindu Festivals &amp; Sankranti Punya Kala Windows
+              </h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {annualFestivals.map((f) => (
+                  <div key={`${f.date}-${f.festivals.join('-')}`} className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-2.5 space-y-1 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[var(--accent-sindoor)]">
+                        {f.festivals[0] || f.observances[0]}
+                      </span>
+                      <span className="font-mono-tech font-bold text-[11px] shrink-0">
+                        {formatDateDMY(f.date)}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[var(--ink-muted)]">
+                      {f.lunarMasa} · {f.paksha} {f.tithiName}
+                    </div>
+                    {f.punyaKala && (
+                      <div className="text-[10px] font-mono-tech text-[var(--accent-peacock)]">
+                        {f.punyaKala}
                       </div>
                     )}
                   </div>

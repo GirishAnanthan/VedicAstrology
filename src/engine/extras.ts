@@ -1,7 +1,8 @@
 import type { BirthInput, KundaliChart, PlanetId } from './types';
 import { buildKundaliChart } from './chartBuilder';
 import { computeKPAnalysis } from './kp';
-import { PLANET_META, SIGNS } from './constants';
+import { NAKSHATRAS, PLANET_META, SIGNS } from './constants';
+import { NAKSHATRA_SYLLABLES } from './dailyCosmic';
 
 export interface LalKitabRin {
   name: string;
@@ -201,6 +202,197 @@ export function computeVedicNumerology(name: string, dateStr: string): Numerolog
     missingNumbers,
     repeatedNumbers,
     harmonySummary,
+  };
+}
+
+const NUMEROLOGY_FRIENDS: Record<number, number[]> = {
+  1: [1, 2, 3, 5, 9],
+  2: [1, 2, 3, 5, 7],
+  3: [1, 2, 3, 5, 9],
+  4: [1, 5, 6, 7, 8],
+  5: [1, 2, 3, 5, 6, 8],
+  6: [3, 4, 5, 6, 8, 9],
+  7: [1, 2, 4, 5, 7, 9],
+  8: [4, 5, 6, 7, 8],
+  9: [1, 3, 5, 6, 9],
+};
+
+const AUSPICIOUS_COMPOUNDS = new Set([
+  10, 14, 15, 19, 21, 23, 24, 27, 32, 33, 37, 41, 42, 45, 46, 50, 51, 55, 59, 60, 64, 65, 69,
+]);
+
+const DIGIT_PURPOSE: Record<number, string> = {
+  1: 'Leadership, authority, independent ventures & visibility',
+  2: 'Calm communication, intuition, family warmth & public goodwill',
+  3: 'Education, mentoring, advisory, growth & wise planning',
+  4: 'Tech/research, unconventional breakthroughs & analytical execution',
+  5: 'Daily business, sales, calls, travel, speech & quick deals',
+  6: 'Luxury, design, hospitality, home comfort & harmonious relationships',
+  7: 'Quiet study, spirituality, healing & deep research',
+  8: 'Real estate, long-term operations, discipline & steady wealth',
+  9: 'Bold initiative, athletics, protection, completion & charity',
+};
+
+export interface NameHarmonyAnalysis {
+  inputName: string;
+  compoundNumber: number;
+  singleDigit: number;
+  planet: PlanetId;
+  isAuspiciousCompound: boolean;
+  birthNakshatra: string;
+  birthPada: number;
+  exactPadaSyllable: string;
+  allNakshatraSyllables: [string, string, string, string];
+  matchesBirthSyllable: boolean;
+  matchesNakshatraGroup: boolean;
+  harmonyScore: number;
+  verdict: 'Excellent Match' | 'Balanced Match' | 'Needs Spelling Tweak';
+  recommendedDigits: number[];
+  summary: string;
+}
+
+/**
+ * Evaluates a candidate Name or Baby Name (Namakaran) against Chaldean vibration,
+ * birth Mulank/Bhagyank, natal planet dignity, and Moon Nakshatra Pada Namakshar syllables.
+ */
+export function analyzeNameHarmony(
+  nameInput: string,
+  chart: KundaliChart
+): NameHarmonyAnalysis {
+  const num = computeVedicNumerology(nameInput || chart.input.name, chart.input.date);
+  const cleanLetters = (nameInput || chart.input.name).toUpperCase().replace(/[^A-Z]/g, '');
+  const compoundNumber = cleanLetters
+    .split('')
+    .reduce((acc, ch) => acc + (CHALDEAN_MAP[ch] || 0), 0) || num.mulank;
+  const singleDigit = num.nameNumber;
+  const planet = num.namePlanet;
+  const isAuspiciousCompound = AUSPICIOUS_COMPOUNDS.has(compoundNumber) || singleDigit === 5 || singleDigit === 6;
+
+  const moon = chart.planets.Moon;
+  const nakIdx = moon.nakshatraIndex;
+  const pada = moon.nakshatraPada;
+  const allSyllables = NAKSHATRA_SYLLABLES[nakIdx] ?? ['A', 'I', 'U', 'E'];
+  const exactSyllable = allSyllables[pada - 1] ?? allSyllables[0];
+
+  const lower = (nameInput || '').trim().toLowerCase();
+  const matchesBirthSyllable = lower.startsWith(exactSyllable.toLowerCase());
+  const matchesNakshatraGroup = allSyllables.some((s) => lower.startsWith(s.toLowerCase()));
+
+  const friendsM = NUMEROLOGY_FRIENDS[num.mulank] ?? [];
+  const friendsB = NUMEROLOGY_FRIENDS[num.bhagyank] ?? [];
+  const pNature = chart.planets[planet].functionalNature;
+
+  let score = 58;
+  if (friendsM.includes(singleDigit)) score += 14;
+  else score -= 6;
+  if (friendsB.includes(singleDigit)) score += 12;
+  else score -= 4;
+  if (isAuspiciousCompound) score += 8;
+  if (pNature === 'Yogakaraka' || pNature === 'Benefic') score += 8;
+  else if (pNature === 'Malefic') score -= 5;
+  if (matchesBirthSyllable) score += 6;
+  else if (matchesNakshatraGroup) score += 3;
+
+  score = Math.max(42, Math.min(98, score));
+  const verdict: NameHarmonyAnalysis['verdict'] =
+    score >= 76 ? 'Excellent Match' : score >= 62 ? 'Balanced Match' : 'Needs Spelling Tweak';
+
+  const recSet = friendsM.filter((d) => friendsB.includes(d));
+  const recommendedDigits = recSet.length > 0 ? recSet : friendsM.slice(0, 4);
+
+  const summary =
+    `"${nameInput.trim() || chart.input.name}" totals ${compoundNumber} → ${singleDigit} (${planet}), suited for ${DIGIT_PURPOSE[singleDigit].toLowerCase()}. ` +
+    `${matchesBirthSyllable ? `Starts cleanly with your exact Birth Pada sound "${exactSyllable}" (${NAKSHATRAS[nakIdx].name} P${pada}).` : matchesNakshatraGroup ? `Matches the ${NAKSHATRAS[nakIdx].name} sound group (${allSyllables.join(', ')}).` : `Traditional Namakshar sound for ${NAKSHATRAS[nakIdx].name} Pada ${pada} is "${exactSyllable}" (or ${allSyllables.join(' / ')}).`}`;
+
+  return {
+    inputName: nameInput.trim() || chart.input.name,
+    compoundNumber,
+    singleDigit,
+    planet,
+    isAuspiciousCompound,
+    birthNakshatra: NAKSHATRAS[nakIdx].name,
+    birthPada: pada,
+    exactPadaSyllable: exactSyllable,
+    allNakshatraSyllables: allSyllables,
+    matchesBirthSyllable,
+    matchesNakshatraGroup,
+    harmonyScore: score,
+    verdict,
+    recommendedDigits,
+    summary,
+  };
+}
+
+export interface NumberHarmonyAnalysis {
+  cleanedInput: string;
+  compoundSum: number;
+  singleDigit: number;
+  planet: PlanetId;
+  missingLoShuCovered: number[];
+  harmonyScore: number;
+  verdict: 'Lucky & Supportive' | 'Balanced Everyday' | 'Neutral / Routine';
+  idealFor: string;
+  summary: string;
+}
+
+/**
+ * Evaluates a Mobile Phone Number, Vehicle Plate, or House/Flat Number against the native's
+ * Mulank, Bhagyank, Missing Lo Shu numbers, and natal planet nature.
+ */
+export function analyzeMobileOrVehicleNumber(
+  rawInput: string,
+  chart: KundaliChart
+): NumberHarmonyAnalysis {
+  const num = computeVedicNumerology(chart.input.name, chart.input.date);
+  const cleaned = rawInput.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  let sum = 0;
+  const digitsFound = new Set<number>();
+
+  for (const ch of cleaned) {
+    if (ch >= '0' && ch <= '9') {
+      const val = Number(ch);
+      sum += val;
+      if (val >= 1 && val <= 9) digitsFound.add(val);
+    } else if (CHALDEAN_MAP[ch]) {
+      sum += CHALDEAN_MAP[ch];
+    }
+  }
+
+  const singleDigit = sum > 0 ? reduceSingle(sum) : num.mulank;
+  const planet = NUM_TO_PLANET[singleDigit];
+  const missingLoShuCovered = num.missingNumbers.filter((m) => digitsFound.has(m));
+
+  const friendsM = NUMEROLOGY_FRIENDS[num.mulank] ?? [];
+  const friendsB = NUMEROLOGY_FRIENDS[num.bhagyank] ?? [];
+  const pNature = chart.planets[planet].functionalNature;
+
+  let score = 58;
+  if (friendsM.includes(singleDigit)) score += 14;
+  else score -= 5;
+  if (friendsB.includes(singleDigit)) score += 12;
+  if (pNature === 'Yogakaraka' || pNature === 'Benefic') score += 8;
+  else if (pNature === 'Malefic') score -= 4;
+  score += Math.min(10, missingLoShuCovered.length * 5);
+
+  score = Math.max(42, Math.min(98, score));
+  const verdict: NumberHarmonyAnalysis['verdict'] =
+    score >= 76 ? 'Lucky & Supportive' : score >= 62 ? 'Balanced Everyday' : 'Neutral / Routine';
+
+  const summary =
+    `Total ${sum} reduces to ${singleDigit} (${planet}). ` +
+    `${friendsM.includes(singleDigit) ? `Harmonizes well with your Mulank #${num.mulank}.` : `Mildly contrasts Mulank #${num.mulank}, best used calmly.`} ` +
+    `${missingLoShuCovered.length > 0 ? `Bonus: fills missing Lo Shu digit(s) [${missingLoShuCovered.join(', ')}] in daily use.` : `No extra missing Lo Shu digits filled, though steady vibration.`}`;
+
+  return {
+    cleanedInput: cleaned || '—',
+    compoundSum: sum,
+    singleDigit,
+    planet,
+    missingLoShuCovered,
+    harmonyScore: score,
+    verdict,
+    idealFor: DIGIT_PURPOSE[singleDigit],
+    summary,
   };
 }
 

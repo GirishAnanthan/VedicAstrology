@@ -22,12 +22,20 @@ import {
   computeMultiYearLifePredictor,
   evaluatePastEventAgainstChart,
 } from '../lifePredictor';
-import { computeLalKitab, computeVedicNumerology, rectifyBirthTime } from '../extras';
+import {
+  analyzeMobileOrVehicleNumber,
+  analyzeNameHarmony,
+  computeLalKitab,
+  computeVedicNumerology,
+  rectifyBirthTime,
+} from '../extras';
+import { computeGemstoneAdvisor } from '../gemstones';
+import { computeSadeSatiTimeline } from '../sadeSati';
 import { resolveHistoricalTimezoneMinutes } from '../historicalTz';
 import { buildGroundedChartContext } from '../aiCopilot';
 import { computeSynastryTimeline } from '../synastryTimeline';
 import { computeAstroCartography, computeVastuReport } from '../vastuAndGeo';
-import { computeHinduCalendar, computeUpcomingEclipses } from '../calendar';
+import { computeAnnualHinduFestivals, computeHinduCalendar, computeUpcomingEclipses } from '../calendar';
 import { computeFullYearPredictions } from '../yearlyPredictions';
 import {
   checkGocharVedha,
@@ -781,5 +789,52 @@ describe('Jyotish Astronomical & Vedic Engine', () => {
     expect(pakshi.slots).toHaveLength(10);
     expect(pakshi.slots.filter((s) => s.period === 'Day')).toHaveLength(5);
     expect(pakshi.slots.filter((s) => s.period === 'Night')).toHaveLength(5);
+  });
+
+  it('computes offline Gemstone Advisor, 90-year Sade Sati Timeline, Gowri Panchangam, Festivals + Punya Kala & Baby/Mobile Numerology', () => {
+    const c1 = buildKundaliChart(SAMPLE_PROFILES[0]);
+    const c2 = buildKundaliChart(SAMPLE_PROFILES[1]);
+
+    // 1. Functional Gemstone Advisor
+    const gems = computeGemstoneAdvisor(c1);
+    expect(gems.recommendations).toHaveLength(3);
+    expect(gems.recommendations[0].role).toBe('Life Stone (Lagna Lord)');
+    expect(gems.recommendations[0].primaryGem.length).toBeGreaterThan(2);
+    expect(gems.recommendations[0].wearingGuide.mantra).toContain('Om');
+
+    // 2. Multi-decade Sade Sati & Small Panoti Timeline
+    const sade = computeSadeSatiTimeline(c2, new Date('2026-06-15T10:00:00Z'));
+    expect(sade.spans.length).toBeGreaterThanOrEqual(8);
+    expect(sade.spans.some((s) => s.category === 'Sade Sati')).toBe(true);
+    expect(sade.spans.some((s) => s.category === 'Dhaiya (Small Panoti)')).toBe(true);
+    for (const sp of sade.spans) {
+      expect(sp.startDate < sp.endDate).toBe(true);
+      expect(sp.bavBindus).toBeGreaterThanOrEqual(0);
+      expect(sp.bavBindus).toBeLessThanOrEqual(8);
+    }
+
+    // 3. Gowri Panchangam, Sankranti Punya Kala & Annual Named Hindu Festivals
+    const extPanch = computeExtendedPanchang(c1, new Date('2026-06-15T10:00:00Z'));
+    expect(extPanch.gowriPanchangam).toHaveLength(16);
+    expect(extPanch.gowriPanchangam.filter((g) => g.period === 'Day')).toHaveLength(8);
+    expect(extPanch.gowriPanchangam.filter((g) => g.period === 'Night')).toHaveLength(8);
+
+    const fest2026 = computeAnnualHinduFestivals(c1, 2026);
+    expect(fest2026.length).toBeGreaterThanOrEqual(15);
+    const festNames = fest2026.flatMap((f) => f.festivals);
+    expect(festNames.some((n) => n.includes('Diwali'))).toBe(true);
+    expect(festNames.some((n) => n.includes('Maha Shivaratri'))).toBe(true);
+    expect(fest2026.some((f) => Boolean(f.punyaKala))).toBe(true);
+
+    // 4. Baby Naming (Namakshar + Chaldean) & Mobile / Vehicle Number Numerology
+    const baby = analyzeNameHarmony('Vihaan', c1);
+    expect(baby.harmonyScore).toBeGreaterThanOrEqual(42);
+    expect(baby.allNakshatraSyllables).toHaveLength(4);
+    expect(baby.exactPadaSyllable.length).toBeGreaterThan(0);
+
+    const phone = analyzeMobileOrVehicleNumber('KA01AB9845', c1);
+    expect(phone.compoundSum).toBeGreaterThan(0);
+    expect(phone.singleDigit).toBeGreaterThanOrEqual(1);
+    expect(phone.singleDigit).toBeLessThanOrEqual(9);
   });
 });

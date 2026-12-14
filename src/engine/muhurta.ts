@@ -16,6 +16,15 @@ export interface ChoghadiyaSlot {
   endTime: string;
 }
 
+export interface GowriSlot {
+  period: 'Day' | 'Night';
+  name: 'Uthi' | 'Amirdha' | 'Rogam' | 'Labam' | 'Dhanam' | 'Sugam' | 'Soram' | 'Visham';
+  meaning: string;
+  quality: 'Best' | 'Good' | 'Avoid';
+  startTime: string;
+  endTime: string;
+}
+
 export interface HoraSlot {
   hourIndex: number;
   period: 'Day' | 'Night';
@@ -38,6 +47,7 @@ export interface ExtendedPanchang {
   ritu: string;
   dishaShool: string;
   choghadiyas: ChoghadiyaSlot[];
+  gowriPanchangam: GowriSlot[];
   horas: HoraSlot[];
 }
 
@@ -167,6 +177,23 @@ const CHOGHADIYA_NIGHT_SEQ: ChoghadiyaSlot['name'][] = [
   'Shubh', 'Amrit', 'Char', 'Rog', 'Kaal', 'Labh', 'Udveg',
 ];
 
+const GOWRI_SEQ: GowriSlot['name'][] = [
+  'Uthi', 'Amirdha', 'Rogam', 'Labam', 'Dhanam', 'Sugam', 'Soram', 'Visham',
+];
+const GOWRI_META: Record<GowriSlot['name'], { quality: GowriSlot['quality']; meaning: string }> = {
+  Uthi: { quality: 'Good', meaning: 'Growth & Effort' },
+  Amirdha: { quality: 'Best', meaning: 'Nectar (Best Auspicious)' },
+  Rogam: { quality: 'Avoid', meaning: 'Obstacles / Delays' },
+  Labam: { quality: 'Good', meaning: 'Gains & Trade' },
+  Dhanam: { quality: 'Best', meaning: 'Wealth & Prosperity' },
+  Sugam: { quality: 'Good', meaning: 'Peace & Harmony' },
+  Soram: { quality: 'Avoid', meaning: 'Loss / Caution' },
+  Visham: { quality: 'Avoid', meaning: 'Pause Big Launches' },
+};
+// Weekday index 0=Sun..6=Sat starting index in GOWRI_SEQ for South Indian Gowri Panchangam
+const GOWRI_DAY_START = [0, 1, 2, 3, 4, 5, 6];
+const GOWRI_NIGHT_START = [4, 5, 6, 0, 1, 2, 3];
+
 const MASAS = [
   'Chaitra', 'Vaishakha', 'Jyeshtha', 'Ashadha', 'Shravana', 'Bhadrapada',
   'Ashwin', 'Kartika', 'Margashirsha', 'Pausha', 'Magha', 'Phalguna',
@@ -233,8 +260,9 @@ export function computeExtendedPanchang(
     'South (Thursday)', 'West (Friday)', 'East (Saturday)',
   ];
 
-  // Choghadiya & 24-Hour Planetary Hora
+  // Choghadiya, Gowri Panchangam & 24-Hour Planetary Hora
   const choghadiyas: ChoghadiyaSlot[] = [];
+  const gowriPanchangam: GowriSlot[] = [];
   const horas: HoraSlot[] = [];
 
   if (sunriseDate && sunsetDate) {
@@ -243,12 +271,24 @@ export function computeExtendedPanchang(
     const dStart = DAY_CHOGHADIYA_START[weekdayIndex];
     for (let i = 0; i < 8; i++) {
       const name = CHOGHADIYA_DAY_SEQ[(dStart + i) % 7];
+      const slotStart = formatLocalTime(new Date(sunriseDate.getTime() + i * daySlot), timezoneOffsetMinutes) || '';
+      const slotEnd = formatLocalTime(new Date(sunriseDate.getTime() + (i + 1) * daySlot), timezoneOffsetMinutes) || '';
       choghadiyas.push({
         period: 'Day',
         name,
         quality: CHOGHADIYA_QUALITY[name],
-        startTime: formatLocalTime(new Date(sunriseDate.getTime() + i * daySlot), timezoneOffsetMinutes) || '',
-        endTime: formatLocalTime(new Date(sunriseDate.getTime() + (i + 1) * daySlot), timezoneOffsetMinutes) || '',
+        startTime: slotStart,
+        endTime: slotEnd,
+      });
+
+      const gName = GOWRI_SEQ[(GOWRI_DAY_START[weekdayIndex] + i) % 8];
+      gowriPanchangam.push({
+        period: 'Day',
+        name: gName,
+        meaning: GOWRI_META[gName].meaning,
+        quality: GOWRI_META[gName].quality,
+        startTime: slotStart,
+        endTime: slotEnd,
       });
     }
 
@@ -258,12 +298,24 @@ export function computeExtendedPanchang(
     const nStart = NIGHT_CHOGHADIYA_START[weekdayIndex];
     for (let i = 0; i < 8; i++) {
       const name = CHOGHADIYA_NIGHT_SEQ[(nStart + i) % 7];
+      const slotStart = formatLocalTime(new Date(sunsetDate.getTime() + i * nightSlot), timezoneOffsetMinutes) || '';
+      const slotEnd = formatLocalTime(new Date(sunsetDate.getTime() + (i + 1) * nightSlot), timezoneOffsetMinutes) || '';
       choghadiyas.push({
         period: 'Night',
         name,
         quality: CHOGHADIYA_QUALITY[name],
-        startTime: formatLocalTime(new Date(sunsetDate.getTime() + i * nightSlot), timezoneOffsetMinutes) || '',
-        endTime: formatLocalTime(new Date(sunsetDate.getTime() + (i + 1) * nightSlot), timezoneOffsetMinutes) || '',
+        startTime: slotStart,
+        endTime: slotEnd,
+      });
+
+      const gName = GOWRI_SEQ[(GOWRI_NIGHT_START[weekdayIndex] + i) % 8];
+      gowriPanchangam.push({
+        period: 'Night',
+        name: gName,
+        meaning: GOWRI_META[gName].meaning,
+        quality: GOWRI_META[gName].quality,
+        startTime: slotStart,
+        endTime: slotEnd,
       });
     }
 
@@ -320,6 +372,7 @@ export function computeExtendedPanchang(
     ritu,
     dishaShool: dishaShools[weekdayIndex],
     choghadiyas,
+    gowriPanchangam,
     horas,
   };
 }

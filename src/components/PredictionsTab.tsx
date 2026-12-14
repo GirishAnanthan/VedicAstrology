@@ -11,6 +11,7 @@ import { useReaderMode } from '../context/ReaderModeContext';
 import {
   computeBirthChartHighlights,
 } from '../engine/lifePredictor';
+import { computeGemstoneAdvisor } from '../engine/gemstones';
 import {
   localizeAscendantParagraphs,
   localizeDailyCosmicSummary,
@@ -36,6 +37,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
   const daily = useMemo(() => computeDailyCosmicAlignment(chart), [chart]);
   const timeline = useMemo(() => getUpcomingTimelineForecast(chart), [chart]);
   const highlights = useMemo(() => computeBirthChartHighlights(chart), [chart]);
+  const gemAdvisor = useMemo(() => computeGemstoneAdvisor(chart), [chart]);
 
   const [selectedPlanet, setSelectedPlanet] = useState<PlanetId>('Sun');
   const [activeBhava, setActiveBhava] = useState<number>(1);
@@ -595,6 +597,67 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
               </div>
             </div>
           ))}
+        </div>
+
+        {/* Functional Ratna Shastra Gemstone Advisor */}
+        <div className="pt-4 border-t border-[var(--border-hairline)] space-y-3">
+          <div>
+            <h4 className="font-serif-display text-lg font-bold text-[var(--ink-primary)]">
+              Personal Gemstone Advisor (Life · Lucky · Active Chapter Stones)
+            </h4>
+            <p className="text-[11px] text-[var(--ink-muted)]">
+              {gemAdvisor.generalDisclaimer}
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            {gemAdvisor.recommendations.map((g) => (
+              <div key={g.role} className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 p-3.5 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--accent-peacock)]">
+                      {g.role}
+                    </div>
+                    <div className="font-serif-display text-base font-bold text-[var(--ink-primary)]">
+                      {g.primaryGem}
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded text-[10px] font-semibold shrink-0 ${
+                      g.status === 'Safe & Recommended'
+                        ? 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
+                        : g.status === 'Wear After 3-Day Trial'
+                          ? 'bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]'
+                          : 'bg-[var(--badge-malefic-bg)] text-[var(--badge-malefic-ink)]'
+                    }`}
+                  >
+                    {g.status}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[var(--ink-secondary)] leading-relaxed">{g.reason}</p>
+                <div className="rounded bg-[var(--bg-chart)] p-2 space-y-1 text-[11px] text-[var(--ink-secondary)]">
+                  <div><strong>Gentle Substitute:</strong> {g.uparatna}</div>
+                  <div><strong>Metal &amp; Finger:</strong> {g.wearingGuide.metal} · {g.wearingGuide.finger}</div>
+                  <div><strong>When to Wear:</strong> {g.wearingGuide.dayAndTiming}</div>
+                  <div><strong>Weight &amp; Mantra:</strong> {g.wearingGuide.weightNote} · <span className="italic">{g.wearingGuide.mantra}</span></div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {gemAdvisor.avoidGemstones.length > 0 && (
+            <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--badge-mixed-bg)]/35 p-3 text-xs space-y-1">
+              <div className="font-semibold text-[var(--badge-mixed-ink)]">
+                Gemstones to Avoid Without Expert Guidance ({gemAdvisor.lagnaSign} Rising):
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 text-[11px] text-[var(--ink-secondary)]">
+                {gemAdvisor.avoidGemstones.map((a) => (
+                  <div key={a.planet}>
+                    <strong>{tPlanet(a.planet)} ({a.gemstone}):</strong> {a.reason}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
