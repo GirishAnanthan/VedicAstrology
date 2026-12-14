@@ -1249,19 +1249,46 @@ export function computeFullYearPredictions(
   const astronomicalAlerts: YearlyAstronomicalAlert[] = [];
   const yStart = Date.UTC(targetYear, 0, 1, 6, 0, 0);
   const scanPlanets: PlanetId[] = ['Jupiter', 'Saturn', 'Mars', 'Venus', 'Mercury'];
-  const astroSamples: Array<{ date: string; raw: ReturnType<typeof getAllRawBodies> }> = [];
+  const astroSamples: Array<{ ms: number; date: string; raw: ReturnType<typeof getAllRawBodies> }> = [];
   for (let d = 0; d <= 365; d += 5) {
-    const dt = new Date(yStart + d * 86400000);
-    astroSamples.push({ date: fmtISO(dt), raw: getAllRawBodies(Astronomy.MakeTime(dt), useTrue) });
+    const ms = yStart + d * 86400000;
+    const dt = new Date(ms);
+    astroSamples.push({ ms, date: fmtISO(dt), raw: getAllRawBodies(Astronomy.MakeTime(dt), useTrue) });
   }
 
+  // Binary-search refinement (down to ~15 minutes) so retrograde station & combustion dates are exact
+  const refineBoundaryDate = (
+    loMs: number,
+    hiMs: number,
+    loState: boolean,
+    pred: (raw: ReturnType<typeof getAllRawBodies>) => boolean
+  ): string => {
+    let a = loMs;
+    let b = hiMs;
+    for (let iter = 0; iter < 9; iter++) {
+      const mid = Math.round((a + b) / 2);
+      const val = pred(getAllRawBodies(Astronomy.MakeTime(new Date(mid)), useTrue));
+      if (val === loState) a = mid;
+      else b = mid;
+    }
+    return fmtISO(new Date(b));
+  };
+
   for (const sp of scanPlanets) {
+    const isSpRetro = (raw: ReturnType<typeof getAllRawBodies>) => raw[sp].speed < 0;
     let runStart: string | null = null;
     for (let i = 0; i < astroSamples.length; i++) {
-      const isRetro = astroSamples[i].raw[sp].speed < 0;
-      if (isRetro && !runStart) runStart = astroSamples[i].date;
+      const isRetro = isSpRetro(astroSamples[i].raw);
+      if (isRetro && !runStart) {
+        runStart =
+          i > 0
+            ? refineBoundaryDate(astroSamples[i - 1].ms, astroSamples[i].ms, false, isSpRetro)
+            : astroSamples[i].date;
+      }
       if ((!isRetro || i === astroSamples.length - 1) && runStart) {
-        const endDate = isRetro ? astroSamples[i].date : astroSamples[i - 1].date;
+        const endDate = isRetro
+          ? astroSamples[i].date
+          : refineBoundaryDate(astroSamples[i - 1].ms, astroSamples[i].ms, true, isSpRetro);
         if (endDate > runStart) {
           astronomicalAlerts.push({
             planet: sp,
@@ -1280,18 +1307,21 @@ export function computeFullYearPredictions(
 
   for (const tara of ['Jupiter', 'Venus'] as const) {
     const orbLimit = tara === 'Jupiter' ? 11 : 9;
+    const isTaraComb = (raw: ReturnType<typeof getAllRawBodies>) =>
+      Math.abs(shortestAngleDiff(raw.Sun.tropicalLongitude, raw[tara].tropicalLongitude)) <= orbLimit;
     let combStart: string | null = null;
     for (let i = 0; i < astroSamples.length; i++) {
-      const diff = Math.abs(
-        shortestAngleDiff(
-          astroSamples[i].raw.Sun.tropicalLongitude,
-          astroSamples[i].raw[tara].tropicalLongitude
-        )
-      );
-      const isComb = diff <= orbLimit;
-      if (isComb && !combStart) combStart = astroSamples[i].date;
+      const isComb = isTaraComb(astroSamples[i].raw);
+      if (isComb && !combStart) {
+        combStart =
+          i > 0
+            ? refineBoundaryDate(astroSamples[i - 1].ms, astroSamples[i].ms, false, isTaraComb)
+            : astroSamples[i].date;
+      }
       if ((!isComb || i === astroSamples.length - 1) && combStart) {
-        const endDate = isComb ? astroSamples[i].date : astroSamples[i - 1].date;
+        const endDate = isComb
+          ? astroSamples[i].date
+          : refineBoundaryDate(astroSamples[i - 1].ms, astroSamples[i].ms, true, isTaraComb);
         if (endDate > combStart) {
           astronomicalAlerts.push({
             planet: tara,

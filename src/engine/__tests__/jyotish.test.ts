@@ -1,4 +1,9 @@
 import { describe, expect, it } from 'vitest';
+// @ts-expect-error Node built-in used only inside Vitest DE440 reference verification
+import fs from 'node:fs';
+import * as Astronomy from 'astronomy-engine';
+import initXalen, { XalenWasm } from '@xalen/wasm';
+import { getAllRawBodies, getAyanamsha, shortestAngleDiff } from '../ephemeris';
 import { buildKundaliChart } from '../chartBuilder';
 import { computeKundaliMilan } from '../compatibility';
 import { analyzeTransits, synthesizeChartReading } from '../predictions';
@@ -657,5 +662,73 @@ describe('Jyotish Astronomical & Vedic Engine', () => {
     });
     expect(partnerEnq.partnerContextUsed).toBe(chartB.input.name);
     expect(partnerEnq.directAnswer).toContain(chartB.input.name);
+  });
+
+  it('cross-validates astronomy-engine longitudes & ayanamshas against @xalen/wasm JPL DE440 & supports Krantisamya, Pushya Paksha & root-finding', async () => {
+    const wasmBytes = fs.readFileSync(
+      new URL('../../../node_modules/@xalen/wasm/xalen_wasm_bg.wasm', import.meta.url)
+    );
+    await initXalen({ module_or_path: wasmBytes });
+    const xalen = new XalenWasm();
+    try {
+      const refDate = new Date(Date.UTC(2026, 5, 15, 12, 0, 0));
+      const jd = XalenWasm.julianDay(2026, 6, 15, 12.0);
+      const t = Astronomy.MakeTime(refDate);
+      const raw = getAllRawBodies(t, true);
+
+      // Verify planetary tropical longitudes against DE440 reference (< 0.02 deg = ~1.2 arcmin)
+      const pairs: Array<[keyof typeof raw, number]> = [
+        ['Sun', 0],
+        ['Moon', 1],
+        ['Mercury', 2],
+        ['Venus', 3],
+        ['Mars', 4],
+        ['Jupiter', 5],
+        ['Saturn', 6],
+        ['Rahu', 10],
+      ];
+      for (const [pKey, xBody] of pairs) {
+        const xLon = xalen.tropicalLongitude(jd, xBody);
+        const diff = Math.abs(shortestAngleDiff(raw[pKey].tropicalLongitude, xLon));
+        expect(diff).toBeLessThan(0.02);
+      }
+
+      // Verify major Ayanamshas against XALEN DE440 (< 0.01 deg for Lahiri/KP/Raman/Fagan/TrueChitra, < 0.03 deg for Yukteshwar epoch variance)
+      const ayaPairs: Array<[Parameters<typeof getAyanamsha>[1], number, number]> = [
+        ['lahiri', 0, 0.01],
+        ['kp', 1, 0.01],
+        ['raman', 2, 0.01],
+        ['fagan_bradley', 3, 0.01],
+        ['true_citra', 4, 0.01],
+        ['yukteshwar', 7, 0.03],
+      ];
+      for (const [ayaKey, xId, tol] of ayaPairs) {
+        const ourVal = getAyanamsha(t, ayaKey).value;
+        const xVal = XalenWasm.ayanamsaDeg(jd, xId);
+        expect(Math.abs(shortestAngleDiff(ourVal, xVal))).toBeLessThan(tol);
+      }
+
+      // Pushya Paksha (Delta Cancri = 106 deg) & Surya Siddhanta options work cleanly
+      const pushyaVal = getAyanamsha(t, 'pushya_paksha').value;
+      expect(pushyaVal).toBeGreaterThan(22);
+      expect(pushyaVal).toBeLessThan(24.5);
+      const suryaVal = getAyanamsha(t, 'surya_siddhanta').value;
+      expect(suryaVal).toBeGreaterThan(21);
+      expect(suryaVal).toBeLessThan(24);
+
+      // True Rahu/Ketu non-zero declinations + opposite parity
+      expect(Math.abs(raw.Rahu.declination)).toBeGreaterThan(1);
+      expect(raw.Ketu.declination).toBeCloseTo(-raw.Rahu.declination, 6);
+    } finally {
+      xalen.free();
+    }
+
+    // Verify Pushya Paksha Kundali build & Krantisamya array on chart
+    const cPushya = buildKundaliChart({ ...SAMPLE_PROFILES[0], ayanamsha: 'pushya_paksha' });
+    expect(cPushya.ayanamshaName).toContain('Pushya Paksha');
+    expect(Array.isArray(cPushya.krantisamya)).toBe(true);
+    for (const kp of cPushya.krantisamya ?? []) {
+      expect(kp.orb).toBeLessThanOrEqual(1.0);
+    }
   });
 });

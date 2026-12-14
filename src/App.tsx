@@ -590,7 +590,10 @@ export default function App() {
                         <option value="kp">KP (Krishnamurti)</option>
                         <option value="raman">B.V. Raman</option>
                         <option value="yukteshwar">Sri Yukteshwar</option>
-                        <option value="true_citra">True Citra</option>
+                        <option value="true_citra">True Citra (Spica 180°)</option>
+                        <option value="pushya_paksha">Pushya Paksha (δ Cancri)</option>
+                        <option value="surya_siddhanta">Surya Siddhanta</option>
+                        <option value="fagan_bradley">Fagan-Bradley (SVP)</option>
                       </select>
                     </div>
 

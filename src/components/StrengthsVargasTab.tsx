@@ -216,6 +216,34 @@ export const StrengthsVargasTab: React.FC<StrengthsVargasTabProps> = ({ chart, c
               </table>
             </div>
           </div>
+
+          {chart.krantisamya && chart.krantisamya.length > 0 && (
+            <div className="jyotish-card p-4 space-y-2.5">
+              <div>
+                <h4 className="font-serif-display text-lg font-bold">
+                  Declination Parallels (Krantisamya · ≤ 1.0° Orb)
+                </h4>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  Planets aligned on the same or opposite celestial declination strengthen or polarize each other across signs
+                </p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                {chart.krantisamya.map((kp, idx) => (
+                  <div key={idx} className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-2.5 space-y-1">
+                    <div className="flex items-center justify-between font-semibold">
+                      <span className="text-[var(--ink-primary)]">
+                        {tPlanet(kp.planetA)} · {tPlanet(kp.planetB)}
+                      </span>
+                      <span className="font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--accent-peacock)]">
+                        {kp.kind} · {kp.orb}°
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[var(--ink-secondary)] leading-relaxed">{kp.interpretation}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

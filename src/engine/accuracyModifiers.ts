@@ -163,6 +163,19 @@ export function computeEffectivePlanetProfile(
     }
   }
 
+  // Declination Parallels (Krantisamya) gentle weighting
+  const krantiHits = (chart.krantisamya ?? []).filter(
+    (k) => k.planetA === pid || k.planetB === pid
+  );
+  for (const kh of krantiHits) {
+    const partner = kh.planetA === pid ? kh.planetB : kh.planetA;
+    if (isNaturalBenefic(chart, partner)) {
+      score += kh.kind === 'Parallel' ? 0.3 : 0.15;
+    } else if (['Saturn', 'Mars', 'Rahu', 'Ketu'].includes(partner)) {
+      score -= 0.25;
+    }
+  }
+
   score = Math.max(1.0, Math.min(10.0, Number(score.toFixed(2))));
 
   const label: EffectivePlanetProfile['label'] =

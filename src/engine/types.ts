@@ -18,7 +18,25 @@ export type SevenPlanetId =
   | 'Venus'
   | 'Saturn';
 
-export type AyanamshaType = 'lahiri' | 'kp' | 'raman' | 'yukteshwar' | 'true_citra';
+export type AyanamshaType =
+  | 'lahiri'
+  | 'kp'
+  | 'raman'
+  | 'yukteshwar'
+  | 'true_citra'
+  | 'pushya_paksha'
+  | 'fagan_bradley'
+  | 'surya_siddhanta';
+
+export interface KrantisamyaPair {
+  planetA: PlanetId;
+  planetB: PlanetId;
+  kind: 'Parallel' | 'Contra-Parallel';
+  declinationA: number;
+  declinationB: number;
+  orb: number;
+  interpretation: string;
+}
 
 export type HouseSystemType = 'whole_sign' | 'sripati';
 
@@ -352,6 +370,7 @@ export interface KundaliChart {
     degreeInSign: number;
     meaning: string;
   }>;
+  krantisamya?: KrantisamyaPair[];
   sadeSati: {
     active: boolean;
     phase: 'None' | 'Rising (12th)' | 'Peak (1st)' | 'Setting (2nd)' | 'Ashtama Shani (8th)' | 'Kantaka Shani (4th)';

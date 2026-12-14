@@ -2,6 +2,7 @@ import * as Astronomy from 'astronomy-engine';
 import type {
   AyanamshaType,
   BirthInput,
+  KrantisamyaPair,
   PanchangInfo,
   PlanetId,
   UpagrahaPosition,
@@ -86,6 +87,30 @@ export function formatLocalTime(utcDate: Date | null, offsetMinutes: number): st
   return `${hh}:${mm}`;
 }
 
+function computeStarAyanamsha(
+  time: Astronomy.AstroTime,
+  raHours: number,
+  decDeg: number,
+  pmRaCosDecMasPerYr: number,
+  pmDecMasPerYr: number,
+  anchorSiderealDeg: number
+): number {
+  const years = time.tt / 365.25;
+  const raDeg = raHours * 15 + (pmRaCosDecMasPerYr * years) / 3600000;
+  const dec = decDeg + (pmDecMasPerYr * years) / 3600000;
+  const raRad = (raDeg * Math.PI) / 180;
+  const decRad = (dec * Math.PI) / 180;
+  const vecJ2000 = new Astronomy.Vector(
+    Math.cos(decRad) * Math.cos(raRad),
+    Math.cos(decRad) * Math.sin(raRad),
+    Math.sin(decRad),
+    time
+  );
+  const ect = Astronomy.RotateVector(Astronomy.Rotation_EQJ_ECT(time), vecJ2000);
+  const starTropLon = norm360((Math.atan2(ect.y, ect.x) * 180) / Math.PI);
+  return norm360(starTropLon - anchorSiderealDeg);
+}
+
 /**
  * Computes apparent Ayanamsha in degrees at AstroTime t.
  * Uses IAU 2006 precession in longitude + nutation in longitude (dpsi)
@@ -101,32 +126,53 @@ export function getAyanamsha(time: Astronomy.AstroTime, type: AyanamshaType = 'l
   const dpsiDeg = Astronomy.e_tilt(time).dpsi / 3600.0;
 
   if (type === 'true_citra') {
-    // Spica J2000 equatorial (Hipparcos): RA = 13h25m11.579s, Dec = -11d09m40.75s
-    // Proper motion: -42.35 mas/yr in RA*cos(dec), -30.67 mas/yr in Dec
-    const years = time.tt / 365.25;
-    const raDeg = (13 + 25 / 60 + 11.579 / 3600) * 15 + (-42.35 * years) / 3600000;
-    const decDeg = -(11 + 9 / 60 + 40.75 / 3600) + (-30.67 * years) / 3600000;
-    const raRad = (raDeg * Math.PI) / 180;
-    const decRad = (decDeg * Math.PI) / 180;
-    const vecJ2000 = new Astronomy.Vector(
-      Math.cos(decRad) * Math.cos(raRad),
-      Math.cos(decRad) * Math.sin(raRad),
-      Math.sin(decRad),
-      time
-    );
-    const ect = Astronomy.RotateVector(Astronomy.Rotation_EQJ_ECT(time), vecJ2000);
-    const spicaLon = norm360((Math.atan2(ect.y, ect.x) * 180) / Math.PI);
+    // Spica (Alpha Virginis): Hipparcos J2000 RA = 13h25m11.579s, Dec = -11d09m40.75s anchored at 180°
     return {
-      value: norm360(spicaLon - 180),
+      value: computeStarAyanamsha(
+        time,
+        13 + 25 / 60 + 11.579 / 3600,
+        -(11 + 9 / 60 + 40.75 / 3600),
+        -42.35,
+        -30.67,
+        180
+      ),
       name: 'True Citra Paksha (Spica = 180°)',
     };
   }
 
-  const J2000_CONSTANTS: Record<Exclude<AyanamshaType, 'true_citra'>, { val: number; label: string }> = {
+  if (type === 'pushya_paksha') {
+    // Delta Cancri (Asellus Australis): Hipparcos J2000 RA = 08h44m41.099s, Dec = +18d09m15.51s anchored at 106°
+    return {
+      value: computeStarAyanamsha(
+        time,
+        8 + 44 / 60 + 41.099 / 3600,
+        18 + 9 / 60 + 15.51 / 3600,
+        -18.435,
+        -227.813,
+        106
+      ),
+      name: 'True Pushya Paksha (Delta Cancri = 106°)',
+    };
+  }
+
+  if (type === 'surya_siddhanta') {
+    // Classical Surya Siddhanta mean precession (54"/yr) anchored to zero ayanamsha epoch ~499 CE
+    const yearsSince499 = 2000.0 + time.tt / 365.25 - 499.0;
+    return {
+      value: norm360((yearsSince499 * 54.0) / 3600.0),
+      name: 'Surya Siddhanta (Trad. 54"/yr)',
+    };
+  }
+
+  const J2000_CONSTANTS: Record<
+    Exclude<AyanamshaType, 'true_citra' | 'pushya_paksha' | 'surya_siddhanta'>,
+    { val: number; label: string }
+  > = {
     lahiri: { val: 23.8570923333, label: 'Lahiri (Chitrapaksha)' },
     kp: { val: 23.7593972222, label: 'Krishnamurti (KP)' },
     raman: { val: 22.4161111111, label: 'B.V. Raman' },
     yukteshwar: { val: 22.4541666667, label: 'Sri Yukteshwar' },
+    fagan_bradley: { val: 24.7366027778, label: 'Fagan-Bradley (SVP)' },
   };
 
   const entry = J2000_CONSTANTS[type];
@@ -251,20 +297,77 @@ export function getAllRawBodies(
   const rahuNext = useTrueNode ? getTrueNodeTropical(tNext) : getMeanNodeTropical(tNext);
   const rahuSpeed = shortestAngleDiff(rahuNext, rahuPrev) / (2 * dtDays);
 
+  // True ecliptic node declination: sin(dec) = sin(obliquity) * sin(tropicalLon)
+  const epsRad = (Astronomy.e_tilt(time).tobl * Math.PI) / 180;
+  const rahuDecl =
+    (Math.asin(Math.max(-1, Math.min(1, Math.sin(epsRad) * Math.sin((rahuNow * Math.PI) / 180)))) *
+      180) /
+    Math.PI;
+
   result.Rahu = {
     tropicalLongitude: rahuNow,
     latitude: 0,
     speed: rahuSpeed,
-    declination: 0,
+    declination: rahuDecl,
   };
   result.Ketu = {
     tropicalLongitude: norm360(rahuNow + 180),
     latitude: 0,
     speed: rahuSpeed,
-    declination: 0,
+    declination: -rahuDecl,
   };
 
   return result;
+}
+
+/**
+ * Computes Krantisamya (Declination Parallels & Contra-Parallels) within maxOrb (default 1.0°).
+ * In Vedic & astronomical tradition, planets at the same north/south declination act like
+ * close conjunctions (Parallel) or oppositions (Contra-Parallel) regardless of Rashi distance.
+ */
+export function computeKrantisamyaAspects(
+  bodies: Record<PlanetId, { declination: number }>,
+  maxOrb = 1.0
+): KrantisamyaPair[] {
+  const ids: PlanetId[] = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
+  const pairs: KrantisamyaPair[] = [];
+
+  for (let i = 0; i < ids.length; i++) {
+    for (let j = i + 1; j < ids.length; j++) {
+      const a = ids[i];
+      const b = ids[j];
+      // Skip trivial Rahu-Ketu exact contra-parallel
+      if (a === 'Rahu' && b === 'Ketu') continue;
+      const dA = bodies[a].declination;
+      const dB = bodies[b].declination;
+      const diffSame = Math.abs(dA - dB);
+      const diffOpp = Math.abs(dA + dB);
+
+      if (diffSame <= maxOrb) {
+        pairs.push({
+          planetA: a,
+          planetB: b,
+          kind: 'Parallel',
+          declinationA: Number(dA.toFixed(2)),
+          declinationB: Number(dB.toFixed(2)),
+          orb: Number(diffSame.toFixed(2)),
+          interpretation: `${a} (${dA.toFixed(1)}°) & ${b} (${dB.toFixed(1)}°) share the same celestial declination — amplifying their combined energy like a hidden conjunction.`,
+        });
+      } else if (diffOpp <= maxOrb) {
+        pairs.push({
+          planetA: a,
+          planetB: b,
+          kind: 'Contra-Parallel',
+          declinationA: Number(dA.toFixed(2)),
+          declinationB: Number(dB.toFixed(2)),
+          orb: Number(diffOpp.toFixed(2)),
+          interpretation: `${a} (${dA.toFixed(1)}°) & ${b} (${dB.toFixed(1)}°) mirror opposite north/south declinations — creating an axis tension similar to a full opposition.`,
+        });
+      }
+    }
+  }
+
+  return pairs.sort((x, y) => x.orb - y.orb);
 }
 
 /**

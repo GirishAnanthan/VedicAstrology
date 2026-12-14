@@ -77,20 +77,17 @@ function findBoundaryTime(
     const curVal = norm360(metricFn(curT));
     const delta = norm360(curVal - prevVal);
     if (accum + delta >= rem) {
-      const frac = Math.max(0, Math.min(1, (rem - accum) / (delta || 1)));
-      // Refine via 1 iteration of bisection
-      const estMs = prevT.date.getTime() + frac * 3600 * 1000;
-      const midT = Astronomy.MakeTime(new Date(estMs));
-      const midDelta = norm360(norm360(metricFn(midT)) - prevVal);
-      if (accum + midDelta >= rem) {
-        const f2 = (rem - accum) / (midDelta || 1);
-        return new Date(prevT.date.getTime() + f2 * (estMs - prevT.date.getTime()));
-      } else {
-        const rem2 = rem - (accum + midDelta);
-        const tail = delta - midDelta;
-        const f2 = tail > 0 ? rem2 / tail : 0.5;
-        return new Date(estMs + f2 * (curT.date.getTime() - estMs));
+      // Binary-search refine between prevT and curT (14 steps -> <0.25s accuracy)
+      let loMs = prevT.date.getTime();
+      let hiMs = curT.date.getTime();
+      const targetAccum = rem - accum;
+      for (let step = 0; step < 14; step++) {
+        const midMs = (loMs + hiMs) / 2;
+        const midDelta = norm360(norm360(metricFn(Astronomy.MakeTime(new Date(midMs)))) - prevVal);
+        if (midDelta >= targetAccum) hiMs = midMs;
+        else loMs = midMs;
       }
+      return new Date(Math.round((loMs + hiMs) / 2));
     }
     accum += delta;
     prevT = curT;

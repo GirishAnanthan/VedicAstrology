@@ -18,6 +18,7 @@ import {
 import {
   birthInputToUTCDate,
   computeAscendantAndMC,
+  computeKrantisamyaAspects,
   computePanchang,
   computeSripatiCusps,
   computeUpagrahas,
@@ -402,7 +403,8 @@ export function buildKundaliChart(
   const yoginiDashas = computeYoginiDashas(siderealLons.Moon, utcDate, referenceDate, dashaYearDays);
   const charaDashas = computeCharaDashas(ascSignIndex, signIndices, utcDate, referenceDate, dashaYearDays);
 
-  // Yogas
+  // Yogas & Declination Parallels (Krantisamya)
+  const krantisamya = computeKrantisamyaAspects(planets, 1.0);
   const yogas = detectAllYogas({
     ascSign: ascSignIndex,
     planets,
@@ -479,6 +481,7 @@ export function buildKundaliChart(
     yoginiDashas,
     charaDashas,
     yogas,
+    krantisamya,
     jaiminiKarakas,
     sadeSati: {
       active: saturnFromMoon === 12 || saturnFromMoon === 1 || saturnFromMoon === 2,
