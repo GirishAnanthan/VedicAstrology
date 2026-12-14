@@ -16,7 +16,12 @@ import { compute7DayForecast, computeAvakhadaChakra, computeDailyCosmicAlignment
 import { buildCommercialHoroscopeReport } from '../commercialReports';
 import { computeVarshaphala } from '../varshaphala';
 import { computeAshtottariDashas, computeDashaSandhiStatus, computeKalachakraDashas, computeNarayanaDashas, scoreDashaHarmony } from '../dashas';
-import { computeExtendedPanchang, findShubhaMuhurtas } from '../muhurta';
+import { computeExtendedPanchang, computePanchaPakshiDay, findShubhaMuhurtas } from '../muhurta';
+import {
+  computeBirthChartHighlights,
+  computeMultiYearLifePredictor,
+  evaluatePastEventAgainstChart,
+} from '../lifePredictor';
 import { computeLalKitab, computeVedicNumerology, rectifyBirthTime } from '../extras';
 import { resolveHistoricalTimezoneMinutes } from '../historicalTz';
 import { buildGroundedChartContext } from '../aiCopilot';
@@ -730,5 +735,42 @@ describe('Jyotish Astronomical & Vedic Engine', () => {
     for (const kp of cPushya.krantisamya ?? []) {
       expect(kp.orb).toBeLessThanOrEqual(1.0);
     }
+  });
+
+  it('computes 10-year Life Predictor curve, Past-Event Proof, Birth Highlights, 12-activity Muhurta & Pancha Pakshi', () => {
+    const c1 = buildKundaliChart(SAMPLE_PROFILES[0]);
+    const fixedNow = new Date('2026-06-15T10:00:00Z');
+
+    const curve = computeMultiYearLifePredictor(c1, 2024, 10);
+    expect(curve).toHaveLength(10);
+    expect(curve[0].year).toBe(2024);
+    expect(curve[9].year).toBe(2033);
+    for (const pt of curve) {
+      expect(pt.overall).toBeGreaterThanOrEqual(30);
+      expect(pt.overall).toBeLessThanOrEqual(96);
+      expect(pt.plainExplanation).not.toMatch(/Mahadasha|Antardasha|SAV |BAV /i);
+    }
+
+    const chicago = evaluatePastEventAgainstChart(c1, '1893-09-11', 'career', 'Chicago Speech');
+    expect(chicago.alignmentScore).toBeGreaterThanOrEqual(38);
+    expect(chicago.alignmentScore).toBeLessThanOrEqual(98);
+    expect(chicago.plainExplanation).toContain('1893-09-11');
+    expect(chicago.scholarBasis).toBeTruthy();
+
+    const hl = computeBirthChartHighlights(c1);
+    expect(hl.length).toBeGreaterThanOrEqual(6);
+    expect(hl[0].title.length).toBeGreaterThan(5);
+    expect(hl[0].scholarBasis).toBeTruthy();
+
+    const muhurtas = findShubhaMuhurtas(c1, 'job_interview', fixedNow, 30);
+    expect(muhurtas.length).toBeGreaterThan(0);
+    expect(muhurtas[0].bestWindow).toContain('Abhijit');
+    expect(muhurtas[0].avoidWindow).toContain('Rahu Kalam');
+
+    const pakshi = computePanchaPakshiDay(c1, fixedNow);
+    expect(['Vulture', 'Owl', 'Crow', 'Cock', 'Peacock']).toContain(pakshi.birthBird);
+    expect(pakshi.slots).toHaveLength(10);
+    expect(pakshi.slots.filter((s) => s.period === 'Day')).toHaveLength(5);
+    expect(pakshi.slots.filter((s) => s.period === 'Night')).toHaveLength(5);
   });
 });

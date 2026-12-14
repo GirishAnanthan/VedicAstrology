@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { CalendarDays, CheckCircle2, Plus, Trash2, TrendingUp } from 'lucide-react';
 import type { DashaNode, KundaliChart, PlanetId } from '../engine/types';
 import { PLANET_META, SIGNS } from '../engine/constants';
 import {
@@ -9,6 +10,12 @@ import {
   computeSookshmaDashas,
   scoreDashaHarmony,
 } from '../engine/dashas';
+import {
+  computeMultiYearLifePredictor,
+  evaluatePastEventAgainstChart,
+  type LifeEventCategory,
+  type PastEventEvaluation,
+} from '../engine/lifePredictor';
 import { birthInputToUTCDate } from '../engine/ephemeris';
 import { BHAVA_METADATA, getPlanetInHouseReading } from '../knowledge/interpretations';
 import { getMDADPairReading } from '../knowledge/rulebooks';
@@ -55,6 +62,73 @@ export const DashasTab: React.FC<DashasTabProps> = ({ chart }) => {
     'vimshottari' | 'yogini' | 'chara' | 'ashtottari' | 'kalachakra' | 'narayana'
   >('vimshottari');
   const [lookupDate, setLookupDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [curveMetric, setCurveMetric] = useState<'overall' | 'career' | 'money' | 'love' | 'health'>('overall');
+  const [focusedYear, setFocusedYear] = useState<number>(() => new Date().getFullYear());
+
+  const eventsStorageKey = `jyotish_life_events_v1_${chart.input.id || chart.input.name}`;
+  const [savedEvents, setSavedEvents] = useState<
+    Array<{ id: string; date: string; category: LifeEventCategory; description: string }>
+  >(() => {
+    try {
+      const raw = localStorage.getItem(eventsStorageKey);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [evDate, setEvDate] = useState('2022-06-15');
+  const [evCategory, setEvCategory] = useState<LifeEventCategory>('career');
+  const [evDesc, setEvDesc] = useState('');
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(eventsStorageKey);
+      setSavedEvents(raw ? JSON.parse(raw) : []);
+    } catch {
+      setSavedEvents([]);
+    }
+  }, [eventsStorageKey]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(eventsStorageKey, JSON.stringify(savedEvents));
+    } catch {
+      // ignore storage errors
+    }
+  }, [eventsStorageKey, savedEvents]);
+
+  const lifeCurve = useMemo(
+    () => computeMultiYearLifePredictor(chart, new Date().getFullYear() - 2, 10),
+    [chart]
+  );
+  const focusedYearObj =
+    lifeCurve.find((y) => y.year === focusedYear) ??
+    lifeCurve.find((y) => y.year === new Date().getFullYear()) ??
+    lifeCurve[0];
+
+  const evaluatedEvents: Array<PastEventEvaluation & { id: string }> = useMemo(
+    () =>
+      savedEvents.map((ev) => ({
+        id: ev.id,
+        ...evaluatePastEventAgainstChart(chart, ev.date, ev.category, ev.description),
+      })),
+    [chart, savedEvents]
+  );
+
+  const handleAddEvent = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!evDate) return;
+    setSavedEvents((prev) => [
+      {
+        id: `ev-${Date.now()}`,
+        date: evDate,
+        category: evCategory,
+        description: evDesc.trim() || `${evCategory} milestone`,
+      },
+      ...prev,
+    ]);
+    setEvDesc('');
+  };
 
   const targetMs = useMemo(() => {
     const parsed = new Date(`${lookupDate}T12:00:00Z`);
@@ -156,6 +230,206 @@ export const DashasTab: React.FC<DashasTabProps> = ({ chart }) => {
 
   return (
     <div className="space-y-5">
+      {/* Visual 10-Year Life Predictor Curve (VedAstro-inspired Heatmap) */}
+      <div className="jyotish-card p-5 space-y-4 border-l-4 border-l-[var(--accent-peacock)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-3">
+          <div>
+            <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)] flex items-center gap-2">
+              <TrendingUp className="w-5 h-5 text-[var(--accent-peacock)]" />
+              10-Year Life Ups &amp; Downs Predictor
+            </h3>
+            <p className="text-xs text-[var(--ink-muted)]">
+              Combines running life chapters, planetary strengths, and slow-planet transits — click any year to inspect why
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-1 text-xs">
+            {(
+              [
+                ['overall', 'Overall'],
+                ['career', 'Career'],
+                ['money', 'Money'],
+                ['love', 'Love'],
+                ['health', 'Health'],
+              ] as const
+            ).map(([m, label]) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setCurveMetric(m)}
+                className={`px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${
+                  curveMetric === m
+                    ? 'bg-[var(--accent-peacock)] text-white'
+                    : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--border-hairline)]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 10-Bar Interactive Curve */}
+        <div className="grid grid-cols-5 sm:grid-cols-10 gap-2 items-end pt-2">
+          {lifeCurve.map((yr) => {
+            const val = yr[curveMetric];
+            const isSel = yr.year === focusedYearObj?.year;
+            const barColor =
+              val >= 72
+                ? 'var(--accent-peacock)'
+                : val >= 58
+                  ? 'var(--accent-brass)'
+                  : 'var(--accent-sindoor)';
+            return (
+              <button
+                key={yr.year}
+                type="button"
+                onClick={() => setFocusedYear(yr.year)}
+                className={`flex flex-col items-center gap-1 rounded-lg p-1.5 cursor-pointer transition-all ${
+                  isSel ? 'bg-[var(--bg-subtle)] ring-1 ring-[var(--accent-sindoor)]' : 'hover:bg-[var(--bg-subtle)]/50'
+                }`}
+                title={`${yr.year}: ${val}/100 (${yr.band})`}
+              >
+                <span className="font-mono-tech text-[11px] font-bold text-[var(--ink-primary)]">
+                  {val}
+                </span>
+                <div className="w-full h-20 rounded-md bg-[var(--bg-chart)] border border-[var(--border-hairline)] flex items-end overflow-hidden p-0.5">
+                  <div
+                    className="w-full rounded-sm transition-all"
+                    style={{
+                      height: `${Math.max(18, val)}%`,
+                      backgroundColor: barColor,
+                    }}
+                  />
+                </div>
+                <span className="font-mono-tech text-[11px] font-semibold text-[var(--ink-secondary)]">
+                  {yr.year}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {focusedYearObj && (
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-3.5 space-y-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-serif-display text-lg font-bold text-[var(--ink-primary)]">
+                {focusedYearObj.year} Outlook · {focusedYearObj.plainTheme}
+              </div>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                  focusedYearObj.band === 'Peak Period' || focusedYearObj.band === 'Supportive'
+                    ? 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
+                    : focusedYearObj.band === 'Balanced'
+                      ? 'bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]'
+                      : 'bg-[var(--badge-malefic-bg)] text-[var(--badge-malefic-ink)]'
+                }`}
+              >
+                {focusedYearObj[curveMetric]}/100 · {focusedYearObj.band}
+              </span>
+            </div>
+            <p className="text-[var(--ink-primary)] leading-relaxed">{focusedYearObj.plainExplanation}</p>
+            <div className="flex flex-wrap gap-2 text-[11px] font-mono-tech text-[var(--ink-muted)]">
+              <span>Career: {focusedYearObj.career}</span>
+              <span>· Money: {focusedYearObj.money}</span>
+              <span>· Love: {focusedYearObj.love}</span>
+              <span>· Health: {focusedYearObj.health}</span>
+              {isScholar && <span>· {focusedYearObj.scholarNote}</span>}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Match Against My Past (Life Events Proof Journal) */}
+      <div className="jyotish-card p-5 space-y-3.5">
+        <div>
+          <h3 className="font-serif-display text-xl font-bold text-[var(--ink-primary)] flex items-center gap-2">
+            <CalendarDays className="w-4 h-4 text-[var(--accent-brass)]" />
+            Match Against My Past (Verify Your Chart on Real Life Milestones)
+          </h3>
+          <p className="text-xs text-[var(--ink-muted)]">
+            Log a real milestone from your past (first job, marriage, relocation, windfall) to verify how your chart predicted that exact date.
+          </p>
+        </div>
+
+        <form onSubmit={handleAddEvent} className="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
+          <input
+            type="date"
+            value={evDate}
+            onChange={(e) => setEvDate(e.target.value)}
+            required
+            aria-label="Past event date"
+            className="sm:col-span-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-2.5 py-1.5 font-mono-tech"
+          />
+          <select
+            value={evCategory}
+            onChange={(e) => setEvCategory(e.target.value as LifeEventCategory)}
+            aria-label="Event category"
+            className="sm:col-span-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-2.5 py-1.5"
+          >
+            <option value="career">Career / Job Change</option>
+            <option value="marriage">Marriage / Relationship</option>
+            <option value="wealth">Money / Property</option>
+            <option value="relocation">Relocation / Travel</option>
+            <option value="education">Education / Exam</option>
+            <option value="health">Health Turning Point</option>
+          </select>
+          <input
+            type="text"
+            value={evDesc}
+            onChange={(e) => setEvDesc(e.target.value)}
+            placeholder="What happened? (e.g. Promoted / Married / Moved cities)"
+            className="sm:col-span-4 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-2.5 py-1.5"
+          />
+          <button
+            type="submit"
+            className="sm:col-span-2 inline-flex items-center justify-center gap-1 rounded-lg bg-[var(--accent-brass)] px-3 py-1.5 font-semibold text-white hover:opacity-90 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Check Match
+          </button>
+        </form>
+
+        {evaluatedEvents.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+            {evaluatedEvents.map((ev) => (
+              <div
+                key={ev.id}
+                className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-3 space-y-1.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-semibold text-[var(--ink-primary)] flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-peacock)]" />
+                      {ev.description}
+                    </div>
+                    <div className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
+                      {ev.date} · {ev.category}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded-full bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)] font-mono-tech text-[10px] font-bold">
+                      {ev.alignmentScore}% Match
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSavedEvents((prev) => prev.filter((x) => x.id !== ev.id))}
+                      className="text-[var(--ink-muted)] hover:text-[var(--accent-sindoor)] cursor-pointer"
+                      aria-label="Delete event"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <p className="text-[var(--ink-secondary)] leading-relaxed">{ev.plainExplanation}</p>
+                {isScholar && (
+                  <div className="font-mono-tech text-[10px] text-[var(--ink-muted)]">{ev.scholarBasis}</div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Controls */}
       <div className="jyotish-card p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2">

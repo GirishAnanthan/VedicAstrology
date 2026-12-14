@@ -9,6 +9,9 @@ import { buildCommercialHoroscopeReport } from '../engine/commercialReports';
 import { useLang } from '../i18n/LanguageContext';
 import { useReaderMode } from '../context/ReaderModeContext';
 import {
+  computeBirthChartHighlights,
+} from '../engine/lifePredictor';
+import {
   localizeAscendantParagraphs,
   localizeDailyCosmicSummary,
   localizeDashaChapterSummary,
@@ -31,6 +34,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
   const avakhada = useMemo(() => computeAvakhadaChakra(chart), [chart]);
   const daily = useMemo(() => computeDailyCosmicAlignment(chart), [chart]);
   const timeline = useMemo(() => getUpcomingTimelineForecast(chart), [chart]);
+  const highlights = useMemo(() => computeBirthChartHighlights(chart), [chart]);
 
   const [selectedPlanet, setSelectedPlanet] = useState<PlanetId>('Sun');
   const [activeBhava, setActiveBhava] = useState<number>(1);
@@ -196,6 +200,45 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ chart }) => {
             ))}
           </div>
         )}
+      </div>
+
+      {/* 2b. Atomic Birth Chart Highlights (Strengths, Opportunities & Watch-Outs) */}
+      <div className="jyotish-card p-5 space-y-3">
+        <div>
+          <h3 className="font-serif-display text-2xl font-bold text-[var(--ink-primary)]">
+            Key Birth Chart Highlights
+          </h3>
+          <p className="text-xs text-[var(--ink-muted)]">
+            Distinct patterns drawn directly from your birth planetary strengths, combinations, and support points
+          </p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          {highlights.map((hl) => {
+            const badgeCls =
+              hl.tone === 'Strength'
+                ? 'bg-[var(--badge-benefic-bg)] text-[var(--badge-benefic-ink)]'
+                : hl.tone === 'Opportunity'
+                  ? 'bg-[var(--badge-mixed-bg)] text-[var(--badge-mixed-ink)]'
+                  : 'bg-[var(--badge-malefic-bg)] text-[var(--badge-malefic-ink)]';
+            return (
+              <div key={hl.id} className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-3.5 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-[var(--accent-brass)]">{hl.category}</span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${badgeCls}`}>
+                    {hl.tone}
+                  </span>
+                </div>
+                <div className="font-semibold text-sm text-[var(--ink-primary)]">{hl.title}</div>
+                <p className="text-[var(--ink-secondary)] leading-relaxed">{hl.detail}</p>
+                {readerMode === 'scholar' && (
+                  <div className="font-mono-tech text-[10px] text-[var(--ink-muted)] pt-1 border-t border-[var(--border-hairline)]/60">
+                    {hl.scholarBasis}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* 3. Full Ascendant & Moon Sign Narrative Reports (AstroSage / AstroVed style) */}
