@@ -12,8 +12,11 @@ import {
   Globe2,
   HeartHandshake,
   Layers,
+  Menu,
   MessageSquare,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Search,
   Settings2,
@@ -22,6 +25,7 @@ import {
   Sun,
   TrendingUp,
   Wrench,
+  X,
 } from 'lucide-react';
 import type { AyanamshaType, BirthInput, HouseSystemType } from './engine/types';
 import { buildKundaliChart } from './engine/chartBuilder';
@@ -114,6 +118,7 @@ interface SavedPrefs {
   activeTab?: TabKey;
   theme?: 'almanac' | 'observatory';
   readerMode?: ReaderMode;
+  sidebarCollapsed?: boolean;
 }
 
 function loadSavedPrefs(): SavedPrefs {
@@ -209,6 +214,8 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showCompareModal, setShowCompareModal] = useState(false);
   const [showCmdPalette, setShowCmdPalette] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(initialPrefs.sidebarCollapsed ?? false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [timeNudgeMinutes, setTimeNudgeMinutes] = useState<number>(0);
 
   useEffect(() => {
@@ -225,12 +232,13 @@ export default function App() {
           activeTab,
           theme,
           readerMode,
+          sidebarCollapsed,
         })
       );
     } catch {
       // ignore storage errors
     }
-  }, [ayanamsha, useTrueNode, useTopocentricMoon, houseSystem, dashaYearDays, chartStyle, activeTab, theme, readerMode]);
+  }, [ayanamsha, useTrueNode, useTopocentricMoon, houseSystem, dashaYearDays, chartStyle, activeTab, theme, readerMode, sidebarCollapsed]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -366,42 +374,141 @@ export default function App() {
   const hubPool = readerMode === 'scholar' ? HUB_DEFINITIONS : EVERYDAY_HUB_DEFINITIONS;
   const activeHub = hubPool.find((h) => h.tabs.includes(activeTab)) ?? hubPool[0];
   const quickProfiles = allProfiles.slice(0, 5);
+  const activeInitials = activeInput.name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() || '')
+    .join('');
+
+  const handleSelectTab = (tabId: TabKey) => {
+    setActiveTab(tabId);
+    setMobileSidebarOpen(false);
+  };
 
   return (
     <LanguageProvider lang={lang}>
     <ReaderModeProvider readerMode={readerMode} setReaderMode={setReaderMode}>
-    <div className="min-h-screen flex flex-col">
-      {/* Observatory Header */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-sm">
-        <div className="max-w-7xl mx-auto px-4 py-2.5 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            {/* Brand + Active Native Summary */}
-            <div className="flex flex-wrap items-baseline gap-3">
-              <h1 className="font-serif-display text-2xl sm:text-[26px] font-bold tracking-tight text-[var(--ink-primary)]">
-                {BRAND_TITLES[lang]}
-              </h1>
-              <div className="hidden lg:flex items-center gap-2 text-[11px] text-[var(--ink-secondary)]">
-                <span className="font-semibold text-[var(--ink-primary)]">{activeInput.name}</span>
-                <span className="font-mono-tech text-[var(--ink-muted)]">
-                  {formatDateDMY(activeInput.date)} · {effectiveTime}
-                  {timeNudgeMinutes !== 0 ? ` (${timeNudgeMinutes > 0 ? '+' : ''}${timeNudgeMinutes}m)` : ''}
-                </span>
-                <span className="text-[var(--accent-sindoor)] font-medium">
-                  {ui.lagnaLabel}: {localizedLagna} · {ui.moonLabel}: {localizedMoon}
-                </span>
-              </div>
-            </div>
+    <div className="min-h-screen flex bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
+      {/* Mobile Sidebar Backdrop */}
+      {mobileSidebarOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[1px] lg:hidden"
+          onClick={() => setMobileSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
 
-            {/* Profile & Action Controls */}
-            <div className="flex flex-wrap items-center gap-1.5 relative">
+      {/* Collapsible Left Navigation Sidebar */}
+      <aside
+        aria-label="Jyotish Sidebar Navigation"
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-[var(--border-hairline)] bg-[var(--bg-surface)] transition-all duration-200 ease-out lg:sticky lg:top-0 lg:h-screen shrink-0 ${
+          mobileSidebarOpen ? 'translate-x-0 w-72 shadow-2xl' : '-translate-x-full lg:translate-x-0'
+        } ${sidebarCollapsed ? 'lg:w-[72px]' : 'lg:w-[260px]'}`}
+      >
+        {/* Sidebar Brand + Collapse Toggle */}
+        <div className={`h-14 px-3 border-b border-[var(--border-hairline)] flex items-center shrink-0 ${sidebarCollapsed ? 'lg:justify-center' : 'justify-between'}`}>
+          {(!sidebarCollapsed || mobileSidebarOpen) && (
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-7 h-7 rounded-lg bg-[var(--accent-sindoor)]/12 text-[var(--accent-sindoor)] flex items-center justify-center shrink-0">
+                <Sparkles className="w-4 h-4" />
+              </span>
+              <span className="font-serif-display text-lg font-bold tracking-tight text-[var(--ink-primary)] truncate">
+                {BRAND_TITLES[lang]}
+              </span>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed((c) => !c)}
+            className="hidden lg:inline-flex p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileSidebarOpen(false)}
+            className="lg:hidden p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+            aria-label="Close navigation menu"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Active Birth Chart Card / Switcher */}
+        <div className="p-2.5 border-b border-[var(--border-hairline)] shrink-0">
+          {sidebarCollapsed && !mobileSidebarOpen ? (
+            <div className="flex flex-col items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed(false)}
+                title={`${activeInput.name} (${formatDateDMY(activeInput.date)}) — Click to expand`}
+                className="w-9 h-9 rounded-full bg-[var(--accent-sindoor)] text-white text-xs font-bold flex items-center justify-center shadow-xs cursor-pointer hover:opacity-90"
+              >
+                {activeInitials || 'JC'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setModalMode('new')}
+                title={ui.newChart}
+                aria-label={ui.newChart}
+                className="w-9 h-8 rounded-lg border border-[var(--border-hairline)] text-[var(--accent-sindoor)] hover:bg-[var(--bg-subtle)] flex items-center justify-center cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-chart)] p-2.5 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-[var(--ink-primary)] truncate">
+                    {activeInput.name}
+                  </div>
+                  <div className="font-mono-tech text-[10px] text-[var(--ink-muted)] truncate">
+                    {formatDateDMY(activeInput.date)} · {effectiveTime}
+                    {timeNudgeMinutes !== 0 ? ` (${timeNudgeMinutes > 0 ? '+' : ''}${timeNudgeMinutes}m)` : ''}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setModalMode('edit')}
+                    title="Edit current birth details"
+                    aria-label="Edit current birth details"
+                    className="p-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                  >
+                    <Edit3 className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModalMode('new')}
+                    title={ui.newChart}
+                    aria-label={ui.newChart}
+                    className="p-1 rounded bg-[var(--accent-sindoor)] text-white hover:opacity-90 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="text-[10px] font-medium text-[var(--accent-sindoor)] truncate">
+                {ui.lagnaLabel}: {localizedLagna} · {ui.moonLabel}: {localizedMoon}
+              </div>
+
               <select
                 value={activeInput.id || 'custom'}
                 onChange={(e) => {
                   const found = allProfiles.find((p) => p.id === e.target.value);
-                  if (found) setActiveInput(found);
+                  if (found) {
+                    setActiveInput(found);
+                    setTimeNudgeMinutes(0);
+                  }
                 }}
                 aria-label="Select Birth Chart Profile"
-                className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-chart)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] max-w-[175px]"
+                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-medium text-[var(--ink-primary)]"
               >
                 {activeInput.id === 'prashna-now' && (
                   <option value="prashna-now">Prashna (Current Sky)</option>
@@ -424,23 +531,158 @@ export default function App() {
                 </optgroup>
               </select>
 
+              {quickProfiles.length > 1 && (
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {quickProfiles.map((p) => {
+                    const isActiveP = (p.id || p.name) === (activeInput.id || activeInput.name);
+                    return (
+                      <button
+                        key={p.id || p.name}
+                        type="button"
+                        onClick={() => {
+                          setActiveInput(p);
+                          setTimeNudgeMinutes(0);
+                        }}
+                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium truncate max-w-[92px] cursor-pointer transition-colors ${
+                          isActiveP
+                            ? 'bg-[var(--accent-sindoor)]/12 text-[var(--accent-sindoor)] font-semibold'
+                            : 'bg-[var(--bg-subtle)]/70 text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
+                        }`}
+                      >
+                        {p.name.split(' ')[0]}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Scrollable Categorized Navigation Modules */}
+        <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-4" aria-label="Jyotish Modules">
+          {hubPool.map((hub) => (
+            <div key={hub.id} className="space-y-1">
+              {sidebarCollapsed && !mobileSidebarOpen ? (
+                <div className="mx-2 my-1.5 h-px bg-[var(--border-hairline)]" />
+              ) : (
+                <div className="px-2.5 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                  {hub.label}
+                </div>
+              )}
+              <div className="space-y-0.5">
+                {hub.tabs.map((tabId) => {
+                  const t = tabs.find((x) => x.id === tabId);
+                  if (!t) return null;
+                  const active = activeTab === tabId;
+                  const label = TAB_TRANSLATIONS[tabId][lang];
+                  return (
+                    <button
+                      key={tabId}
+                      type="button"
+                      onClick={() => handleSelectTab(tabId)}
+                      title={label}
+                      className={`w-full flex items-center rounded-lg py-2 text-xs font-semibold cursor-pointer transition-colors ${
+                        sidebarCollapsed && !mobileSidebarOpen ? 'justify-center px-1' : 'gap-2.5 px-2.5'
+                      } ${
+                        active
+                          ? 'bg-[var(--accent-sindoor)]/12 text-[var(--accent-sindoor)] border border-[var(--accent-sindoor)]/25'
+                          : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]/75 hover:text-[var(--ink-primary)] border border-transparent'
+                      }`}
+                    >
+                      <span className="shrink-0">{t.icon}</span>
+                      {(!sidebarCollapsed || mobileSidebarOpen) && (
+                        <span className="truncate">{label}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        {/* Sidebar Footer: Reader Depth Toggle */}
+        <div className="p-2.5 border-t border-[var(--border-hairline)] shrink-0">
+          {sidebarCollapsed && !mobileSidebarOpen ? (
+            <button
+              type="button"
+              onClick={() => setReaderMode(readerMode === 'everyday' ? 'scholar' : 'everyday')}
+              title={`Mode: ${readerMode === 'everyday' ? 'Everyday Guidance' : 'Jyotish Scholar'} (click to switch)`}
+              className="w-full py-1.5 rounded-lg bg-[var(--bg-subtle)] text-[var(--ink-primary)] text-[10px] font-mono-tech font-bold cursor-pointer hover:opacity-85"
+            >
+              {readerMode === 'everyday' ? 'EZ' : 'PRO'}
+            </button>
+          ) : (
+            <div className="grid grid-cols-2 rounded-lg bg-[var(--bg-subtle)] p-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setReaderMode('everyday')}
+                className={`py-1 rounded-md font-semibold cursor-pointer transition-colors ${
+                  readerMode === 'everyday'
+                    ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
+                    : 'text-[var(--ink-muted)]'
+                }`}
+              >
+                Everyday
+              </button>
+              <button
+                type="button"
+                onClick={() => setReaderMode('scholar')}
+                className={`py-1 rounded-md font-semibold cursor-pointer transition-colors ${
+                  readerMode === 'scholar'
+                    ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
+                    : 'text-[var(--ink-muted)]'
+                }`}
+              >
+                Scholar
+              </button>
+            </div>
+          )}
+        </div>
+      </aside>
+
+      {/* Main Content Shell */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Slim Single-Row Context & Action Bar */}
+        <header className="sticky top-0 z-30 h-14 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-sm">
+          <div className="h-full max-w-6xl mx-auto px-4 sm:px-6 flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileSidebarOpen(true)}
+                className="lg:hidden p-1.5 rounded-lg border border-[var(--border-hairline)] text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                aria-label="Open navigation menu"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+              <div className="flex items-center gap-1.5 text-xs min-w-0">
+                <span className="hidden sm:inline text-[var(--ink-muted)] font-medium">
+                  {activeHub.label}
+                </span>
+                <span className="hidden sm:inline text-[var(--border-strong)]">/</span>
+                <h1 className="font-serif-display text-lg sm:text-xl font-bold text-[var(--ink-primary)] truncate">
+                  {TAB_TRANSLATIONS[activeTab][lang]}
+                </h1>
+              </div>
+              <span className="hidden md:inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-chart)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)] shrink-0">
+                <span>{activeInput.name.split(' ')[0]}</span>
+                <span className="font-mono-tech text-[10px] text-[var(--ink-muted)]">
+                  · {formatDateDMY(activeInput.date)}
+                </span>
+              </span>
+            </div>
+
+            {/* Action Controls */}
+            <div className="flex items-center gap-1.5 relative shrink-0">
               <button
                 type="button"
                 onClick={() => setModalMode('new')}
-                className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-sindoor)] px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-90 cursor-pointer"
+                className="lg:hidden inline-flex items-center gap-1 rounded-lg bg-[var(--accent-sindoor)] px-2 py-1.5 text-xs font-semibold text-white hover:opacity-90 cursor-pointer"
+                title={ui.newChart}
               >
                 <Plus className="w-3.5 h-3.5" />
-                {ui.newChart}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setModalMode('edit')}
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 px-2 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-                title="Edit current birth details"
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{ui.edit}</span>
+                <span className="hidden sm:inline">{ui.newChart}</span>
               </button>
 
               <button
@@ -675,101 +917,10 @@ export default function App() {
               )}
             </div>
           </div>
-
-          {/* Family / Saved Profiles Quick Switcher + Navigation Hubs */}
-          {quickProfiles.length > 1 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pt-1 pb-0.5 text-[11px]">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)] shrink-0 pr-1">
-                Profiles:
-              </span>
-              {quickProfiles.map((p) => {
-                const isActiveP = (p.id || p.name) === (activeInput.id || activeInput.name);
-                const initials = p.name
-                  .split(/\s+/)
-                  .slice(0, 2)
-                  .map((w) => w[0]?.toUpperCase() || '')
-                  .join('');
-                return (
-                  <button
-                    key={p.id || p.name}
-                    type="button"
-                    onClick={() => {
-                      setActiveInput(p);
-                      setTimeNudgeMinutes(0);
-                    }}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-medium whitespace-nowrap cursor-pointer transition-colors ${
-                      isActiveP
-                        ? 'border-[var(--accent-sindoor)] bg-[var(--accent-sindoor)]/10 text-[var(--ink-primary)]'
-                        : 'border-[var(--border-hairline)] bg-[var(--bg-chart)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
-                    }`}
-                  >
-                    <span
-                      className={`w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center ${
-                        isActiveP
-                          ? 'bg-[var(--accent-sindoor)] text-white'
-                          : 'bg-[var(--bg-subtle)] text-[var(--ink-primary)]'
-                      }`}
-                    >
-                      {initials}
-                    </span>
-                    <span>{p.name.split(' ')[0]}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Primary Hubs + Contextual Sub-Tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2">
-            <nav className="flex items-center gap-1 overflow-x-auto" aria-label="Primary Hubs">
-              {hubPool.map((hub) => {
-                const isActiveHub = activeHub.id === hub.id;
-                return (
-                  <button
-                    key={hub.id}
-                    type="button"
-                    onClick={() => {
-                      if (!isActiveHub) setActiveTab(hub.tabs[0]);
-                    }}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                      isActiveHub
-                        ? 'bg-[var(--ink-primary)] text-[var(--bg-surface)]'
-                        : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
-                    }`}
-                  >
-                    {hub.label}
-                  </button>
-                );
-              })}
-            </nav>
-
-            <nav className="flex items-center gap-1 overflow-x-auto" aria-label="Jyotish Sections">
-              {activeHub.tabs.map((tabId) => {
-                const t = tabs.find((x) => x.id === tabId)!;
-                const active = activeTab === tabId;
-                return (
-                  <button
-                    key={tabId}
-                    type="button"
-                    onClick={() => setActiveTab(tabId)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                      active
-                        ? 'bg-[var(--accent-sindoor)]/12 text-[var(--accent-sindoor)] border border-[var(--accent-sindoor)]/35'
-                        : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]/70'
-                    }`}
-                  >
-                    {t.icon}
-                    {TAB_TRANSLATIONS[tabId][lang]}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
-        </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6">
         <Suspense fallback={<div className="jyotish-card p-8 text-center text-xs text-[var(--ink-muted)]">Loading chart module...</div>}>
         {activeTab === 'home' && (
           <HomeDashboardTab
@@ -832,6 +983,7 @@ export default function App() {
       <footer className="border-t border-[var(--border-hairline)] py-4 px-4 text-center text-xs text-[var(--ink-muted)]">
         {BRAND_TITLES[lang]} · Parashari · Jaimini · KP · Nadi · Tajika Varshaphala · Keraleeya Prashna · Vastu & Astro-Cartography
       </footer>
+      </div>
 
       {modalMode !== 'closed' && (
         <BirthProfileModal
